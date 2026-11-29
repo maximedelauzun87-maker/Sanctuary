@@ -1,0 +1,790 @@
+using System.Diagnostics;
+using System.IO;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Threading;
+
+namespace RAWGame;
+
+/// <summary>
+/// Overlay Sanctuary : le bouton Xbox central ouvre / ferme un panneau plein écran transparent par-dessus le jeu
+/// (heure, temps de jeu, volume, capture d'écran, quitter le jeu, retour à Sanctuary). Se pilote uniquement à la manette
+/// quand elle est branchée : ✚ / stick gauche = se déplacer, Ⓐ = valider, Ⓑ ou bouton Xbox = fermer.
+/// </summary>
+public partial class MainWindow
+{
+    Window overlayWin;
+    bool ovGuideWas, ovGuideEaten, ovOpening;
+    [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
+    struct OvMemStatus { public uint Length, Load; public ulong TotalPhys, AvailPhys, TotalPage, AvailPage, TotalVirt, AvailVirt, AvailExt; }
+    [System.Runtime.InteropServices.DllImport("kernel32.dll", EntryPoint = "GlobalMemoryStatusEx")] static extern bool OvGlobalMem(ref OvMemStatus m);
+    [System.Runtime.InteropServices.DllImport("kernel32.dll", EntryPoint = "GetSystemTimes")] static extern bool OvSysTimes(out ulong idle, out ulong kernel, out ulong user);
+    ulong ovPrevIdle, ovPrevBusy;
+    Action<string> ovToast;          // message court affiché dans l'overlay (capture enregistrée…)
+    readonly Dictionary<int, DateTime> liveStart = new();       // début de la session en cours (rempli par LiveTimeTick)
+
+    [System.Runtime.InteropServices.DllImport("user32.dll", EntryPoint = "GetWindowLongPtrW")] static extern IntPtr OvGetLong(IntPtr h, int i);
+    [System.Runtime.InteropServices.DllImport("user32.dll", EntryPoint = "SetWindowLongPtrW")] static extern IntPtr OvSetLong(IntPtr h, int i, IntPtr v);
+    [System.Runtime.InteropServices.DllImport("user32.dll", EntryPoint = "SetWindowPos")] static extern bool OvSetPos(IntPtr h, IntPtr after, int x, int y, int cx, int cy, uint f);
+    [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)] struct OvPt { public int X, Y; }
+    [System.Runtime.InteropServices.DllImport("user32.dll", EntryPoint = "WindowFromPoint")] static extern IntPtr OvFromPoint(OvPt p);
+    [System.Runtime.InteropServices.DllImport("user32.dll", EntryPoint = "GetAncestor")] static extern IntPtr OvAncestor(IntPtr h, uint f);
+    [System.Runtime.InteropServices.DllImport("user32.dll", EntryPoint = "GetForegroundWindow")] static extern IntPtr OvFg();
+    [System.Runtime.InteropServices.DllImport("user32.dll", EntryPoint = "SetForegroundWindow")] static extern bool OvSetFg(IntPtr h);
+    [System.Runtime.InteropServices.DllImport("user32.dll", EntryPoint = "GetWindowThreadProcessId")] static extern uint OvWinThread(IntPtr h, out uint pid);
+    [System.Runtime.InteropServices.DllImport("kernel32.dll", EntryPoint = "GetCurrentThreadId")] static extern uint OvCurThread();
+    [System.Runtime.InteropServices.DllImport("user32.dll", EntryPoint = "AttachThreadInput")] static extern bool OvAttach(uint a, uint b, bool on);
+    [System.Runtime.InteropServices.DllImport("user32.dll", EntryPoint = "BringWindowToTop")] static extern bool OvToTop(IntPtr h);
+    /// <summary>Prend le premier plan de force (même quand un jeu plein écran l'a) ; l'overlay passe alors réellement devant.</summary>
+    static void OvForeground(IntPtr h)
+    {
+        try
+        {
+            uint fgThread = OvWinThread(OvFg(), out _), me = OvCurThread();
+            if (fgThread != 0 && fgThread != me) OvAttach(me, fgThread, true);
+            OvSetFg(h); OvToTop(h);
+            if (fgThread != 0 && fgThread != me) OvAttach(me, fgThread, false);
+        }
+        catch { }
+    }
+    [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)] struct OvRc { public int L, T, R, B; }
+    [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool ClipCursor(ref OvRc r);
+    [System.Runtime.InteropServices.DllImport("user32.dll", EntryPoint = "ClipCursor")] static extern bool ClipCursorOff(IntPtr r);
+
+    /// <summary>Le pointeur est figé sur un pixel : un menu de jeu derrière l'overlay ne le voit plus bouger.</summary>
+    static void OvPin(int x, int y) { try { var r = new OvRc { L = x, T = y, R = x + 1, B = y + 1 }; ClipCursor(ref r); } catch { } }
+    static void OvUnpin() { try { ClipCursorOff(IntPtr.Zero); } catch { } }
+
+    /// <summary>WS_EX_NOACTIVATE : l'overlay ne retire jamais le focus au jeu.</summary>
+    static void OvNoActivate(Window w)
+    {
+        try
+        {
+            var h = new System.Windows.Interop.WindowInteropHelper(w).Handle; if (h == IntPtr.Zero) return;
+            long ex = OvGetLong(h, -20).ToInt64();
+            OvSetLong(h, -20, new IntPtr(ex | 0x08000000L));
+        }
+        catch { }
+    }
+
+    /// <summary>Un jeu tourne : détecté par Sanctuary, ou application plein écran au premier plan (hors navigateur / bureau).</summary>
+    bool OvGameForeground()
+    {
+        if (livePlaying.Count > 0) return true;
+        try
+        {
+            var fg = GetForegroundWindow(); if (fg == IntPtr.Zero) return false;
+            if (!GetWindowRect(fg, out var rc)) return false;
+            if (rc.Right - rc.Left < GetSystemMetrics(0) - 2 || rc.Bottom - rc.Top < GetSystemMetrics(1) - 2) return false;
+            GetWindowThreadProcessId(fg, out var pid);
+            if (pid == (uint)Environment.ProcessId) return false;
+            string n; using (var p = Process.GetProcessById((int)pid)) n = p.ProcessName.ToLowerInvariant();
+            var skip = new[] { "explorer", "chrome", "msedge", "firefox", "brave", "opera", "vlc", "applicationframehost", "shellexperiencehost", "searchhost", "startmenuexperiencehost", "textinputhost", "lockapp" };
+            return !skip.Contains(n);
+        }
+        catch { return false; }
+    }
+
+    /// <summary>Appelé par PollShare : bouton Xbox central = ouvre / ferme l'overlay pendant un jeu (sinon le Big Picture s'en charge).</summary>
+    void PollOverlayGuide()
+    {
+        try
+        {
+            bool down = false;
+            for (uint u = 0; u < 4 && !down; u++) { if (PadIsolation.Active && u != PadIsolation.PhysicalSlot) continue; down = PadGuide(u); }
+            if (!down && ShieldBridge.GuideDown) down = true;      // SHIELD lue directement
+            bool eaten = false;
+            if (down && !ovGuideWas)
+            {
+                if (overlayWin != null) { overlayWin.Close(); eaten = true; }
+                else if ((bigWin == null || !bigWin.IsActive) && OvGameForeground()) { ShowOverlay(); eaten = true; }
+            }
+            ovGuideEaten = eaten;          // le bouton a servi à l'overlay : le Big Picture ne doit pas s'ouvrir en même temps
+            ovGuideWas = down;
+        }
+        catch { }
+    }
+
+    void ShowOverlay()
+    {
+        if (overlayWin != null) return;
+        Game g = null;
+        try { lock (lib.Lock) g = lib.Games.Values.FirstOrDefault(x => livePlaying.Contains(x.Id)); } catch { }
+
+        var cyan = Color.FromRgb(0x00, 0xF0, 0xFF);
+        SolidColorBrush Br(Color c, byte a = 255) { var b = new SolidColorBrush(Color.FromArgb(a, c.R, c.G, c.B)); b.Freeze(); return b; }
+        void Key(byte vk) { keybd_event(vk, 0, 0, UIntPtr.Zero); keybd_event(vk, 0, 2, UIntPtr.Zero); }
+        TextBlock T(string text, double size, bool bold, Brush fg) => new TextBlock { Text = text, FontSize = size, FontWeight = bold ? FontWeights.Bold : FontWeights.Normal, Foreground = fg, TextWrapping = TextWrapping.Wrap };
+        var grey = Br(Colors.White, 0xB0);
+        var panelBg = Br(Color.FromRgb(0x10, 0x14, 0x1E), 0xEE);
+
+        // ── page « Succès » : liste en texte (débloqués récemment, puis à débloquer)
+        var achList = new StackPanel();
+        var achLoading = T("Chargement des succès…", 15, false, grey);
+        achList.Children.Add(achLoading);
+        var achScroll = new ScrollViewer { Content = achList, VerticalScrollBarVisibility = ScrollBarVisibility.Hidden, Focusable = false };
+        List<AchGame> hits = new();
+        if (g != null) { try { hits = AchGamesFor(g).Where(a => a.Total > 0).ToList(); } catch { } }
+        var aRows = new List<(AchItem It, Border Box, TextBlock Guide)>();
+        int aSel = 0; bool inList = false;
+        string kindOf = hits.Count > 0 ? AchKind(hits[0].Detail) : "";          // plateforme du jeu : choisit le site de guide
+        async void ShowGuide(AchItem it, TextBlock tb)
+        {
+            if (g == null) return;
+            if (tb.Visibility == Visibility.Visible) { tb.Visibility = Visibility.Collapsed; return; }          // 2e appui : referme l'astuce
+            string basic = (string.IsNullOrWhiteSpace(it.Desc) ? "" : "🎯 Objectif : " + it.Desc + "\n") + (it.Rarity.HasValue ? "📊 Seulement " + it.Rarity.Value.ToString("0.#") + " % des joueurs l'ont obtenu.\n" : "");
+            tb.Visibility = Visibility.Visible; tb.Text = basic + "🔎 Recherche de l'astuce PSTHC… (quelques secondes)";
+            try
+            {
+                var work = Task.Run(() => AchGuideAsync(g.Name, it.Title, it.Desc, kindOf));
+                string txt = null;
+                if (await Task.WhenAny(work, Task.Delay(90000)) == work) txt = await work;
+                else LogAdd("Guide succès : délai dépassé pour « " + it.Title + " »");
+tb.Text = string.IsNullOrWhiteSpace(txt)
+                    ? basic + "💡 Pas d'astuce détaillée trouvée en ligne.\nⓍ : ouvrir un guide web"
+                    : basic + "💡 " + txt;
+            }
+            catch (Exception ex) { tb.Text = "Guide indisponible : " + ex.Message; }
+        }
+        void OpenGuideWeb(AchItem it)          // fenêtre de guide (recherche web / vidéo / sites de guides), au-dessus du jeu ; l'overlay se ferme pour lui laisser la place
+        {
+            if (g == null) return;
+            string gname = g.Name, tt = it.Title, uu = it.Url;
+            LogAdd("Guide succès : ouverture pour « " + tt + " » (" + gname + ")");
+            overlayWin?.Close();
+            Dispatcher.BeginInvoke(new Action(() => { try { var gw = new AchGuideWindow(null, gname, tt, uu, kindOf) { Topmost = true }; gw.Show(); gw.Activate(); } catch (Exception ex) { LogAdd("Guide succès : " + ex.Message); } }));
+        }
+        void HighlightA()
+        {
+            for (int i = 0; i < aRows.Count; i++)
+            {
+                bool on = inList && i == aSel;
+                aRows[i].Box.BorderBrush = on ? Br(cyan) : Brushes.Transparent;
+                aRows[i].Box.Background = on ? Br(cyan, 0x25) : Brushes.Transparent;
+                if (on) aRows[i].Box.BringIntoView();
+            }
+        }
+        void AchRow(AchItem it)
+        {
+            bool unlocked = it.Earned == true;
+            var box = new StackPanel();
+            box.Children.Add(T((unlocked ? "✔  " : "🔒  ") + (string.IsNullOrWhiteSpace(it.Title) ? "Succès" : it.Title) + (unlocked && it.Date > 0 ? "   · " + DateTimeOffset.FromUnixTimeSeconds((long)it.Date).LocalDateTime.ToString("dd/MM/yyyy") : (it.Rarity != null ? "   · " + it.Rarity.Value.ToString("0.#") + " %" : "")), 16, true, unlocked ? Br(Color.FromRgb(0x8B, 0xD1, 0x5C)) : Brushes.White));
+            if (!string.IsNullOrWhiteSpace(it.Desc)) { var d = T(it.Desc, 13, false, grey); d.Margin = new Thickness(26, 2, 0, 0); box.Children.Add(d); }
+            var gtb = T("", 13, false, Br(cyan)); gtb.Margin = new Thickness(26, 8, 0, 0); gtb.Visibility = Visibility.Collapsed; box.Children.Add(gtb);
+            var bd = new Border { Child = box, Padding = new Thickness(8, 6, 8, 6), Margin = new Thickness(0, 0, 0, 6), CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1), BorderBrush = Brushes.Transparent, Background = Brushes.Transparent };
+            bd.MouseLeftButtonUp += (_, _) => ShowGuide(it, gtb);          // à la souris (en mode manette, les clics sont bloqués)
+            aRows.Add((it, bd, gtb)); achList.Children.Add(bd);
+        }
+        int tipGen = 0;
+        void RenderAch(List<AchItem> list)
+        {
+            bool wasIn = inList; int wasSel = aSel;          // le rechargement des succès (cache puis liste fraîche) ne doit pas sortir de la liste
+            achList.Children.Clear(); aRows.Clear(); inList = false;
+            if (list == null || list.Count == 0) { achList.Children.Add(T("Liste des succès indisponible pour ce jeu.", 15, false, grey)); return; }
+            Dispatcher.BeginInvoke(new Action(() => { if (wasIn && aRows.Count > 0) { inList = true; aSel = Math.Min(wasSel, aRows.Count - 1); HighlightA(); } }), System.Windows.Threading.DispatcherPriority.Background);
+            if (hits.Count > 0)
+            {
+                int e0 = hits.Sum(a => a.Earned), t0 = hits.Sum(a => a.Total);
+                achList.Children.Add(T($"{e0} / {t0} succès débloqués  ·  {(t0 > 0 ? (int)Math.Round(100.0 * e0 / t0) : 0)} %", 20, true, Br(cyan)));
+                achList.Children.Add(new ProgressBar { Minimum = 0, Maximum = 100, Value = t0 > 0 ? 100.0 * e0 / t0 : 0, Height = 8, Margin = new Thickness(0, 8, 0, 0), BorderThickness = new Thickness(0), Foreground = Br(cyan), Background = Br(Colors.White, 0x22) });
+                achList.Children.Add(new Border { Height = 16 });
+            }
+            var got = list.Where(x => x.Earned == true).OrderByDescending(x => x.Date).Take(5).ToList();
+            var todo = list.Where(x => x.Earned != true).OrderByDescending(x => x.Rarity ?? -1).Take(30).ToList();
+            if (got.Count > 0) { achList.Children.Add(T("DÉBLOQUÉS RÉCEMMENT", 12, true, Br(cyan))); achList.Children.Add(new Border { Height = 8 }); foreach (var it in got) AchRow(it); }
+            if (todo.Count > 0) { achList.Children.Add(T("À DÉBLOQUER  ·  ✚ + Ⓐ : astuce  ·  Ⓧ : guide web", 12, true, grey)); achList.Children.Add(new Border { Height = 8 }); foreach (var it in todo) AchRow(it); }
+            // astuce sous chaque trophée (version courte, la page PSTHC n'est lue qu'une fois) ; Ⓐ affiche l'astuce en entier
+            if (g == null) return;
+            int gen = ++tipGen; var snap = aRows.ToList(); string gname0 = g.Name;
+            _ = Task.Run(async () =>
+            {
+                int fails = 0;
+                foreach (var r in snap)
+                {
+                    if (gen != tipGen || overlayWin == null) return;
+                    string txt = null;
+                    try { txt = await AchGuideAsync(gname0, r.It.Title, r.It.Desc); } catch { }
+                    if (gen != tipGen) return;
+                    if (string.IsNullOrWhiteSpace(txt)) { if (++fails >= 3) return; continue; }
+                    fails = 0;
+                    var shortTxt = txt.Length > 260 ? txt.Substring(0, 260).TrimEnd() + "…  (Ⓐ : tout lire)" : txt;
+                    await Dispatcher.InvokeAsync(() => { if (gen == tipGen && r.Guide.Visibility != Visibility.Visible) { r.Guide.Text = "💡 " + shortTxt; r.Guide.Visibility = Visibility.Visible; } });
+                }
+            });
+        }
+        if (g != null && hits.Count > 0)
+        {
+            var src = hits.OrderByDescending(a => a.Earned).First();
+            _ = Task.Run(async () =>
+            {
+                try
+                {
+                    var ckey = NormName(src.Name) + "|" + NormName(src.Detail ?? "");
+                    try { var cache = Json.Read<Dictionary<string, List<AchItem>>>(Path.Combine(Paths.Data, "ach_items.json")); if (cache != null && cache.TryGetValue(ckey, out var cached) && cached.Count > 0) { await Dispatcher.InvokeAsync(() => RenderAch(cached)); return; } } catch { }
+                    var fresh = await LoadAchItemsAsync(src);
+                    await Dispatcher.InvokeAsync(() => RenderAch(fresh));
+                }
+                catch (Exception ex) { LogAdd("Overlay succès : " + ex.Message); await Dispatcher.InvokeAsync(() => { achLoading.Text = "Liste des succès indisponible."; }); }
+            });
+        }
+        else achLoading.Text = g == null ? "Aucun jeu détecté." : "Aucune donnée de succès pour ce jeu.";
+
+        // ── page « Temps de jeu »
+        var timePage = new StackPanel();
+        timePage.Children.Add(T(g != null ? g.Name : "Jeu en cours", 28, true, Brushes.White));
+        timePage.Children.Add(new Border { Height = 18 });
+        timePage.Children.Add(T("SESSION", 12, true, Br(cyan)));
+        var sessionTb = T("", 44, true, Brushes.White); sessionTb.FontFamily = new FontFamily("Consolas"); timePage.Children.Add(sessionTb);
+        timePage.Children.Add(new Border { Height = 12 });
+        timePage.Children.Add(T("TEMPS TOTAL", 12, true, Br(cyan)));
+        var totalTb = T("", 28, true, Brushes.White); totalTb.FontFamily = new FontFamily("Consolas"); timePage.Children.Add(totalTb);
+
+        // ── page « Captures » : les dernières captures d'écran enregistrées
+        var capsPage = new StackPanel();
+        var capsScroll = new ScrollViewer { Content = capsPage, VerticalScrollBarVisibility = ScrollBarVisibility.Hidden, Focusable = false };
+        void RefreshCaps()
+        {
+            capsPage.Children.Clear();
+            capsPage.Children.Add(T("CAPTURES D'ÉCRAN", 12, true, Br(cyan))); capsPage.Children.Add(new Border { Height = 10 });
+            try
+            {
+                var dir = Path.Combine(Paths.Data, "Captures");
+                var files = Directory.Exists(dir) ? new DirectoryInfo(dir).GetFiles("*.png").OrderByDescending(x => x.LastWriteTime).Take(12).ToList() : new List<FileInfo>();
+                if (files.Count == 0) capsPage.Children.Add(T("Aucune capture pour l'instant : choisis « Capture d'écran » dans le menu.", 15, false, grey));
+                foreach (var fi in files) { capsPage.Children.Add(T("📸  " + fi.Name, 14, false, Brushes.White)); var d = T(fi.LastWriteTime.ToString("dd/MM/yyyy HH:mm"), 12, false, grey); d.Margin = new Thickness(26, 2, 0, 8); capsPage.Children.Add(d); }
+                capsPage.Children.Add(T("Dossier : " + dir, 12, false, Br(Colors.White, 0x70)));
+            }
+            catch (Exception ex) { capsPage.Children.Add(T("Lecture impossible : " + ex.Message, 13, false, grey)); }
+        }
+
+        // ── page « Amis » : contacts de Sanctuary (en ligne / en jeu), comme la liste d'amis de Steam
+        var friendsPage = new StackPanel();
+        var friendsScroll = new ScrollViewer { Content = friendsPage, VerticalScrollBarVisibility = ScrollBarVisibility.Hidden, Focusable = false };
+        var green = Color.FromRgb(0x4C, 0xD9, 0x64);
+        void RefreshFriends()
+        {
+            friendsPage.Children.Clear();
+            friendsPage.Children.Add(T("AMIS", 12, true, Br(cyan))); friendsPage.Children.Add(new Border { Height = 10 });
+            try
+            {
+                var cs = Contacts.Contacts;
+                if (cs.Count == 0) { friendsPage.Children.Add(T("Aucun contact : ajoute des amis dans l'onglet Amis de Sanctuary.", 15, false, grey)); return; }
+                if (contactLive.Count == 0) _ = ContactWatchTickAsync();
+                string NameOf(Contact c) => !string.IsNullOrWhiteSpace(c.Name) ? c.Name : (contactLive.TryGetValue(c, out var lq) && !string.IsNullOrWhiteSpace(lq.Persona) ? lq.Persona : (!string.IsNullOrWhiteSpace(c.Xbox) ? c.Xbox : c.Steam ?? "?"));
+                int Rank(Contact c) => contactLive.TryGetValue(c, out var l) ? (!string.IsNullOrEmpty(l.Game) ? 0 : l.State == 1 ? 1 : l.State == 2 ? 2 : 3) : 3;
+                int on = cs.Count(c => Rank(c) < 3);
+                friendsPage.Children.Add(T(on + " en ligne sur " + cs.Count, 18, true, Brushes.White)); friendsPage.Children.Add(new Border { Height = 12 });
+                foreach (var c in cs.OrderBy(Rank).ThenBy(NameOf, StringComparer.CurrentCultureIgnoreCase))
+                {
+                    int rk = Rank(c); contactLive.TryGetValue(c, out var lv);
+                    var dot = rk == 0 ? Br(cyan) : rk == 1 ? Br(green) : rk == 2 ? Br(Color.FromRgb(0xFF, 0xB8, 0x4D)) : Br(Colors.White, 0x40);
+                    var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 2) };
+                    row.Children.Add(new TextBlock { Text = "●  ", FontSize = 14, Foreground = dot });
+                    row.Children.Add(new TextBlock { Text = NameOf(c), FontSize = 16, FontWeight = FontWeights.SemiBold, Foreground = rk < 3 ? Brushes.White : grey });
+                    friendsPage.Children.Add(row);
+                    var sub = rk == 0 ? "Joue à " + lv.Game : rk == 1 ? "En ligne" : rk == 2 ? "Absent" : "Hors ligne";
+                    var st2 = T(sub, 12, false, rk == 0 ? Br(cyan) : grey); st2.Margin = new Thickness(22, 0, 0, 10); friendsPage.Children.Add(st2);
+                }
+            }
+            catch (Exception ex) { friendsPage.Children.Add(T("Lecture impossible : " + ex.Message, 13, false, grey)); }
+        }
+
+        // ── page « Système » : processeur, mémoire, disque, batterie
+        var sysPage = new StackPanel();
+        var sysTb = T("", 16, false, Brushes.White); sysTb.FontFamily = new FontFamily("Consolas"); sysTb.LineHeight = 30;
+        sysPage.Children.Add(T("SYSTÈME", 12, true, Br(cyan))); sysPage.Children.Add(new Border { Height = 10 }); sysPage.Children.Add(sysTb);
+        void RefreshSys()
+        {
+            try
+            {
+                var sb = new System.Text.StringBuilder();
+                if (OvSysTimes(out var idle, out var kern, out var user))
+                {
+                    ulong busy = kern + user - idle, dI = idle - ovPrevIdle, dB = busy - ovPrevBusy;
+                    if (ovPrevIdle != 0 && dI + dB > 0) sb.AppendLine("Processeur   " + (int)Math.Round(100.0 * dB / (dI + dB)) + " %");
+                    ovPrevIdle = idle; ovPrevBusy = busy;
+                }
+                var ms = new OvMemStatus { Length = (uint)System.Runtime.InteropServices.Marshal.SizeOf<OvMemStatus>() };
+                if (OvGlobalMem(ref ms)) sb.AppendLine("Mémoire      " + ((ms.TotalPhys - ms.AvailPhys) / 1073741824.0).ToString("0.0") + " / " + (ms.TotalPhys / 1073741824.0).ToString("0.0") + " Go  (" + ms.Load + " %)");
+                try { var dr = new DriveInfo(Path.GetPathRoot(Environment.GetFolderPath(Environment.SpecialFolder.Windows))); sb.AppendLine("Disque " + dr.Name.TrimEnd('\\') + "     " + (dr.AvailableFreeSpace / 1073741824.0).ToString("0") + " Go libres"); } catch { }
+                try
+                {
+                    var ps = System.Windows.Forms.SystemInformation.PowerStatus;
+                    if (((int)ps.BatteryChargeStatus & 128) == 0) sb.AppendLine("Batterie     " + (int)Math.Round(ps.BatteryLifePercent * 100) + " %" + (ps.PowerLineStatus == System.Windows.Forms.PowerLineStatus.Online ? "  (secteur)" : ""));
+                }
+                catch { }
+                sb.AppendLine("Heure        " + DateTime.Now.ToString("dddd d MMMM, HH:mm"));
+                sysTb.Text = sb.ToString();
+            }
+            catch (Exception ex) { sysTb.Text = "Lecture impossible : " + ex.Message; }
+        }
+
+        // ── page « Musique » : les fichiers du dossier Musique
+        var musicPage = new StackPanel();
+        var musicScroll = new ScrollViewer { Content = musicPage, VerticalScrollBarVisibility = ScrollBarVisibility.Hidden, Focusable = false };
+        var mRows = new List<Border>(); int mSel = 0; bool inMusic = false;
+        void HighlightM()
+        {
+            for (int i = 0; i < mRows.Count; i++)
+            {
+                bool on = inMusic && i == mSel;
+                mRows[i].BorderBrush = on ? Br(cyan) : Brushes.Transparent;
+                mRows[i].Background = on ? Br(cyan, 0x25) : Brushes.Transparent;
+                if (on) mRows[i].BringIntoView();
+            }
+        }
+        void RefreshMusic()
+        {
+            musicPage.Children.Clear(); mRows.Clear();
+            musicPage.Children.Add(T("MUSIQUE", 12, true, Br(cyan))); musicPage.Children.Add(new Border { Height = 10 });
+            var now = MusicNow;
+            if (now != null) { musicPage.Children.Add(T("▶  " + now, 18, true, Br(cyan))); musicPage.Children.Add(new Border { Height = 12 }); }
+            var list = MusicList();
+            if (list.Count == 0)
+            {
+                musicPage.Children.Add(T("Aucune musique. Copie tes fichiers (mp3, wav, wma, m4a, flac, ogg) dans ce dossier :", 15, false, grey));
+                musicPage.Children.Add(new Border { Height = 8 }); musicPage.Children.Add(T(MusicDir, 13, false, Brushes.White));
+                return;
+            }
+            for (int i = 0; i < list.Count; i++)
+            {
+                int k = i;
+                var bd = new Border { Child = T((i == MusicIndex ? "▶  " : "♪  ") + Path.GetFileNameWithoutExtension(list[i]), 15, false, Brushes.White), Padding = new Thickness(8, 6, 8, 6), Margin = new Thickness(0, 0, 0, 3), CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1), BorderBrush = Brushes.Transparent, Background = Brushes.Transparent };
+                bd.MouseLeftButtonUp += (_, _) => { MusicPlay(k); RefreshMusic(); };
+                mRows.Add(bd); musicPage.Children.Add(bd);
+            }
+            musicPage.Children.Add(new Border { Height = 10 }); musicPage.Children.Add(T("Dossier : " + MusicDir, 12, false, Br(Colors.White, 0x70)));
+        }
+
+        // ── menu latéral (façon Steam) : pages et actions
+        var entries = new List<(string Icon, string Label, int Page, Action Act)>();   // Page : 0 succès, 1 temps de jeu, -1 action
+        int quitIdx = -1;
+        entries.Add(("🏆", "Succès", 0, null));
+        entries.Add(("👥", "Amis", 3, null));
+        entries.Add(("⏱", "Temps de jeu", 1, null));
+        entries.Add(("🖥", "Système", 4, null));
+        entries.Add(("📸", "Captures", 2, null));
+        entries.Add(("🎵", "Musique", 5, null));
+        entries.Add(("⏮", "Précédent", -1, () => { if (!MusicPrev()) Key(0xB1); }));
+        entries.Add(("⏯", "Lecture / pause", -1, () => { if (!MusicToggle()) Key(0xB3); }));
+        entries.Add(("⏭", "Suivant", -1, () => { if (!MusicNext()) Key(0xB0); }));
+        entries.Add(("🔉", "Volume −", -1, () => Key(0xAE)));
+        entries.Add(("🔇", "Muet", -1, () => Key(0xAD)));
+        entries.Add(("🔊", "Volume +", -1, () => Key(0xAF)));
+        entries.Add(("📸", "Capture d'écran", -1, () => OverlayCapture(g)));
+        entries.Add(("↹", "Changer de fenêtre", -1, () => { overlayWin?.Close(); Task.Delay(250).ContinueWith(_ => { keybd_event(0x12, 0, 0, UIntPtr.Zero); keybd_event(0x09, 0, 0, UIntPtr.Zero); keybd_event(0x09, 0, 2, UIntPtr.Zero); keybd_event(0x12, 0, 2, UIntPtr.Zero); }); }));
+        if (g != null) { quitIdx = entries.Count; entries.Add(("⏹", "Quitter le jeu", -1, () => OverlayQuitGame(g))); }
+        entries.Add(("🏠", "Retour à Sanctuary", -1, () => { overlayWin?.Close(); RestoreFromTray(); }));
+        entries.Add(("✖", "Fermer", -1, () => overlayWin?.Close()));
+
+        var pageHost = new Grid();
+        int sel = 0; bool quitArmed = false, padMode = false;
+        var rows = new List<Border>(); var rowTxt = new List<TextBlock>();
+        void ShowPage(int p)
+        {
+            pageHost.Children.Clear();
+            if (p == 2) RefreshCaps(); else if (p == 3) RefreshFriends(); else if (p == 4) RefreshSys(); else if (p == 5) RefreshMusic();
+            pageHost.Children.Add(p == 0 ? (UIElement)achScroll : p == 2 ? capsScroll : p == 3 ? friendsScroll : p == 4 ? sysPage : p == 5 ? (UIElement)musicScroll : timePage);
+        }
+        ScrollViewer CurScroll() => entries[sel].Page switch { 0 => achScroll, 2 => capsScroll, 3 => friendsScroll, 5 => musicScroll, _ => null };
+        void UpdateSel()
+        {
+            for (int i = 0; i < rows.Count; i++)
+            {
+                bool on = i == sel;
+                rows[i].Background = on ? Br(cyan, 0x40) : Br(Colors.White, 0x12);
+                rows[i].BorderBrush = on ? Br(cyan) : Brushes.Transparent;
+                if (on) rows[i].BringIntoView();          // le menu défile avec la sélection
+            }
+            if (quitArmed && sel != quitIdx && quitIdx >= 0) { quitArmed = false; rowTxt[quitIdx].Text = entries[quitIdx].Label; }          // on a changé de ligne : la confirmation est annulée
+            if (entries[sel].Page >= 0) ShowPage(entries[sel].Page);
+        }
+        void Run(int i)
+        {
+            try
+            {
+                if (entries[i].Page >= 0) { sel = i; UpdateSel(); if (entries[i].Page == 0) { if (aRows.Count > 0) { inList = true; aSel = 0; HighlightA(); } else ovToast?.Invoke("Aucun succès à afficher pour ce jeu (liste en cours de chargement ou indisponible)"); } else if (entries[i].Page == 5 && mRows.Count > 0) { inMusic = true; mSel = Math.Max(0, MusicIndex); HighlightM(); } return; }
+                if (i == quitIdx && !quitArmed) { quitArmed = true; rowTxt[i].Text = "Confirmer ?"; return; }       // deux appuis : pas de fenêtre de confirmation à gérer à la manette
+                entries[i].Act();
+            }
+            catch (Exception ex) { LogAdd("Overlay : " + ex.Message); }
+        }
+        var menu = new StackPanel();
+        var clock = new TextBlock { FontSize = 40, FontWeight = FontWeights.Bold, Foreground = Br(cyan) };
+        menu.Children.Add(clock);
+        menu.Children.Add(new TextBlock { Text = g != null ? g.Name : "Aucun jeu détecté", FontSize = 15, Foreground = grey, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 0, 4) });
+        var liveTb = new TextBlock { FontSize = 18, FontWeight = FontWeights.SemiBold, Foreground = Brushes.White, FontFamily = new FontFamily("Consolas"), Margin = new Thickness(0, 0, 0, 10), Visibility = g != null ? Visibility.Visible : Visibility.Collapsed };
+        menu.Children.Add(liveTb);
+        // vignettes rangées par catégories : MON JEU, SON & MUSIQUE, ACTIONS (3 par ligne)
+        int CatOf(int k) => entries[k].Page >= 0 ? 0 : "⏮⏯⏭🔉🔇🔊".Contains(entries[k].Icon) ? 1 : 2;
+        string[] catNames = { "MON JEU", "SON & MUSIQUE", "ACTIONS" };
+        var tRow = new int[entries.Count]; var tCol = new int[entries.Count];
+        System.Windows.Controls.Primitives.UniformGrid tiles = null; int gRow = 0, cCount = 0, lastCat = -1;
+        for (int i = 0; i < entries.Count; i++)
+        {
+            int idx = i, cat = CatOf(i);
+            if (cat != lastCat)
+            {
+                if (lastCat >= 0) gRow += (cCount + 2) / 3;
+                lastCat = cat; cCount = 0;
+                menu.Children.Add(new TextBlock { Text = catNames[cat], FontSize = 12, FontWeight = FontWeights.Bold, Foreground = Br(cyan), Margin = new Thickness(4, 12, 0, 2) });
+                tiles = new System.Windows.Controls.Primitives.UniformGrid { Columns = 3 };
+                menu.Children.Add(tiles);
+            }
+            tRow[i] = gRow + cCount / 3; tCol[i] = cCount % 3; cCount++;
+            var ic = new TextBlock { Text = entries[i].Icon, FontSize = 30, HorizontalAlignment = HorizontalAlignment.Center, Foreground = Brushes.White };
+            var tx = new TextBlock { Text = entries[i].Label, FontSize = 12.5, Foreground = Brushes.White, TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 0) };
+            var st = new StackPanel { VerticalAlignment = VerticalAlignment.Center }; st.Children.Add(ic); st.Children.Add(tx);
+            var b = new Border { Height = 92, Padding = new Thickness(6), Margin = new Thickness(4), CornerRadius = new CornerRadius(12), BorderThickness = new Thickness(1.5), Child = st };
+            b.MouseEnter += (_, _) => { if (padMode) return; sel = idx; UpdateSel(); };
+            b.MouseLeftButtonUp += (_, _) => { if (!padMode) Run(idx); };
+            rows.Add(b); rowTxt.Add(tx); tiles.Children.Add(b);
+        }
+        int Near(int row, int col)          // vignette la plus proche dans la ligne demandée, -1 s'il n'y en a pas
+        {
+            int best = -1;
+            for (int k = 0; k < tRow.Length; k++) if (tRow[k] == row && (best < 0 || Math.Abs(tCol[k] - col) < Math.Abs(tCol[best] - col))) best = k;
+            return best;
+        }
+        UpdateSel();
+        var toastTb = new TextBlock { FontSize = 13, Foreground = Br(cyan), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 12, 0, 0), Visibility = Visibility.Collapsed };
+        menu.Children.Add(toastTb);
+        var toastTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(4) };
+        toastTimer.Tick += (_, _) => { toastTimer.Stop(); toastTb.Visibility = Visibility.Collapsed; };
+        ovToast = msg => { toastTb.Text = msg; toastTb.Visibility = Visibility.Visible; toastTimer.Stop(); toastTimer.Start(); };
+        menu.Children.Add(new TextBlock { Text = "✚ : choisir    Ⓐ : valider\nⒷ / bouton Xbox ou NVIDIA : fermer\nstick droit, LB / RB : défiler\nSuccès : Ⓐ puis ✚ + Ⓐ = astuce du trophée", FontSize = 12, Foreground = Br(Colors.White, 0x80), Margin = new Thickness(0, 18, 0, 0) });
+
+        var left = new Border { Width = 440, Background = panelBg, BorderBrush = Br(Colors.White, 0x20), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(14), Padding = new Thickness(16), VerticalAlignment = VerticalAlignment.Stretch, Child = new ScrollViewer { Content = menu, VerticalScrollBarVisibility = ScrollBarVisibility.Hidden, Focusable = false } };
+        var right = new Border { Background = panelBg, BorderBrush = Br(Colors.White, 0x20), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(14), Padding = new Thickness(24), Margin = new Thickness(20, 0, 0, 0), Child = pageHost };
+
+        var main = new Grid { Margin = new Thickness(60, 50, 60, 50), MaxWidth = 1300 };
+        main.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        main.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        main.Children.Add(left); Grid.SetColumn(right, 1); main.Children.Add(right);
+        double sc = Math.Max(0.6, Math.Min(2.2, SystemParameters.PrimaryScreenHeight / 1080.0));
+        main.LayoutTransform = new ScaleTransform(sc, sc);
+
+        var root = new Grid { Background = Br(Colors.Black, 0x80) };         // voile léger : le jeu reste bien visible derrière
+        root.Children.Add(main);
+
+        var w = new Window
+        {
+            WindowStyle = WindowStyle.None, AllowsTransparency = true, ResizeMode = ResizeMode.NoResize, ShowInTaskbar = false, Topmost = true,
+            Left = 0, Top = 0, Width = SystemParameters.PrimaryScreenWidth, Height = SystemParameters.PrimaryScreenHeight,
+            Background = Brushes.Transparent, Content = root, ShowActivated = false, FontFamily = new FontFamily("Segoe UI"), Foreground = Brushes.White,
+        };
+        w.SourceInitialized += (_, _) => OvNoActivate(w);
+
+        // manette branchée : elle seule pilote l'overlay (curseur caché et figé, souris ignorée)
+        bool anyPad = false;
+        for (uint u = 0; u < 4 && !anyPad; u++) { if (PadIsolation.Active && u != PadIsolation.PhysicalSlot) continue; try { anyPad = XInputState(u, out _) == 0; } catch { } }
+        if (!anyPad && ShieldBridge.Active) anyPad = true;          // SHIELD lue directement
+        if (anyPad)
+        {
+            padMode = true;
+            Mouse.OverrideCursor = Cursors.None;
+            if (GetCursorPos(out var cp)) OvPin(cp.X, cp.Y);
+            w.PreviewMouseDown += (_, e) => e.Handled = true;
+            w.PreviewMouseUp += (_, e) => e.Handled = true;
+            w.PreviewMouseMove += (_, e) => e.Handled = true;
+            w.PreviewMouseWheel += (_, e) => e.Handled = true;
+        }
+
+        void Tick()
+        {
+            clock.Text = DateTime.Now.ToString("HH:mm");
+            try { int pg = entries[sel].Page; if (pg == 4) RefreshSys(); } catch { }
+            if (g == null) return;
+            DateTime st; bool has; lock (liveStart) has = liveStart.TryGetValue(g.Id, out st);
+            liveTb.Text = has ? "⏱  " + ((int)(DateTime.Now - st).TotalHours).ToString("00") + (DateTime.Now - st).ToString(@"\:mm\:ss") + "  de jeu" : "⏱  session en cours";          // temps de jeu réel, à la seconde
+            sessionTb.Text = has ? ((int)(DateTime.Now - st).TotalHours).ToString("00") + (DateTime.Now - st).ToString(@"\:mm\:ss") : "en cours";
+            try { totalTb.Text = PlayFmt(PlayMinutesTotal(g)); } catch { }
+        }
+        Tick();
+        var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+        timer.Tick += (_, _) =>
+        {
+            Tick();
+            try { var hh = new System.Windows.Interop.WindowInteropHelper(w).Handle; if (hh != IntPtr.Zero) OvSetPos(hh, new IntPtr(-1), 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010 | 0x0040); } catch { }      // le jeu reprend parfois le premier plan : on remet l'overlay au-dessus (sans focus)
+        };
+        timer.Start();
+        // le jeu reprend sans cesse le premier plan (surtout en plein écran sans bordure) : on remet l'overlay au-dessus toutes les 250 ms
+        void Top() { try { var hh = new System.Windows.Interop.WindowInteropHelper(w).Handle; if (hh != IntPtr.Zero) OvSetPos(hh, new IntPtr(-1), 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010 | 0x0040); } catch { } }
+        var topTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
+        topTimer.Tick += (_, _) => Top();
+        topTimer.Start();
+        // plein écran « exclusif » : le jeu garde le dessus malgré tout. On vérifie que l'overlay est bien visible au centre de l'écran ; sinon il prend le premier plan
+        // (le jeu passe en arrière-plan le temps de l'overlay et reprend le focus à la fermeture)
+        IntPtr gameHwnd = OvFg(); bool forcedFg = false; int visTries = 0;
+        var visTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(400) };
+        visTimer.Tick += (_, _) =>
+        {
+            try
+            {
+                var hh = new System.Windows.Interop.WindowInteropHelper(w).Handle;
+                if (hh == IntPtr.Zero || !w.IsVisible || visTries >= 10) return;
+                var tf = PresentationSource.FromVisual(w)?.CompositionTarget?.TransformToDevice;
+                double sx = tf?.M11 ?? 1, sy = tf?.M22 ?? 1;
+                var cp = new OvPt { X = (int)((w.Left + w.ActualWidth / 2) * sx), Y = (int)((w.Top + w.ActualHeight / 2) * sy) };
+                if (OvAncestor(OvFromPoint(cp), 2) == hh) { visTries = 0; return; }          // visible : rien à faire
+                visTries++; forcedFg = true;
+                OvForeground(hh);
+            }
+            catch { }
+        };
+        visTimer.Start();
+
+        // navigation à la manette (lecture toutes les 33 ms)
+        int lastMask = -1; long nextStep = 0;
+        var padTimer = new DispatcherTimer(DispatcherPriority.Input) { Interval = TimeSpan.FromMilliseconds(33) };
+        padTimer.Tick += (_, _) =>
+        {
+            try
+            {
+                int m = 0, ry = 0; bool found = false;
+                for (uint u = 0; u < 4 && !found; u++)
+                {
+                    if (PadIsolation.Active && u != PadIsolation.PhysicalSlot) continue;          // la manette virtuelle (neutre) est ignorée
+                    if (XInputState(u, out var st) != 0) continue;
+                    found = true;
+                    m = st.Buttons; ry = st.RY;
+                    if ((m & 1) != 0 || st.LY > 16000) m |= 0x10000;        // haut
+                    if ((m & 2) != 0 || st.LY < -16000) m |= 0x20000;       // bas
+                    if ((m & 4) != 0 || st.LX < -16000) m |= 0x40000;       // gauche
+                    if ((m & 8) != 0 || st.LX > 16000) m |= 0x80000;        // droite
+                }
+                if (!found && ShieldBridge.TryGetState(out var sbt, out _, out _, out var slx, out var sly, out _, out var sry))
+                {
+                    found = true; m = sbt; ry = sry;
+                    if ((m & 1) != 0 || sly > 16000) m |= 0x10000;
+                    if ((m & 2) != 0 || sly < -16000) m |= 0x20000;
+                    if ((m & 4) != 0 || slx < -16000) m |= 0x40000;
+                    if ((m & 8) != 0 || slx > 16000) m |= 0x80000;
+                }
+                if (!found) return;
+                if (lastMask < 0) { lastMask = m; return; }                // touches déjà enfoncées à l'ouverture : ignorées
+                int dirs = m & 0xF0000;
+                bool step = false; long now = Environment.TickCount64;
+                if (dirs == 0) nextStep = 0;
+                else if (dirs != (lastMask & 0xF0000) || nextStep == 0) { step = true; nextStep = now + 260; }
+                else if (now >= nextStep) { step = true; nextStep = now + 100; }
+                if (inList)          // on parcourt la liste des trophées : ✚ choisir, Ⓐ guide, Ⓑ / ◀ retour au menu
+                {
+                    if (step) { if ((dirs & 0x10000) != 0 && aSel > 0) aSel--; else if ((dirs & 0x20000) != 0 && aSel < aRows.Count - 1) aSel++; HighlightA(); }
+                    int pr2 = m & ~lastMask; lastMask = m;
+                    if ((pr2 & 0x1000) != 0 && aRows.Count > 0) ShowGuide(aRows[aSel].It, aRows[aSel].Guide);          // Ⓐ : l'astuce s'affiche sous le succès, dans l'overlay
+                    if ((pr2 & 0x4000) != 0 && aRows.Count > 0) { OpenGuideWeb(aRows[aSel].It); return; }          // Ⓧ : fenêtre de guide web (facultatif)
+                    if ((pr2 & (0x2000 | 4)) != 0)          // Ⓑ / ◀ : referme d'abord l'astuce ouverte, sinon retour au menu
+                    {
+                        if (aRows.Count > 0 && aRows[aSel].Guide.Visibility == Visibility.Visible) aRows[aSel].Guide.Visibility = Visibility.Collapsed;
+                        else { inList = false; HighlightA(); }
+                    }
+                    return;
+                }
+                if (inMusic)          // liste des musiques : ✚ choisir, Ⓐ lire, Ⓑ / ◀ retour
+                {
+                    if (step) { if ((dirs & 0x10000) != 0 && mSel > 0) mSel--; else if ((dirs & 0x20000) != 0 && mSel < mRows.Count - 1) mSel++; HighlightM(); }
+                    int pr3 = m & ~lastMask; lastMask = m;
+                    if ((pr3 & 0x1000) != 0 && mRows.Count > 0) { MusicPlay(mSel); ovToast?.Invoke("🎵 " + MusicNow); RefreshMusic(); HighlightM(); }
+                    if ((pr3 & (0x2000 | 4)) != 0) { inMusic = false; HighlightM(); }
+                    return;
+                }
+                if (step)
+                {
+                    if ((dirs & 0x10000) != 0) { int n = Near(tRow[sel] - 1, tCol[sel]); if (n >= 0) { sel = n; UpdateSel(); } }
+                    else if ((dirs & 0x20000) != 0) { int n = Near(tRow[sel] + 1, tCol[sel]); if (n >= 0) { sel = n; UpdateSel(); } }
+                    else if ((dirs & 0x40000) != 0) { if (sel > 0 && tRow[sel - 1] == tRow[sel]) { sel--; UpdateSel(); } }
+                    else if ((dirs & 0x80000) != 0) { if (sel < rows.Count - 1 && tRow[sel + 1] == tRow[sel]) { sel++; UpdateSel(); } }
+                }
+                var cs2 = CurScroll();
+                if (Math.Abs(ry) > 9000 && cs2 != null) cs2.ScrollToVerticalOffset(Math.Max(0, cs2.VerticalOffset - ry / 32768.0 * 40));
+                int pressed = m & ~lastMask;
+                lastMask = m;
+                if ((pressed & 0x100) != 0 && cs2 != null) cs2.ScrollToVerticalOffset(Math.Max(0, cs2.VerticalOffset - 400));    // LB : page précédente
+                if ((pressed & 0x200) != 0 && cs2 != null) cs2.ScrollToVerticalOffset(cs2.VerticalOffset + 400);                  // RB : page suivante
+                if ((pressed & 0x1000) != 0) { Run(sel); return; }          // A
+                if ((pressed & 0x2000) != 0) { w.Close(); return; }         // B
+            }
+            catch { }
+        };
+        padTimer.Start();
+
+        w.Closed += (_, _) =>
+        {
+            timer.Stop(); topTimer.Stop(); visTimer.Stop(); padTimer.Stop(); toastTimer.Stop(); ovToast = null;
+            if (forcedFg && gameHwnd != IntPtr.Zero) OvForeground(gameHwnd);          // le jeu reprend le focus
+            OvUnpin(); Mouse.OverrideCursor = null;
+            overlayWin = null;
+        };
+        overlayWin = w;
+        w.Opacity = 0; w.Show();
+        var fade = new System.Windows.Media.Animation.DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(180));          // apparition en fondu
+        fade.Completed += (_, _) => { w.BeginAnimation(UIElement.OpacityProperty, null); w.Opacity = 1; };          // l'animation lâche l'opacité (la capture d'écran la modifie)
+        w.BeginAnimation(UIElement.OpacityProperty, fade);
+        Top();
+    }
+
+    void OverlayCapture(Game g)
+    {
+        var w = overlayWin;
+        if (w != null) w.Opacity = 0;                    // l'overlay lui-même n'apparaît pas sur la capture
+        Task.Delay(350).ContinueWith(_ => Dispatcher.Invoke(() =>
+        {
+            try
+            {
+                var b = System.Windows.Forms.Screen.PrimaryScreen.Bounds;
+                using var bmp = new System.Drawing.Bitmap(b.Width, b.Height);
+                using (var gr = System.Drawing.Graphics.FromImage(bmp)) gr.CopyFromScreen(b.Left, b.Top, 0, 0, b.Size);
+                var dir = Path.Combine(Paths.Data, "Captures"); Directory.CreateDirectory(dir);
+                var name = string.Concat((g?.Name ?? "Sanctuary").Where(c => !Path.GetInvalidFileNameChars().Contains(c)));
+                var file = Path.Combine(dir, name + "_" + DateTime.Now.ToString("yyyyMMdd_HHmmss") + ".png");
+                bmp.Save(file, System.Drawing.Imaging.ImageFormat.Png);
+                SetStatus("📸 Capture enregistrée : " + file); ovToast?.Invoke("📸 Capture enregistrée");
+            }
+            catch (Exception ex) { LogAdd("Capture : " + ex.Message); }
+            finally { if (w != null) w.Opacity = 1; }
+        }));
+    }
+
+    void OverlayQuitGame(Game g)
+    {
+        var procs = new List<Process>();
+        var exe = LiveExeOf(g);
+        if (!string.IsNullOrEmpty(exe)) { try { procs.AddRange(Process.GetProcessesByName(exe)); } catch { } }
+        else if (g.SteamLaunchId > 0)
+        {
+            // jeu Steam sans exécutable connu : processus dans steamapps\common avec une fenêtre
+            foreach (var p in Process.GetProcesses())
+                try { if (p.MainWindowHandle != IntPtr.Zero && (p.MainModule?.FileName ?? "").IndexOf(@"\steamapps\common\", StringComparison.OrdinalIgnoreCase) >= 0) procs.Add(p); } catch { }
+        }
+        if (procs.Count == 0) { SetStatus("Overlay : processus du jeu introuvable."); return; }
+        foreach (var p in procs)
+            try { if (!p.CloseMainWindow() || !p.WaitForExit(4000)) p.Kill(); } catch { }
+        overlayWin?.Close();
+    }
+
+    /// <summary>Boutons actuellement pressés sur la première manette Xbox (réelle ou virtuelle), avec leurs noms Xbox.</summary>
+    string PadPressedNow()
+    {
+        try
+        {
+            XPadState xs = default; bool ok = false; string src = "Xbox";
+            for (uint u = 0; u < 4 && !ok; u++) ok = XInputState(u, out xs) == 0;
+            if (!ok && ShieldBridge.TryGetState(out var sb, out var slt, out var srt, out var slx, out var sly, out var srx, out var sry)) { xs = default; xs.Buttons = sb; xs.LT = slt; xs.RT = srt; xs.LX = slx; xs.LY = sly; xs.RX = srx; xs.RY = sry; ok = true; src = "SHIELD direct"; }
+            if (!ok) return "(aucune manette lue)";
+            return PadMaskName(PadMaskOf(xs)).Replace("aucune", "(rien)") + "   [" + src + "]   stick G " + xs.LX + "," + xs.LY + "   stick D " + xs.RX + "," + xs.RY + "   option souris Windows : " + (cfg.PadWindows ? "oui" : "non");
+        }
+        catch { }
+        return "(aucune manette lue)";
+    }
+
+    /// <summary>Télécharge (GitHub) et lance l'installeur d'un pilote Nefarius ; Windows demande l'autorisation administrateur.</summary>
+    async Task InstallDriverAsync(string repo, string label, TextBlock status)
+    {
+        try
+        {
+            status.Text = "Téléchargement de " + label + "…";
+            using var http = Ds4Http();
+            var url = await GitHubAssetAsync(http, repo, n => n.EndsWith(".exe", StringComparison.OrdinalIgnoreCase));
+            if (url == null) { status.Text = "⚠ " + label + " : téléchargement impossible (pas de connexion ?)."; return; }
+            var tmp = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "sanctuary_" + label.ToLowerInvariant() + ".exe");
+            await System.IO.File.WriteAllBytesAsync(tmp, await http.GetByteArrayAsync(url));
+            status.Text = "Installation de " + label + " : accepte la demande Windows (administrateur)… un redémarrage du PC peut être demandé.";
+            using var p = Process.Start(new ProcessStartInfo(tmp) { UseShellExecute = true, Verb = "runas" });
+            if (p != null) await Task.Run(() => p.WaitForExit(240000));
+        }
+        catch (System.ComponentModel.Win32Exception) { status.Text = "⚠ Autorisation administrateur refusée."; }
+        catch (Exception ex) { status.Text = "⚠ " + label + " : " + ex.Message; }
+    }
+
+    /// <summary>Paramètres > Overlay : isolation de la manette (le jeu ne reçoit plus la manette pendant l'overlay).</summary>
+    void BuildOverlayPage()
+    {
+        var p = OverlayPanel; p.Children.Clear();
+        var hint = TryFindResource("Hint") as Style; var muted = TryFindResource("MutedBrush") as Brush;
+        p.Children.Add(new TextBlock { Style = hint, TextWrapping = TextWrapping.Wrap, Text = "Isolation de la manette (avancé) : pendant l'overlay, le jeu ne reçoit plus la manette, tu navigues sans bouger ton personnage. Sanctuary cache ta vraie manette aux jeux (HidHide) et leur transmet une manette Xbox virtuelle (ViGEmBus). Il faut installer ces deux pilotes ; une autorisation administrateur est demandée à l'activation." });
+        var status = new TextBlock { Foreground = muted, Margin = new Thickness(0, 8, 0, 8), TextWrapping = TextWrapping.Wrap };
+        status.Text = PadIsolation.Active ? "✔ Isolation active." : (PadIsolation.Missing() is string mm ? "⚠ " + mm : "Isolation inactive.");
+        var chk = new CheckBox { Content = "Isoler la manette pendant l'overlay", IsChecked = cfg.PadIsolation, Margin = new Thickness(0, 6, 0, 0) };
+        chk.Click += async (_, _) =>
+        {
+            cfg.PadIsolation = chk.IsChecked == true; cfg.Save();
+            status.Text = cfg.PadIsolation ? "Activation en cours… (une demande d'autorisation administrateur peut s'afficher)" : "Désactivation en cours…";
+            var r = cfg.PadIsolation ? await PadIsolation.EnableAsync(() => overlayWin != null) : await PadIsolation.DisableAsync();
+            if (cfg.PadIsolation && !r.Ok) { cfg.PadIsolation = false; cfg.Save(); chk.IsChecked = false; }
+            status.Text = (r.Ok ? "✔ " : "⚠ ") + r.Message;
+        };
+        p.Children.Add(chk);
+        var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 8, 0, 0) };
+        var b1 = new Button { Content = "⬇  ViGEmBus", Padding = new Thickness(12, 6, 12, 6), Margin = new Thickness(0, 0, 8, 0) }; b1.Click += async (_, _) => { b1.IsEnabled = false; await InstallDriverAsync("nefarius/ViGEmBus", "ViGEmBus", status); b1.IsEnabled = true; status.Text = PadIsolation.Missing() is string m1 ? "⚠ " + m1 : "✔ ViGEmBus et HidHide sont installés."; };
+        var b2 = new Button { Content = "⬇  HidHide", Padding = new Thickness(12, 6, 12, 6), Margin = new Thickness(0, 0, 8, 0) }; b2.Click += async (_, _) => { b2.IsEnabled = false; await InstallDriverAsync("nefarius/HidHide", "HidHide", status); b2.IsEnabled = true; status.Text = PadIsolation.Missing() is string m2 ? "⚠ " + m2 : "✔ ViGEmBus et HidHide sont installés."; };
+        var b3 = new Button { Content = "🛠  Réafficher la manette (réparer)", Padding = new Thickness(12, 6, 12, 6) };
+        b3.Click += async (_, _) => { cfg.PadIsolation = false; cfg.Save(); chk.IsChecked = false; status.Text = "Réparation en cours…"; var r = await PadIsolation.DisableAsync(); status.Text = (r.Ok ? "✔ " : "⚠ ") + r.Message; };
+        row.Children.Add(b1); row.Children.Add(b2); row.Children.Add(b3);
+        p.Children.Add(row); p.Children.Add(status);
+        // diagnostic manette NVIDIA SHIELD
+        var sh = new TextBlock { Foreground = muted, Margin = new Thickness(0, 10, 0, 0), TextWrapping = TextWrapping.Wrap, FontFamily = new FontFamily("Consolas"), FontSize = 12 };
+        void ShRefresh()
+        {
+            int sid = ShieldBridge.FindShield();
+            bool hid0955 = HidDevicesText().Contains("NVIDIA", StringComparison.OrdinalIgnoreCase);
+            sh.Text = "Manette NVIDIA SHIELD\n"
+                + "  ViGEmBus : " + (ShieldBridge.BusInstalled() ? "installé" : "NON installé (bouton ViGEmBus ci-dessus, puis redémarre le PC)") + "\n"
+                + "  Vue par Windows (HID) : " + (hid0955 ? "oui" : "non") + "\n"
+                + "  Vue comme joystick : " + (sid >= 0 ? "oui (n°" + sid + ")" : "non") + "\n"
+                + "  Lecture directe HID : " + (ShieldBridge.HidPath != null ? "ouverte" : "non") + "\n"
+                + "  Bouton NVIDIA (appareil secondaire) : " + ShieldBridge.RawLast + "\n"
+                + "  Manette Xbox virtuelle : " + (ShieldBridge.Active ? "active ✔" : "inactive") + "\n"
+                + "  Boutons pressés (vus comme Xbox) : " + PadPressedNow();
+        }
+        ShRefresh();
+        var shTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
+        shTimer.Tick += (_, _) => { if (!sh.IsVisible) { shTimer.Stop(); return; } ShRefresh(); };
+        shTimer.Start();
+        p.Children.Add(sh);
+        var calRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 8, 0, 0) };
+        var calBtn = new Button { Content = "🎯  Calibrer les boutons de la SHIELD", Padding = new Thickness(12, 6, 12, 6), Margin = new Thickness(0, 0, 8, 0) };
+        var calReset = new Button { Content = "↺  Par défaut", Padding = new Thickness(12, 6, 12, 6) };
+        var calInfo = new TextBlock { Foreground = muted, Margin = new Thickness(0, 6, 0, 0), TextWrapping = TextWrapping.Wrap };
+        calReset.Click += (_, _) => { ShieldBridge.ResetMap(); calInfo.Text = "Boutons remis par défaut."; };
+        calBtn.Click += (_, _) =>
+        {
+            if (!ShieldBridge.Active) { calInfo.Text = "⚠ La manette Xbox virtuelle n'est pas active : allume la SHIELD et attends quelques secondes."; return; }
+            string[] names = { "A", "B", "X", "Y", "LB (épaule gauche)", "RB (épaule droite)", "Vue (Back)", "Menu (Start)", "L3 (clic du stick gauche)", "R3 (clic du stick droit)" };
+            var map = new int[10]; int step = 0; int seq = ShieldBridge.PressSeq; long since = Environment.TickCount64;
+            calBtn.IsEnabled = false; calInfo.Text = "Appuie sur : " + names[0];
+            var t = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(60) };
+            t.Tick += (_, _) =>
+            {
+                if (ShieldBridge.PressSeq == seq) { if (Environment.TickCount64 - since > 20000) { t.Stop(); calBtn.IsEnabled = true; calInfo.Text = "Calibration annulée (aucun bouton pendant 20 s)."; } return; }
+                seq = ShieldBridge.PressSeq; since = Environment.TickCount64;
+                int u = ShieldBridge.LastPressed;
+                if (map.Take(step).Contains(u)) return;      // déjà attribué
+                map[step++] = u;
+                if (step < 10) { calInfo.Text = "✔ Pris. Appuie sur : " + names[step]; return; }
+                t.Stop(); ShieldBridge.Map = map; ShieldBridge.SaveMap(); calBtn.IsEnabled = true; calInfo.Text = "✔ Calibration enregistrée.";
+            };
+            t.Start();
+        };
+        var gBtn = new Button { Content = "🎯  Définir le bouton NVIDIA (overlay)", Padding = new Thickness(12, 6, 12, 6), Margin = new Thickness(8, 0, 0, 0) };
+        gBtn.Click += (_, _) =>
+        {
+            if (!ShieldBridge.Active) { calInfo.Text = "⚠ La manette Xbox virtuelle n'est pas active : allume la SHIELD et attends quelques secondes."; return; }
+            int seq2 = ShieldBridge.PressSeq; long since2 = Environment.TickCount64;
+            gBtn.IsEnabled = false; calInfo.Text = "Appuie sur le bouton NVIDIA du centre de la manette (15 s)…";
+            var t2 = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(60) };
+            t2.Tick += (_, _) =>
+            {
+                if (ShieldBridge.PressSeq == seq2) { if (Environment.TickCount64 - since2 > 15000) { t2.Stop(); gBtn.IsEnabled = true; calInfo.Text = "Rien reçu : Sanctuary ne voit pas ce bouton (voir la ligne « Bouton NVIDIA » plus haut)."; } return; }
+                t2.Stop(); gBtn.IsEnabled = true; ShieldBridge.SaveGuide(ShieldBridge.LastPressed);
+                calInfo.Text = "✔ Bouton NVIDIA enregistré (n°" + ShieldBridge.LastPressed + ") : il ouvre l'overlay pendant un jeu.";
+            };
+            t2.Start();
+        };
+        calRow.Children.Add(calBtn); calRow.Children.Add(calReset); calRow.Children.Add(gBtn);
+        p.Children.Add(calRow); p.Children.Add(calInfo);
+        p.Children.Add(new TextBlock { Style = hint, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 0), Text = "Si Sanctuary se ferme anormalement, la manette reste cachée aux jeux : utilise « Réafficher la manette »." });
+    }
+}

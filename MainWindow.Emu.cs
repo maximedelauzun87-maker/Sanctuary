@@ -1,0 +1,345 @@
+﻿using System.Diagnostics;
+using System.IO;
+using System.Windows;
+using System.Windows.Controls;
+
+namespace RAWGame;
+
+/// <summary>Jeux émulés (PS1, PS2, PSP, SNES, Wii) : scan du dossier des ROM, fiches IGDB, collections « Émulation » et lancement par l'émulateur.</summary>
+public partial class MainWindow
+{
+    EmuCache emuCache = EmuCache.Load();
+    bool emuBusy;
+
+    // ---- pas de pointeur de souris dans le jeu : masqué tant qu'un émulateur est au premier plan, rétabli ensuite
+    [System.Runtime.InteropServices.DllImport("user32.dll")] static extern IntPtr CreateCursor(IntPtr hInst, int xHot, int yHot, int w, int h, byte[] andPlane, byte[] xorPlane);
+    [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool SetSystemCursor(IntPtr hcur, uint id);
+    [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool SystemParametersInfo(uint action, uint param, IntPtr pv, uint winIni);
+    [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)] struct RectI { public int Left, Top, Right, Bottom; }
+    [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out RectI r);
+    [System.Runtime.InteropServices.DllImport("user32.dll")] static extern int GetSystemMetrics(int i);
+    bool cursorHidden; System.Windows.Threading.DispatcherTimer cursorTimer;
+
+    void StartEmuCursorWatch()
+    {
+        try { SystemParametersInfo(0x57, 0, IntPtr.Zero, 0); } catch { }          // au cas où une fermeture brutale aurait laissé le pointeur masqué
+        AppDomain.CurrentDomain.ProcessExit += (_, _) => ShowCursorBack();
+        cursorTimer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(700) };
+        cursorTimer.Tick += (_, _) =>
+        {
+            try
+            {
+                bool want = false;
+                if (AnyEmulatorRunning())
+                {
+                    var h = BpGetFg(); uint pid = 0; if (h != IntPtr.Zero) BpGetPid(h, out pid);
+                    if (pid != 0 && pid != (uint)Environment.ProcessId)
+                    {
+                        var n = Process.GetProcessById((int)pid).ProcessName.ToLowerInvariant();
+                        want = n.StartsWith("rpcs3") || n.StartsWith("duckstation") || n.StartsWith("pcsx2") || n.StartsWith("ppsspp") || n.StartsWith("snes9x") || n.StartsWith("bsnes") || n.StartsWith("mesen") || n.StartsWith("dolphin");
+                        // seulement quand le jeu est en plein écran : dans une fenêtre normale (menus de l'émulateur) le pointeur reste visible
+                        if (want) want = GetWindowRect(h, out var rc) && rc.Right - rc.Left >= GetSystemMetrics(0) - 2 && rc.Bottom - rc.Top >= GetSystemMetrics(1) - 2;
+                    }
+                }
+                // filet de sécurité : Big Picture absent ou en arrière-plan et aucune boîte pilotée à la manette -> le pointeur Windows doit être visible
+                if (!want && !cursorHidden && SteamDialogPad.IsHidden && !SteamDialogPad.Active && !(bigWin != null && bigWin.IsVisible && bigWin.IsActive)) SteamDialogPad.ForceRestore();
+                if (want && !cursorHidden) HideCursorNow();
+                else if (!want && cursorHidden) ShowCursorBack();
+                if (!want && cursorHidden) ShowCursorBack();
+            }
+            catch { }
+        };
+        cursorTimer.Start();
+    }
+
+    void HideCursorNow()
+    {
+        try
+        {
+            foreach (uint id in new uint[] { 32512, 32513, 32514, 32515, 32516, 32642, 32643, 32644, 32645, 32646, 32648, 32649, 32650 })
+            {
+                var and = new byte[128]; Array.Fill(and, (byte)0xFF);            // 32 x 32 : masque « tout transparent »
+                var xor = new byte[128];
+                var c = CreateCursor(IntPtr.Zero, 0, 0, 32, 32, and, xor);
+                if (c != IntPtr.Zero) SetSystemCursor(c, id);
+            }
+            cursorHidden = true;
+        }
+        catch { }
+    }
+
+    void ShowCursorBack()
+    {
+        try { SystemParametersInfo(0x57, 0, IntPtr.Zero, 0); SystemParametersInfo(0x57, 0, IntPtr.Zero, 0); } catch { }            // SPI_SETCURSORS : recharge les pointeurs de Windows
+        cursorHidden = false;
+    }
+
+    /// <summary>Seul RPCS3 gère de l'émulation dans Sanctuary : les ROM PS1 / PS2 / PSP / SNES / Wii ne sont plus lues.</summary>
+    const bool OtherEmulators = true;
+    /// <summary>Consoles dont l'émulateur est géré par Sanctuary (en plus de RPCS3).</summary>
+    internal static readonly HashSet<string> EmuEnabled = new() { "ps1", "ps2" };      // Wii : plus d'émulateur ni de détection, la collection garde sa liste
+
+    internal EmuEntry EmuEntryOf(Game g)
+    {
+        if (!OtherEmulators) return null;
+        if (g == null || emuCache.Entries.Count == 0) return null;
+        var byId = emuCache.Entries.FirstOrDefault(x => EmuEnabled.Contains(x.Console) && x.Game != null && x.Game.Id == g.Id);
+        if (byId != null) return byId;
+        var n = NormName(g.Name);
+        if (n.Length < 3) return null;
+        // même nom ET même console quand la fiche en indique une
+        var keys = new HashSet<string>((g.Platforms ?? new()).Concat(g.PlatKeys ?? new()).Select(p => PlatformIcons.KeyOf(p ?? "")));
+        var cands = emuCache.Entries.Where(x => EmuEnabled.Contains(x.Console) && (NormName(x.Title) == n || (x.Game != null && NormName(x.Game.Name) == n))).ToList();
+        return cands.FirstOrDefault(x => keys.Contains(x.Console)) ?? cands.FirstOrDefault();
+    }
+
+    /// <summary>Émulateur de cette console : celui choisi, sinon celui qu'on trouve tout seul ; null s'il n'y en a pas.</summary>
+    internal string EmuExeFor(string console)
+    {
+        var def = Emulators.Of(console); if (def == null) return null;
+        if (cfg.EmuExes.TryGetValue(console, out var p) && File.Exists(p)) return p;
+        var found = Emulators.FindExe(def, Emulators.RomRoot(cfg.RomRoot), cfg.Rpcs3Path);
+        if (found != null) { cfg.EmuExes[console] = found; cfg.Save(); LogAdd($"Émulateur {def.Label} trouvé : {found}"); }
+        return found;
+    }
+
+
+    /// <summary>Lance le jeu dans son émulateur. Renvoie un message d'erreur ou null.</summary>
+    internal string LaunchEmu(Game g)
+    {
+        var entry = EmuEntryOf(g); if (entry == null) return "ROM introuvable.";
+        var def = Emulators.Of(entry.Console);
+        if (!File.Exists(entry.Path)) return "ROM introuvable : " + entry.Path;
+        var exe = EmuExeFor(entry.Console);
+        if (exe == null)
+        {
+            // pas d'émulateur : on le télécharge, puis on lance le jeu
+            SetStatus($"⬇ {def.Label} : téléchargement avant le lancement…");
+            _ = Task.Run(async () =>
+            {
+                var err = await EmuInstallAsync(entry.Console);
+                await Dispatcher.InvokeAsync(() =>
+                {
+                    if (err == null) { var e2 = LaunchEmu(g); if (e2 != null) SetStatus("✖ " + e2); }
+                    else
+                    {
+                        var dlg = new Microsoft.Win32.OpenFileDialog { Title = $"{err}  Choisir l'émulateur : {def.Label}", Filter = "Programmes|*.exe" };
+                        if (dlg.ShowDialog(this) == true) { cfg.EmuExes[entry.Console] = dlg.FileName; cfg.Save(); var e3 = LaunchEmu(g); if (e3 != null) SetStatus("✖ " + e3); }
+                    }
+                });
+            });
+            return null;
+        }
+        try
+        {
+            var psi = new ProcessStartInfo(exe) { UseShellExecute = false, WorkingDirectory = Path.GetDirectoryName(exe) };
+            foreach (var a in def.Args(entry.Path)) psi.ArgumentList.Add(a);
+            var proc = Process.Start(psi);
+            if (proc == null) return "L'émulateur n'a pas démarré.";
+            MarkPlayed(g);
+            BringEmulatorToFront(proc);
+            proc.EnableRaisingEvents = true;
+            proc.Exited += (_, _) => Dispatcher.BeginInvoke(new Action(() => { RefocusBigPicture(); if (page == "home") OpenHomePage(); }));
+            return null;
+        }
+        catch (Exception ex) { return ex.Message; }
+    }
+
+    /// <summary>Console d'un jeu d'émulation détecté : ps1, ps2, psp, snes, wii ou ps3 (RPCS3) ; null sinon.</summary>
+    internal string EmuConsoleOf(Game g)
+    {
+        var e = EmuEntryOf(g); if (e != null) return e.Console;
+        if (Ps3EntryOf(g) != null) return "ps3";
+        var n = NormName(g.Name);
+        foreach (var c in colStore.Collections.Where(k => IsEmuName(k.Name)))
+            if (c.Games.Any(x => x.Id == g.Id || NormName(x.Name) == n)) { var k = PlatformIcons.KeyOf(c.Name); return k == "rpcs3" ? "ps3" : k; }
+        return null;
+    }
+
+    /// <summary>Tous les jeux d'émulation détectés : RPCS3 (PS3) et ROM PS1 / PS2 / PSP / SNES / Wii. Un seul exemplaire par jeu.</summary>
+    internal List<Game> EmuDetectedGames()
+    {
+        var res = new List<Game>(); var names = new HashSet<string>();
+        void Add(Game g) { if (g != null && names.Add(NormName(Emulators.CleanName(g.Name)))) { ApplyLibStatus(g); res.Add(g); } }      // « Jeu (Disc 1) », « Jeu (Disc 2) » = un seul jeu
+        foreach (var e in ps3Cache.Entries)
+        {
+            if (e.Game != null) { Add(e.Game); continue; }
+            if (string.IsNullOrWhiteSpace(e.Title)) continue;
+            var id = LocalId(e.Title);
+            Add(lib.Games.TryGetValue(id.ToString(), out var lg) ? lg : new Game { Id = id, Name = e.Title, Slug = "loc-" + Math.Abs(id), Platforms = new List<string> { "PlayStation 3" } });
+        }
+        foreach (var ec in colStore.Collections.Where(k => IsEmuName(k.Name)))          // PS1, PS2, PSP, SNES, Wii : jeux des collections d'émulation
+            foreach (var cg in ec.Games) Add(cg);
+        foreach (var e in OtherEmulators ? emuCache.Entries.Where(x => EmuEnabled.Contains(x.Console)).ToList() : new List<EmuEntry>())
+        {
+            if (e.Game != null) { Add(e.Game); continue; }
+            var id = LocalId(e.Title + "|" + e.Console);
+            Add(new Game { Id = id, Name = e.Title, Slug = "loc-" + Math.Abs(id), Platforms = new List<string> { e.Console switch { "ps1" => "PlayStation", "ps2" => "PlayStation 2", "psp" => "PlayStation Portable", "snes" => "Super Nintendo", _ => "Wii" } } });
+        }
+        return res;
+    }
+
+
+    // ---------- Paramètres > Émulation ----------
+    void RomBrowse_Click(object sender, RoutedEventArgs e)
+    {
+        var dlg = new Microsoft.Win32.OpenFolderDialog { Title = "Dossier de tes ROM / ISO" };
+        if (dlg.ShowDialog(this) != true) return;
+        RomBox.Text = dlg.FolderName; cfg.RomRoot = dlg.FolderName; cfg.Save();
+    }
+
+    async void RomScan_Click(object sender, RoutedEventArgs e)
+    {
+        cfg.RomRoot = RomBox.Text.Trim(); cfg.Save();
+        EmuResult.Text = "Recherche des jeux dans " + (Emulators.RomRoot(cfg.RomRoot).Length > 0 ? Emulators.RomRoot(cfg.RomRoot) : "(dossier introuvable)") + "…";
+        await EmuScanAsync();
+        var parts = Emulators.All.Select(d => (d, n: emuCache.Entries.Count(x => x.Console == d.Key))).Where(x => x.n > 0).Select(x => $"{x.d.Collection} : {x.n}");
+        EmuResult.Text = emuCache.Entries.Count == 0 ? "Aucun jeu trouvé : vérifie le dossier et que chaque console a son dossier (PS2, PSX, PSP, SNES, Wii…)." : "✔ " + string.Join("  ·  ", parts);
+        BuildEmuPanel();
+    }
+
+    /// <summary>Une ligne par émulateur : état, installer / réinstaller, choisir le .exe à la main.</summary>
+    void BuildEmuPanel()
+    {
+        try
+        {
+            EmuPanel.Children.Clear();
+            foreach (var def in Emulators.All.Where(d => EmuEnabled.Contains(d.Key)))
+            {
+                var exe = cfg.EmuExes.TryGetValue(def.Key, out var p) && File.Exists(p) ? p : null;
+                var row = new DockPanel { Margin = new Thickness(0, 4, 0, 4), LastChildFill = true };
+                var btns = new StackPanel { Orientation = Orientation.Horizontal };
+                DockPanel.SetDock(btns, Dock.Right);
+                var inst = new Button { Content = exe == null ? "⬇  Installer" : "⟳  Réinstaller", Margin = new Thickness(8, 0, 0, 0), Padding = new Thickness(10, 4, 10, 4) };
+                var pick = new Button { Content = "📂", ToolTip = "Choisir l'exécutable à la main", Margin = new Thickness(6, 0, 0, 0), Padding = new Thickness(10, 4, 10, 4) };
+                var key = def.Key;
+                inst.Click += async (_, _) =>
+                {
+                    inst.IsEnabled = false; EmuResult.Text = "";
+                    var err = await EmuInstallAsync(key);
+                    EmuResult.Text = err ?? "✔ " + def.Label + " installé.";
+                    BuildEmuPanel();
+                };
+                pick.Click += (_, _) =>
+                {
+                    var dlg = new Microsoft.Win32.OpenFileDialog { Title = "Choisir l'émulateur : " + def.Label, Filter = "Programmes|*.exe" };
+                    if (dlg.ShowDialog(this) != true) return;
+                    cfg.EmuExes[key] = dlg.FileName; cfg.Save(); BuildEmuPanel();
+                };
+                var dirBtn = new Button { Content = "📁  Dossier des ROM…", ToolTip = "Choisir le dossier des ROM de cette console et le scanner", Margin = new Thickness(6, 0, 0, 0), Padding = new Thickness(10, 4, 10, 4) };
+                dirBtn.Click += async (_, _) =>
+                {
+                    var dlg = new Microsoft.Win32.OpenFolderDialog { Title = "Dossier des ROM : " + def.Label };
+                    if (dlg.ShowDialog(this) != true) return;
+                    cfg.RomDirs[key] = dlg.FolderName; cfg.Save();
+                    EmuResult.Text = "Recherche des jeux dans " + dlg.FolderName + "…";
+                    await EmuScanAsync();
+                    EmuResult.Text = $"✔ {def.Collection} : {emuCache.Entries.Count(x => x.Console == key)} jeu(x) détecté(s).";
+                    BuildEmuPanel();
+                };
+                btns.Children.Add(dirBtn); btns.Children.Add(inst); btns.Children.Add(pick);
+                row.Children.Add(btns);
+                var txt = new StackPanel();
+                txt.Children.Add(new TextBlock { Text = def.Label, FontWeight = FontWeights.SemiBold, Foreground = Res("TextBrush") });
+                txt.Children.Add(new TextBlock { Text = (exe != null ? "✔ " + exe : "Pas encore installé (téléchargé automatiquement au premier jeu).") + (cfg.RomDirs.TryGetValue(def.Key, out var rd) ? "   ·   ROM : " + rd : ""), FontSize = 11, Foreground = Res("MutedBrush"), TextTrimming = TextTrimming.CharacterEllipsis });
+                row.Children.Add(txt);
+                EmuPanel.Children.Add(row);
+            }
+        }
+        catch (Exception ex) { LogAdd("Panneau émulateurs : " + ex.Message); }
+    }
+
+    /// <summary>Lit le dossier des ROM, relie les jeux à IGDB et les range dans les collections PS1 / PS2 / PSP / SNES / Wii.</summary>
+    internal async Task EmuScanAsync()
+    {
+        if (!OtherEmulators || emuBusy) return; emuBusy = true;
+        try
+        {
+            var root = Emulators.RomRoot(cfg.RomRoot);
+            if (root.Length == 0) return;
+            var ps3 = Rpcs3Library.IsoFolder(cfg.Rpcs3IsoPath);
+            var found = (await Task.Run(() => Emulators.Scan(root, ps3))).Where(x => EmuEnabled.Contains(x.Console)).ToList();
+            foreach (var kv in cfg.RomDirs.ToList())          // dossiers choisis console par console (ex. un dossier PS2)
+            {
+                var extra = await Task.Run(() => Emulators.ScanDir(kv.Value, kv.Key));
+                foreach (var x in extra) if (!found.Any(f => f.Console == x.Console && NormName(f.Title) == NormName(x.Title))) found.Add(x);
+            }
+            foreach (var f in found) { var old = emuCache.Entries.FirstOrDefault(x => string.Equals(x.Path, f.Path, StringComparison.OrdinalIgnoreCase)); if (old != null && old.Searched) { f.Game = old.Game; f.Searched = true; } }
+            emuCache.Entries = found; emuCache.Save();
+            var todo = found.Where(x => !x.Searched).ToList();
+            var gate = new SemaphoreSlim(3);
+            await Task.WhenAll(todo.Select(async entry =>
+            {
+                await gate.WaitAsync();
+                try
+                {
+                    var def = Emulators.Of(entry.Console);
+                    var (res, _, _) = await igdb.SearchAsync(entry.Title, 1, "-added", "", def.IgdbPlatform);
+                    if (res.Count == 0) (res, _, _) = await igdb.SearchAsync(entry.Title, 1, "-added", "", "");
+                    var n = NormName(entry.Title);
+                    entry.Game = res.FirstOrDefault(g => NormName(g.Name) == n) ?? res.FirstOrDefault();
+                    entry.Searched = true;
+                }
+                catch (Exception ex) { LogAdd($"Émulation {entry.Title} : {ex.Message}"); }
+                finally { gate.Release(); }
+            }));
+            emuCache.Save();
+            await Dispatcher.InvokeAsync(SyncEmuCollections);
+            LogAdd($"Émulation : {found.Count} jeu(x) trouvé(s) dans {root}");
+            await EmuInstallMissingAsync();          // émulateurs manquants : téléchargés tout seuls
+        }
+        catch (Exception ex) { LogAdd("Émulation : " + ex.Message); }
+        finally { emuBusy = false; }
+    }
+
+    /// <summary>Copie de sécurité de la bibliothèque et des collections avant de les modifier (dossier « sauvegardes », 10 dernières conservées).</summary>
+    void BackupUserData()
+    {
+        try
+        {
+            var dir = Path.Combine(Paths.Data, "sauvegardes"); Directory.CreateDirectory(dir);
+            var stamp = DateTime.Now.ToString("yyyyMMdd_HHmmss");
+            foreach (var f in new[] { "collections.json", "bibliotheque.json" })
+            {
+                var src = Path.Combine(Paths.Data, f);
+                if (File.Exists(src)) File.Copy(src, Path.Combine(dir, Path.GetFileNameWithoutExtension(f) + "_" + stamp + ".json"), true);
+            }
+            foreach (var prefix in new[] { "collections_", "bibliotheque_" })
+                foreach (var old in Directory.GetFiles(dir, prefix + "*.json").OrderByDescending(x => x).Skip(10)) { try { File.Delete(old); } catch { } }
+        }
+        catch { }
+    }
+
+    void SyncEmuCollections()
+    {
+        try
+        {
+            bool backedUp = false;
+            foreach (var def in Emulators.All.Where(d => EmuEnabled.Contains(d.Key)))
+            {
+                var games = new List<Game>();
+                foreach (var e in emuCache.Entries.Where(x => x.Console == def.Key))
+                {
+                    if (e.Game != null) { games.Add(e.Game); continue; }
+                    var id = LocalId(e.Title + "|" + def.Key);
+                    games.Add(new Game { Id = id, Name = e.Title, Slug = "loc-" + Math.Abs(id), Platforms = new List<string> { def.Key switch { "ps1" => "PlayStation", "ps2" => "PlayStation 2", "psp" => "PlayStation Portable", "snes" => "Super Nintendo", _ => "Wii" } } });
+                }
+                // dossier de ROM introuvable (disque débranché…) : on ne touche à rien
+                bool scanned = Emulators.RomRoot(cfg.RomRoot).Length > 0 || (cfg.RomDirs.TryGetValue(def.Key, out var rdir) && Directory.Exists(rdir));
+                if (!scanned) continue;
+                games = games.GroupBy(g => g.Id).Select(x => x.First()).ToList();
+                var c = colStore.Collections.FirstOrDefault(k => PlatformIcons.KeyOf(k.Name) == def.Key);
+                if (c == null) { if (games.Count == 0) continue; c = NewCollection(def.Collection); }
+                if (c != null)
+                {
+                    var keep = games.Select(g => g.Id).ToHashSet(); var names = games.Select(g => NormName(g.Name)).ToHashSet();
+                    if (!backedUp) { BackupUserData(); backedUp = true; }
+                    c.Games.RemoveAll(x => !keep.Contains(x.Id) && !names.Contains(NormName(x.Name)) || (!keep.Contains(x.Id) && names.Contains(NormName(x.Name))));      // la collection = les ROM détectées de cette console
+                    BulkAddToCollection(c, games);
+                }
+            }
+            RefreshLibrary();
+        }
+        catch (Exception ex) { LogAdd("Collections émulation : " + ex.Message); }
+    }
+}

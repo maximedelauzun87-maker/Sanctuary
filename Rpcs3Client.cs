@@ -1,0 +1,240 @@
+using System.IO;
+using System.Xml.Linq;
+
+namespace RAWGame;
+
+/// <summary>
+/// Trophées PS3 de l'émulateur RPCS3 (lus localement dans les fichiers de RPCS3, sans passer par RPCN) : RPCS3 enregistre chaque jeu dans
+/// dev_hdd0/home/&lt;utilisateur&gt;/trophy/NPWRxxxxx_00/ avec TROPCONF.SFM (liste des trophées, XML)
+/// et TROPUSR.DAT (trophées obtenus et dates, binaire). Lecture locale, sans réseau.
+/// </summary>
+public class Rpcs3Client
+{
+    readonly Config cfg;
+    readonly Action<string> log;
+    public Rpcs3Client(Config cfg, Action<string> log) { this.cfg = cfg; this.log = log; }
+
+    public bool Configured => !string.IsNullOrWhiteSpace(cfg.Rpcs3Path) || Rpcs3Library.DataRoot(cfg.Rpcs3Path) != null;
+
+    /// <summary>Dossier racine de RPCS3 (celui qui contient dev_hdd0) ; accepte aussi dev_hdd0 ou rpcs3.exe.</summary>
+    string Root() => Rpcs3Library.DataRoot(cfg.Rpcs3Path);
+
+    IEnumerable<string> TrophyDirs()
+    {
+        var home = Path.Combine(Root(), "dev_hdd0", "home");
+        if (!Directory.Exists(home)) throw new Exception($"dossier introuvable : {home} (RPCS3 enregistre ses trophées dans dev_hdd0 : lance un jeu avec RPCS3 une fois, ou indique son dossier dans Paramètres)");
+        foreach (var user in Directory.GetDirectories(home))
+        {
+            var t = Path.Combine(user, "trophy");
+            if (Directory.Exists(t))
+                foreach (var d in Directory.GetDirectories(t))
+                    if (File.Exists(Path.Combine(d, "TROPCONF.SFM"))) yield return d;
+        }
+    }
+
+    static uint U32(byte[] b, int o) => (uint)(b[o] << 24 | b[o + 1] << 16 | b[o + 2] << 8 | b[o + 3]);
+    static ulong U64(byte[] b, int o) => (ulong)U32(b, o) << 32 | U32(b, o + 4);
+
+    /// <summary>Convertit l'horodatage RPCS3 (microsecondes, millisecondes ou secondes) en secondes Unix ; 0 si incohérent.</summary>
+    static double Seconds(ulong v)
+    {
+        if (v == 0) return 0;
+        double s = v > 100_000_000_000_000UL ? v / 1e6 : v > 100_000_000_000UL ? v / 1e3 : v;
+        if (s > 6.0e10) s -= 62135596800.0;                          // RPCS3 compte depuis l'an 1 (et non 1970) : on ramène en secondes Unix
+        return s > 1_100_000_000 && s < 4_100_000_000 ? s : 0;       // 2004 – 2099
+    }
+
+    /// <summary>Lit TROPUSR.DAT : identifiants des trophées obtenus avec leur date.</summary>
+    static Dictionary<int, double> ReadEarned(string path)
+    {
+        var res = new Dictionary<int, double>();
+        if (!File.Exists(path)) return res;
+        var b = File.ReadAllBytes(path);
+        if (b.Length < 0x30 || U32(b, 0) != 0x818F54AD) throw new Exception("TROPUSR.DAT : format non reconnu");
+        int tables = (int)U32(b, 8);
+        for (int t = 0; t < tables && 0x30 + (t + 1) * 0x20 <= b.Length; t++)
+        {
+            int h = 0x30 + t * 0x20;
+            uint type = U32(b, h);
+            int count = (int)U32(b, h + 12);
+            long offset = (long)U64(b, h + 16);
+            if (type != 6) continue;                     // 6 = état de chaque trophée (obtenu + dates)
+            long pos = offset;
+            for (int i = 0; i < count && pos + 0x10 <= b.Length; i++)
+            {
+                int size = (int)U32(b, (int)pos + 4);
+                int d = (int)pos + 0x10;
+                if (d + 0x18 <= b.Length)
+                {
+                    int id = (int)U32(b, d);
+                    uint state = U32(b, d + 4);
+                    double ts = Seconds(U64(b, d + 16));
+                    if (ts == 0) ts = Seconds(U64(b, d + 8));
+                    if (state != 0 || ts > 0) res[id] = ts;
+                }
+                pos += 0x10 + size;
+            }
+        }
+        return res;
+    }
+
+    public List<AchGame> Games()
+    {
+        var list = new List<AchGame>();
+        int dirs = 0;
+        foreach (var dir in TrophyDirs())
+        {
+            dirs++;
+            try
+            {
+                var doc = XDocument.Load(Path.Combine(dir, "TROPCONF.SFM"));
+                var title = doc.Descendants("title-name").FirstOrDefault()?.Value?.Trim();
+                if (string.IsNullOrEmpty(title)) title = Path.GetFileName(dir);
+                var trophies = doc.Descendants("trophy").ToList();
+                var earned = ReadEarned(Path.Combine(dir, "TROPUSR.DAT"));
+                bool plat = false;
+                foreach (var t in trophies)
+                    if (int.TryParse((string)t.Attribute("id"), out var id) && earned.ContainsKey(id)
+                        && string.Equals((string)t.Attribute("ttype"), "P", StringComparison.OrdinalIgnoreCase)) plat = true;
+                int total = trophies.Count(t => !string.Equals((string)t.Attribute("ttype"), "", StringComparison.Ordinal));
+                int got = trophies.Count(t => int.TryParse((string)t.Attribute("id"), out var id) && earned.ContainsKey(id));
+                var icon = Path.Combine(dir, "ICON0.PNG");
+                list.Add(new AchGame
+                {
+                    Source = "rpcs3", Name = title, Earned = got, Total = total, Platinum = plat,
+                    Detail = "PS3 (RPCS3)", Last = earned.Count > 0 ? earned.Values.Max() : 0,
+                    Icon = File.Exists(icon) ? new Uri(icon).AbsoluteUri : null,
+                });
+            }
+            catch (Exception ex) { log?.Invoke($"RPCS3 {Path.GetFileName(dir)} : {ex.Message}"); }
+        }
+        if (dirs == 0) throw new Exception("aucun dossier de trophées trouvé (lancez un jeu avec trophées dans RPCS3, ou vérifiez le dossier)");
+        if (list.Count == 0) throw new Exception("dossiers trouvés mais illisibles — voir le journal");
+        // plusieurs profils RPCS3 : on garde le meilleur résultat par jeu
+        return list.GroupBy(g => g.Name).Select(x => x.OrderByDescending(g => g.Earned).First()).ToList();
+    }
+
+    /// <summary>Liste des trophées d'un jeu PS3 (titre, description, obtenu ou non), en français si RPCS3 a gardé TROP_02.SFM.</summary>
+    static readonly HashSet<string> StopWords = new() { "the", "of", "and", "a", "edition", "game", "year", "remastered", "hd", "collection", "playstation", "ps3", "version", "complete", "ultimate", "deluxe", "goty" };
+    /// <summary>Compare deux titres mot par mot (sans ponctuation, sans « Edition »…) : 45 à 49 si c'est très probablement le même jeu, -1 sinon.</summary>
+    static int WordMatch(string a, string b)
+    {
+        static List<string> Tok(string x) => System.Text.RegularExpressions.Regex.Matches((x ?? "").ToLowerInvariant().Replace("™", " ").Replace("®", " "), @"[\p{L}\p{N}]+").Select(m => m.Value).Where(w => !StopWords.Contains(w)).ToList();
+        var ta = Tok(a); var tb = Tok(b);
+        if (ta.Count == 0 || tb.Count == 0) return -1;
+        var na = ta.Where(w => w.All(char.IsDigit)).ToHashSet(); var nb = tb.Where(w => w.All(char.IsDigit)).ToHashSet();
+        if (!na.SetEquals(nb)) return -1;                 // « 2 » ou « 3 » différent : autre jeu
+        int common = ta.Intersect(tb).Count(); int min = Math.Min(ta.Distinct().Count(), tb.Distinct().Count());
+        if (min < 2 && !(ta.Count == tb.Count && common == ta.Count)) return -1;
+        double ov = (double)common / Math.Max(1, min);
+        return ov >= 0.8 ? 45 + (int)(ov * 4) : -1;
+    }
+
+    /// <summary>Jeux de ma liste RPCS3 : nom normalisé -> (chemin, numéro de série). Sert à retrouver les trophées par le jeu lui-même plutôt que par son nom.</summary>
+    public static Dictionary<string, (string Path, string Serial)> GamePaths { get; } = new();
+
+    /// <summary>Noms des dossiers de trophées (NPWR…) déclarés par le jeu : dossier TROPDIR du jeu installé ou du disque.</summary>
+    IEnumerable<string> GameTrophyIds(string gamePath, string serial)
+    {
+        var roots = new List<string>();
+        try
+        {
+            if (!string.IsNullOrEmpty(gamePath))
+            {
+                var d = File.Exists(gamePath) ? Path.GetDirectoryName(gamePath) : gamePath;
+                for (int i = 0; i < 5 && !string.IsNullOrEmpty(d); i++, d = Path.GetDirectoryName(d))
+                {
+                    roots.Add(Path.Combine(d, "TROPDIR")); roots.Add(Path.Combine(d, "PS3_GAME", "TROPDIR"));
+                }
+            }
+            var root = Root();
+            if (root != null && !string.IsNullOrEmpty(serial))
+            {
+                roots.Add(Path.Combine(root, "dev_hdd0", "game", serial, "TROPDIR"));
+                roots.Add(Path.Combine(root, "dev_hdd0", "disc", serial, "PS3_GAME", "TROPDIR"));
+            }
+        }
+        catch { }
+        foreach (var r in roots.Distinct())
+        {
+            string[] subs; try { subs = Directory.Exists(r) ? Directory.GetDirectories(r) : Array.Empty<string>(); } catch { continue; }
+            foreach (var sub in subs) yield return Path.GetFileName(sub);
+        }
+    }
+
+    public static string NameKey(string s) => System.Text.RegularExpressions.Regex.Replace((s ?? "").ToLowerInvariant().Replace("™", "").Replace("®", ""), @"[^\p{L}\p{N}]+", "");
+
+    /// <summary>Tous les jeux dont RPCS3 a des trophées : (identifiant du dossier, titre, obtenus, total).</summary>
+    public List<(string Id, string Title, int Earned, int Total)> TrophySets()
+    {
+        var res = new List<(string, string, int, int)>();
+        foreach (var dir in TrophyDirs())
+        {
+            try
+            {
+                var doc = XDocument.Load(Path.Combine(dir, "TROPCONF.SFM"));
+                var title = doc.Descendants("title-name").FirstOrDefault()?.Value?.Trim() ?? Path.GetFileName(dir);
+                var n = doc.Descendants("trophy").Count();
+                int got = ReadEarned(Path.Combine(dir, "TROPUSR.DAT")).Count;
+                res.Add((Path.GetFileName(dir), title, got, n));
+            }
+            catch { }
+        }
+        return res;
+    }
+
+    public List<AchItem> Trophies(string gameName)
+    {
+        static string K(string s) => System.Text.RegularExpressions.Regex.Replace((s ?? "").ToLowerInvariant().Replace("™", "").Replace("®", ""), @"[^\p{L}\p{N}]+", "");
+        var want = K(gameName);
+        var idHit = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        if (GamePaths.TryGetValue(want, out var gp)) foreach (var id in GameTrophyIds(gp.Path, gp.Serial)) idHit.Add(id);
+        if (cfg.Ps3TrophyLinks != null && cfg.Ps3TrophyLinks.TryGetValue(want, out var linked)) idHit.Add(linked);      // choix fait à la main par l'utilisateur
+        string bestDir = null; int bestScore = -1; var seenTitles = new List<string>();
+        foreach (var dir in TrophyDirs())
+        {
+            try
+            {
+                var t = K(XDocument.Load(Path.Combine(dir, "TROPCONF.SFM")).Descendants("title-name").FirstOrDefault()?.Value);
+                int sc = idHit.Contains(Path.GetFileName(dir), StringComparer.OrdinalIgnoreCase) ? 200 : -1;     // même identifiant de trophées (NPWR…) que le jeu : sûr à 100 %
+                if (sc < 0) sc = t == want ? 100 : (t.Length >= 6 && want.Length >= 6 && (t.Contains(want) || want.Contains(t))) ? 50 : -1;
+                if (sc < 0) sc = WordMatch(gameName, XDocument.Load(Path.Combine(dir, "TROPCONF.SFM")).Descendants("title-name").FirstOrDefault()?.Value);   // mêmes mots-clés (édition, ponctuation, ™ différents)
+                seenTitles.Add(XDocument.Load(Path.Combine(dir, "TROPCONF.SFM")).Descendants("title-name").FirstOrDefault()?.Value?.Trim());
+                if (sc > bestScore) { bestScore = sc; bestDir = dir; }
+            }
+            catch { }
+        }
+        if (bestDir == null || bestScore < 40) throw new Exception("jeu introuvable dans les trophées de RPCS3 (lancez-le une fois dans RPCS3)" + (seenTitles.Count > 0 ? " · trophées présents pour : " + string.Join(" / ", seenTitles.Where(x => !string.IsNullOrEmpty(x)).Take(6)) : ""));
+        var french = Path.Combine(bestDir, "TROP_02.SFM");
+        bool fr = File.Exists(french);
+        var doc = XDocument.Load(fr ? french : Path.Combine(bestDir, "TROPCONF.SFM"));
+        var earned = ReadEarned(Path.Combine(bestDir, "TROPUSR.DAT"));
+        var res = new List<AchItem>();
+        foreach (var tr in doc.Descendants("trophy"))
+        {
+            if (!int.TryParse((string)tr.Attribute("id"), out var id)) continue;
+            var kind = (string)tr.Attribute("ttype") ?? "";
+            var icon = Path.Combine(bestDir, $"TROP{id:000}.PNG");
+            res.Add(new AchItem
+            {
+                Title = tr.Element("name")?.Value?.Trim() ?? ("Trophée " + id),
+                Desc = tr.Element("detail")?.Value?.Trim() ?? "",
+                Earned = earned.ContainsKey(id), Date = earned.TryGetValue(id, out var d) ? d : 0,
+                Icon = File.Exists(icon) ? new Uri(icon).AbsoluteUri : null, Lang = fr ? "fr" : null,
+            });
+        }
+        return res;
+    }
+
+    public string Test()
+    {
+        if (!Configured) return "Indiquez le dossier de RPCS3.";
+        try
+        {
+            var g = Games();
+            var lines = string.Join("\n", g.OrderBy(x => x.Name).Take(25).Select(x => $"   • {x.Name} : {x.Earned} / {x.Total}"));
+            return $"✔ {g.Count} jeu(x) PS3 avec trophées, {g.Sum(x => x.Earned)} / {g.Sum(x => x.Total)} trophées obtenus.\nDossier lu : {Path.Combine(Root() ?? "?", "dev_hdd0", "home")}\n{lines}";
+        }
+        catch (Exception ex) { return "✖ " + ex.Message; }
+    }
+}

@@ -1,0 +1,60 @@
+﻿using System.Windows;
+
+namespace RAWGame;
+
+public partial class MainWindow
+{
+    /// <summary>Numéro Steam d'un jeu : connu, sinon via IGDB, sinon recherche dans le magasin Steam par le nom.</summary>
+    internal async Task<int> ResolveSteamAppAsync(Game g)
+    {
+        if (g.SteamApp > 0) return g.SteamApp;
+        try { if (g.Id > 0) { var a = await igdb.SteamAppIdAsync(g.Id); if (a is > 0) { g.SteamApp = a.Value; return a.Value; } } } catch { }
+        try
+        {
+            var js = System.Text.Json.Nodes.JsonNode.Parse(await igdb.Http.GetStringAsync("https://store.steampowered.com/api/storesearch/?cc=fr&l=french&term=" + Uri.EscapeDataString(g.Name)));
+            var n = NormName(g.Name);
+            foreach (var it in js?["items"] as System.Text.Json.Nodes.JsonArray ?? new())
+                if (NormName(it?["name"]?.ToString()) == n && int.TryParse(it?["id"]?.ToString(), out var id) && id > 0) { g.SteamApp = id; return id; }
+        }
+        catch { }
+        return 0;
+    }
+
+    /// <summary>Demande confirmation puis lance l'installation dans Steam : Steam affiche alors sa propre fenêtre (choix du disque / de la bibliothèque, espace nécessaire).</summary>
+    internal async void InstallInSteam(Game g, Window owner = null)
+    {
+        var app = await ResolveSteamAppAsync(g);
+        if (app > 0) { SteamUnfreeze(); await EnsureSteamSilentAsync(); SteamDialogPad.Start(); OpenUrl("steam://install/" + app); SetStatus($"Steam : fenêtre d'installation de « {g.Name} »…"); }          // la manette pilote la boîte « Installer » de Steam
+        else { OpenUrl("steam://open/games"); SetStatus($"Steam : « {g.Name} » introuvable automatiquement, ouvre-le dans ta bibliothèque Steam."); }
+    }
+
+    /// <summary>Démarre Steam en arrière-plan (-silent : réduit dans la zone de notification, sans fenêtre) s'il n'est pas déjà lancé.</summary>
+    internal static async Task EnsureSteamSilentAsync()
+    {
+        try
+        {
+            if (System.Diagnostics.Process.GetProcessesByName("steam").Length > 0) return;
+            var exe = Microsoft.Win32.Registry.GetValue(@"HKEY_CURRENT_USER\Software\Valve\Steam", "SteamExe", null) as string;
+            if (string.IsNullOrEmpty(exe) || !System.IO.File.Exists(exe)) return;
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(exe, "-silent") { UseShellExecute = true });
+            for (int i = 0; i < 40 && System.Diagnostics.Process.GetProcessesByName("steamwebhelper").Length == 0; i++) await Task.Delay(500);
+            await Task.Delay(3000);      // laisse Steam finir de démarrer avant l'URL d'installation
+        }
+        catch { }
+    }
+
+    /// <summary>Lance un jeu Steam sans laisser la fenêtre de Steam à l'écran : s'il n'est pas ouvert, il démarre en -silent avec le jeu ; sinon l'URL est envoyée et sa fenêtre est réduite.</summary>
+    internal static void LaunchSteamQuiet(int app)
+    {
+        try
+        {
+            bool running = System.Diagnostics.Process.GetProcessesByName("steam").Length > 0;
+            var exe = Microsoft.Win32.Registry.GetValue(@"HKEY_CURRENT_USER\Software\Valve\Steam", "SteamExe", null) as string;
+            if (!running && !string.IsNullOrEmpty(exe) && System.IO.File.Exists(exe))
+                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(exe, "-silent -applaunch " + app) { UseShellExecute = true });
+            else OpenUrl("steam://rungameid/" + app);
+        }
+        catch { OpenUrl("steam://rungameid/" + app); }
+        SteamDialogPad.KeepBackground(25);
+    }
+}

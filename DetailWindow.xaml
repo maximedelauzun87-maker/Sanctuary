@@ -1,0 +1,358 @@
+﻿<Window x:Class="RAWGame.DetailWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Fiche du jeu" Width="1000" Height="880" MinWidth="820" MinHeight="720"
+        WindowStartupLocation="CenterOwner" WindowState="Maximized" FontFamily="Segoe UI" Icon="app.ico"
+        Background="{StaticResource BgBrush}" Foreground="{StaticResource TextBrush}">
+
+  <Window.Resources>
+    <Style x:Key="ArrowBtn" TargetType="Button">
+      <Setter Property="Width" Value="38"/>
+      <Setter Property="Height" Value="38"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="Foreground" Value="{StaticResource TextBrush}"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Button">
+            <Grid>
+              <Ellipse x:Name="Bg" Fill="{StaticResource CardBrush}" Stroke="{StaticResource LineBrush}" StrokeThickness="1"/>
+              <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,-2,0,0"/>
+            </Grid>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="Bg" Property="Fill" Value="{StaticResource AccentBrush}"/>
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+    <DataTemplate x:Key="MiniCard">
+      <StackPanel Width="112" Margin="0,0,10,0" Cursor="Hand" Background="Transparent"
+                  MouseLeftButtonUp="Mini_Click">
+        <Viewbox Width="112" Height="168">
+          <ContentControl Content="{Binding}" ContentTemplate="{StaticResource CoverTemplate}"/>
+        </Viewbox>
+        <TextBlock Text="{Binding Name}" FontSize="11" Margin="0,4,0,0" TextTrimming="CharacterEllipsis"
+                   Foreground="{StaticResource TextBrush}" ToolTip="{Binding Name}"/>
+      </StackPanel>
+    </DataTemplate>
+  </Window.Resources>
+
+  <Grid>
+    <Image Source="{Binding Cover}" Stretch="UniformToFill" VerticalAlignment="Top" Height="640" Opacity="0.40" IsHitTestVisible="False">
+      <Image.Effect><BlurEffect Radius="38" KernelType="Gaussian"/></Image.Effect>
+    </Image>
+    <Image Source="{Binding Landscape}" Stretch="UniformToFill" VerticalAlignment="Top" Height="640" Opacity="0.55" IsHitTestVisible="False"/>
+    <Rectangle VerticalAlignment="Top" Height="640" IsHitTestVisible="False">
+      <Rectangle.Fill>
+        <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+          <GradientStop Color="#66000000" Offset="0"/>
+          <GradientStop Color="#990f1115" Offset="0.45"/>
+          <GradientStop Color="#0f1115" Offset="1"/>
+        </LinearGradientBrush>
+      </Rectangle.Fill>
+    </Rectangle>
+  <Grid Margin="24">
+    <Grid.ColumnDefinitions>
+      <ColumnDefinition Width="Auto"/>
+      <ColumnDefinition Width="*"/>
+    </Grid.ColumnDefinitions>
+
+    <StackPanel Grid.ColumnSpan="2" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top"
+                Margin="0,-22,0,0" Panel.ZIndex="10">
+      <Button x:Name="BackBtn" Click="Back_Click" Cursor="Hand" Margin="0,0,18,0" Height="34" Foreground="White" FontSize="13" FontWeight="SemiBold" Focusable="False"
+              ToolTip="Revenir à la fiche précédente, ou fermer s'il n'y en a pas (bouton « précédent » de la souris)">
+        <Button.Template>
+          <ControlTemplate TargetType="Button">
+            <Border x:Name="pill" CornerRadius="17" Padding="14,0,18,0" BorderThickness="1" BorderBrush="#55ffffff" Background="#33ffffff">
+              <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <Border Width="22" Height="22" CornerRadius="11" Background="#8b6bff" Margin="0,0,9,0">
+                  <TextBlock x:Name="arrow" Text="‹" FontSize="19" FontWeight="Bold" Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,-3,1,0"/>
+                </Border>
+                <TextBlock Text="Retour" VerticalAlignment="Center" Foreground="White"/>
+              </StackPanel>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="pill" Property="Background" Value="#668b6bff"/>
+                <Setter TargetName="pill" Property="BorderBrush" Value="#cc8b6bff"/>
+                <Setter TargetName="pill" Property="Effect">
+                  <Setter.Value><DropShadowEffect Color="#8b6bff" BlurRadius="16" ShadowDepth="0" Opacity="0.9"/></Setter.Value>
+                </Setter>
+              </Trigger>
+              <Trigger Property="IsPressed" Value="True">
+                <Setter TargetName="pill" Property="Background" Value="#998b6bff"/>
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Button.Template>
+      </Button>
+      <TextBlock x:Name="NavInfo" Visibility="Collapsed" Foreground="{StaticResource MutedBrush}" FontSize="12"
+                 VerticalAlignment="Center" Margin="0,0,8,0"/>
+      <Button x:Name="PrevBtn" Style="{StaticResource ArrowBtn}" FontSize="20" FontWeight="Bold" Content="‹" Visibility="Collapsed" Margin="0,0,6,0" Click="Prev_Click"
+              ToolTip="Jeu précédent (flèche gauche)"/>
+      <Button x:Name="NextBtn" Style="{StaticResource ArrowBtn}" FontSize="20" FontWeight="Bold" Content="›" Visibility="Collapsed" Click="Next_Click"
+              ToolTip="Jeu suivant (flèche droite)"/>
+      <Button Style="{StaticResource ArrowBtn}" FontSize="15" FontWeight="Bold" Content="—" Margin="14,0,0,0" ToolTip="Réduire" Click="Min_Click"/>
+      <Button x:Name="MaxBtn" Style="{StaticResource ArrowBtn}" FontSize="15" FontWeight="Bold" Content="▢" Margin="6,0,0,0" ToolTip="Détacher en fenêtre (réduire, agrandir, redimensionner)" Click="Max_Click"/>
+      <Button x:Name="XBtn" Style="{StaticResource ArrowBtn}" FontSize="16" FontWeight="Bold" Content="✕" Margin="6,0,0,0"
+              Foreground="#f87171" ToolTip="Fermer (Échap)" Click="Close_Click"/>
+    </StackPanel>
+
+    <Grid Grid.Column="1" Margin="30,0,0,0">
+      <Grid.RowDefinitions>
+        <RowDefinition Height="Auto"/>
+        <RowDefinition Height="*"/>
+        <RowDefinition Height="Auto"/>
+      </Grid.RowDefinitions>
+
+      <StackPanel Grid.Row="0" Margin="0,-12,0,0">
+        <TextBlock Text="{Binding Name}" FontSize="34" FontWeight="Bold" TextWrapping="Wrap" TextAlignment="Center" HorizontalAlignment="Center" Foreground="White"><TextBlock.Effect><DropShadowEffect Color="#7c5cff" BlurRadius="22" ShadowDepth="0" Opacity="0.7"/></TextBlock.Effect></TextBlock>
+        <TextBlock x:Name="MetaText" Visibility="Collapsed" TextAlignment="Center" HorizontalAlignment="Center" Foreground="{StaticResource AccentBrush}" FontSize="13" FontWeight="SemiBold" Margin="0,6,0,0" TextWrapping="Wrap"/>
+        <TextBlock x:Name="InfoText" Visibility="Collapsed" TextAlignment="Center" HorizontalAlignment="Center" Foreground="{StaticResource MutedBrush}" FontSize="12.5" TextWrapping="Wrap" Margin="0,3,0,10"/>
+      </StackPanel>
+
+      <ScrollViewer Grid.Row="1" x:Name="InfoScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Margin="0,0,14,16">
+        <Border Background="#CC151922" BorderBrush="#2EFFFFFF" BorderThickness="1" CornerRadius="12" Padding="22,18" Margin="0,0,0,12">
+<StackPanel>
+        <DockPanel Margin="0,0,0,10">
+          <TextBlock Text="À propos de ce jeu" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center"/>
+        </DockPanel>
+      <TextBox x:Name="DescBox" IsReadOnly="True" TextWrapping="Wrap" AcceptsReturn="True" BorderThickness="0" Background="Transparent"
+               VerticalScrollBarVisibility="Disabled" Margin="0,0,0,0" Padding="0,2" FontSize="14" TextBlock.LineHeight="22"
+               Foreground="{StaticResource TextBrush}" Text="Chargement de la description…"/>
+      <TextBlock x:Name="DescMore" Text="Lire la suite ▾" Visibility="Collapsed" Cursor="Hand" Margin="0,2,0,10"
+                 Foreground="{StaticResource AccentBrush}" MouseLeftButtonUp="DescMore_Click"/>
+        </StackPanel>
+        </Border>
+        <Border Background="#CC151922" BorderBrush="#2EFFFFFF" BorderThickness="1" CornerRadius="12" Padding="22,18" Margin="0,0,0,12" Visibility="{Binding Visibility, ElementName=MediaBox}">
+<StackPanel>
+        <StackPanel x:Name="MediaBox" Visibility="Collapsed" Margin="0,8,0,0">
+          <TextBlock x:Name="MediaTitle" Text="Captures et vidéos" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource MutedBrush}" Margin="0,0,0,10"/>
+          <Button x:Name="VideoCloseBtn" Content="✕  Fermer la vidéo" Visibility="Collapsed" HorizontalAlignment="Left" Padding="10,3" Margin="0,0,0,4" Click="VideoClose_Click"/>
+          <Border x:Name="VideoHost" Height="300" Visibility="Collapsed" Background="Black" CornerRadius="8" Margin="0,0,0,8">
+            <Grid x:Name="VideoGrid">
+            </Grid>
+          </Border>
+          <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+            <StackPanel x:Name="MediaStrip" Orientation="Horizontal" Margin="0,0,0,6"/>
+          </ScrollViewer>
+        </StackPanel>
+        </StackPanel>
+        </Border>
+        <Border Background="#CC151922" BorderBrush="#2EFFFFFF" BorderThickness="1" CornerRadius="12" Padding="22,18" Margin="0,0,0,12" Visibility="{Binding Visibility, ElementName=AchBox}">
+<StackPanel>
+        <Border x:Name="AchBox" Visibility="Collapsed" Margin="0" Padding="0,4,0,0" CornerRadius="0"
+                Background="Transparent">
+          <StackPanel>
+            <Grid>
+              <TextBlock x:Name="AchTitle" FontSize="14" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" VerticalAlignment="Center" Margin="0,0,150,0" TextWrapping="Wrap"/>
+              <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                <Button x:Name="AchExoBtn" Content="🏆 Page Exophase" Height="30" Padding="10,0" Margin="0,0,6,0" Visibility="Collapsed"
+                        ToolTip="Ouvre la page des succès de ce jeu sur Exophase, dans Sanctuary" Click="AchExo_Click"/>
+                <Button x:Name="AchLinkBtn" Content="🔗 Choisir les trophées" Height="30" Padding="10,0" Margin="0,0,6,0" Visibility="Collapsed"
+                        ToolTip="Le nom du jeu ne correspond pas à celui de RPCS3 : choisis toi-même le jeu dans la liste des trophées de RPCS3" Click="AchLink_Click"/>
+                <Button x:Name="AchRefreshBtn" Content="⟳" FontSize="16" Width="32" Height="30" Padding="0"
+                        ToolTip="Actualiser les succès" Click="AchRefresh_Click"/>
+              </StackPanel>
+            </Grid>
+            <ProgressBar x:Name="AchBar" Height="8" Minimum="0" Maximum="100" Foreground="#eab308" Background="{StaticResource LineBrush}" BorderThickness="0" Margin="0,8,0,6"/>
+            <TextBlock x:Name="AchSub" FontSize="11" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap"/>
+            <StackPanel x:Name="AchListBox" Visibility="Collapsed" Margin="0,10,0,0">
+              <WrapPanel x:Name="AchFilters" Margin="0,0,0,6"/>
+              <TextBlock x:Name="AchListInfo" FontSize="11" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,0,0,6"/>
+              <ScrollViewer VerticalScrollBarVisibility="Disabled" HorizontalScrollBarVisibility="Disabled" PreviewMouseWheel="AchInner_Wheel">
+                <StackPanel>
+                  <Border x:Name="AchHeadYes" HorizontalAlignment="Left" CornerRadius="6" Padding="10,4" Margin="0,0,0,8" Background="{StaticResource CardBrush}" Visibility="Collapsed">
+                    <TextBlock x:Name="AchHeadYesText" FontSize="12" Foreground="{StaticResource TextBrush}"/>
+                  </Border>
+                  <WrapPanel x:Name="AchItems" Orientation="Horizontal"/>
+                  <Border x:Name="AchHeadNo" HorizontalAlignment="Left" CornerRadius="6" Padding="10,4" Margin="0,6,0,8" Background="{StaticResource CardBrush}" Visibility="Collapsed">
+                    <TextBlock x:Name="AchHeadNoText" FontSize="12" Foreground="{StaticResource TextBrush}"/>
+                  </Border>
+                  <WrapPanel x:Name="AchLocked" Orientation="Horizontal"/>
+                </StackPanel>
+              </ScrollViewer>
+            </StackPanel>
+            <Border x:Name="AchWebHost" Height="420" Margin="0,12,0,0" CornerRadius="6" ClipToBounds="True" Visibility="Collapsed"/>
+          </StackPanel>
+        </Border>
+        </StackPanel>
+        </Border>
+        <Border Background="#CC151922" BorderBrush="#2EFFFFFF" BorderThickness="1" CornerRadius="12" Padding="22,18" Margin="0,0,0,12">
+          <StackPanel>
+            <DockPanel>
+              <TextBlock Text="⏱  Durée pour finir le jeu" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center"/>
+            </DockPanel>
+            <UniformGrid x:Name="TtbGrid" Columns="3" Margin="0,12,0,0"/>
+            <TextBlock x:Name="TtbInfo" Foreground="{StaticResource MutedBrush}" FontSize="12" TextWrapping="Wrap" Margin="0,8,0,0"/>
+          </StackPanel>
+        </Border>
+        <Border Background="#CC151922" BorderBrush="#2EFFFFFF" BorderThickness="1" CornerRadius="12" Padding="22,18" Margin="0,0,0,12">
+<StackPanel>
+        <StackPanel x:Name="SoluceBox">
+          <TextBlock Text="📖  Soluce et guides" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource MutedBrush}" Margin="0,0,0,10"/>
+          <StackPanel x:Name="SoluceLinks"/>
+        </StackPanel>
+        </StackPanel>
+        </Border>
+        <Border Background="#CC151922" BorderBrush="#2EFFFFFF" BorderThickness="1" CornerRadius="12" Padding="22,18" Margin="0,0,0,12" Visibility="{Binding Visibility, ElementName=RelatedPanel}">
+<StackPanel>
+      <StackPanel x:Name="RelatedPanel" Margin="0" Visibility="Collapsed">
+        <Grid Margin="0,0,0,10">
+          <TextBlock x:Name="RelatedTitle" Text="Jeux similaires" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center"/>
+          <Button x:Name="MoreRelatedBtn" Content="🔄 Voir d'autres" Click="MoreRelated_Click" HorizontalAlignment="Right" Padding="12,4" Cursor="Hand"/>
+        </Grid>
+        <ScrollViewer x:Name="RelatedScroll" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Disabled">
+          <ItemsControl x:Name="RelatedItems" ItemTemplate="{StaticResource MiniCard}">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate>
+                <WrapPanel/>
+              </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+          </ItemsControl>
+        </ScrollViewer>
+      </StackPanel>
+
+        </StackPanel>
+        </Border>
+        </StackPanel>
+      </ScrollViewer>
+
+
+    </Grid>
+
+    <StackPanel x:Name="SideCol" Grid.Column="0" Width="270" VerticalAlignment="Top">
+      <Viewbox x:Name="CoverBox" Width="150" Height="225" HorizontalAlignment="Center"><Viewbox.Effect><DropShadowEffect Color="#7c5cff" BlurRadius="34" ShadowDepth="0" Opacity="0.5"/></Viewbox.Effect>
+        <ContentControl Content="{Binding}" ContentTemplate="{StaticResource CoverTemplate}"/>
+      </Viewbox>
+      <Button x:Name="Ps3Btn" Content="▶  Lancer avec RPCS3" Visibility="Collapsed" Margin="0,12,0,0" Padding="0,12" FontSize="14" FontWeight="SemiBold" Cursor="Hand" Style="{StaticResource AccentButton}" Click="Ps3_Click"/>
+      <!-- bouton JOUER façon gaming, juste sous la jaquette -->
+      <StackPanel x:Name="LaunchHost" Visibility="Collapsed">
+      <Button x:Name="SteamBtn" Visibility="Collapsed" Click="Steam_Click" Height="58" Margin="0,12,0,0" Cursor="Hand">
+        <Button.Template>
+          <ControlTemplate TargetType="Button">
+            <Border x:Name="Bd" CornerRadius="10" BorderBrush="#9900ffa3" BorderThickness="1.5">
+              <Border.Background>
+                <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                  <GradientStop Color="#00c853" Offset="0"/>
+                  <GradientStop Color="#00a8cc" Offset="1"/>
+                </LinearGradientBrush>
+              </Border.Background>
+              <Border.Effect>
+                <DropShadowEffect x:Name="Glow" Color="#00ffa3" BlurRadius="18" ShadowDepth="0" Opacity="0.55"/>
+              </Border.Effect>
+              <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                  <TextBlock Text="▶" Foreground="White" FontSize="22" Margin="0,0,10,0" VerticalAlignment="Center"/>
+                  <TextBlock x:Name="PlayLabel" Text="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}" Foreground="White" FontSize="22" FontWeight="Black"
+                             FontFamily="Bahnschrift, Segoe UI" VerticalAlignment="Center"/>
+                </StackPanel>
+                <TextBlock Text="VIA STEAM" Foreground="#ccffffff" FontSize="10" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,1,0,0"/>
+              </StackPanel>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="Bd" Property="BorderBrush" Value="White"/>
+                <Setter TargetName="Bd" Property="RenderTransform">
+                  <Setter.Value><ScaleTransform ScaleX="1.03" ScaleY="1.03"/></Setter.Value>
+                </Setter>
+                <Setter TargetName="Bd" Property="RenderTransformOrigin" Value="0.5,0.5"/>
+              </Trigger>
+              <Trigger Property="IsPressed" Value="True">
+                <Setter TargetName="Bd" Property="Opacity" Value="0.85"/>
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Button.Template>
+      </Button>
+      <Button x:Name="EpicBtn" Visibility="Collapsed" Click="Epic_Click" Height="58" Margin="0,12,0,0" Cursor="Hand">
+        <Button.Template>
+          <ControlTemplate TargetType="Button">
+            <Border x:Name="Bd" CornerRadius="10" BorderBrush="#99ffffff" BorderThickness="1.5">
+              <Border.Background>
+                <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                  <GradientStop Color="#3a3d45" Offset="0"/>
+                  <GradientStop Color="#0c0d10" Offset="1"/>
+                </LinearGradientBrush>
+              </Border.Background>
+              <Border.Effect>
+                <DropShadowEffect x:Name="Glow" Color="#ffffff" BlurRadius="18" ShadowDepth="0" Opacity="0.35"/>
+              </Border.Effect>
+              <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                  <TextBlock Text="▶" Foreground="White" FontSize="22" Margin="0,0,10,0" VerticalAlignment="Center"/>
+                  <TextBlock x:Name="PlayLabel" Text="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}" Foreground="White" FontSize="22" FontWeight="Black"
+                             FontFamily="Bahnschrift, Segoe UI" VerticalAlignment="Center"/>
+                </StackPanel>
+                <TextBlock Text="VIA EPIC GAMES" Foreground="#ccffffff" FontSize="10" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,1,0,0"/>
+              </StackPanel>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="Bd" Property="BorderBrush" Value="White"/>
+                <Setter TargetName="Bd" Property="RenderTransform">
+                  <Setter.Value><ScaleTransform ScaleX="1.03" ScaleY="1.03"/></Setter.Value>
+                </Setter>
+                <Setter TargetName="Bd" Property="RenderTransformOrigin" Value="0.5,0.5"/>
+              </Trigger>
+              <Trigger Property="IsPressed" Value="True">
+                <Setter TargetName="Bd" Property="Opacity" Value="0.85"/>
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Button.Template>
+      </Button>
+      <StackPanel x:Name="ExtraBtns"/>
+      </StackPanel>
+      <WrapPanel x:Name="PlatRow" Visibility="Collapsed" HorizontalAlignment="Center" Margin="0,10,0,0"/>
+        <Border Background="#CC151922" BorderBrush="#2EFFFFFF" BorderThickness="1" CornerRadius="12" Padding="14,12" Margin="0,14,0,0">
+          <StackPanel>
+            <TextBlock Text="INFORMATIONS" FontSize="11" FontWeight="Bold" Foreground="{StaticResource MutedBrush}" Margin="0,0,0,8"/>
+            <StackPanel x:Name="InfoRows"/>
+          </StackPanel>
+        </Border>
+      <Border Background="#CC151922" BorderBrush="#2EFFFFFF" BorderThickness="1" CornerRadius="12" Padding="14,12" Margin="0,14,0,0">
+        <StackPanel>
+          <TextBlock Text="STATUT DANS MA BIBLIOTHÈQUE" FontSize="11" FontWeight="Bold" Foreground="{StaticResource MutedBrush}" Margin="0,0,0,8"/>
+          <WrapPanel x:Name="StatusPanel"/>
+          <TextBlock Text="MA NOTE" FontSize="11" FontWeight="Bold" Foreground="{StaticResource MutedBrush}" Margin="0,12,0,4"/>
+          <StackPanel x:Name="StarsPanel" Orientation="Horizontal"/>
+<StackPanel x:Name="CollBox" Margin="0,12,0,0" Visibility="Collapsed">
+          <DockPanel Margin="0,0,0,6">
+            <TextBlock x:Name="CollToggle" DockPanel.Dock="Right" Text="Modifier ▾" Cursor="Hand" Foreground="{StaticResource AccentBrush}" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center" MouseLeftButtonUp="CollToggle_Click"/>
+            <TextBlock Text="COLLECTIONS" FontSize="11" FontWeight="Bold" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center"/>
+          </DockPanel>
+          <WrapPanel x:Name="CollSummary" VerticalAlignment="Center"/>
+          <Popup x:Name="CollPop" PlacementTarget="{Binding ElementName=CollToggle}" Placement="Bottom" HorizontalOffset="-240" StaysOpen="False" AllowsTransparency="True" PopupAnimation="Fade">
+            <Border Width="300" Margin="6" Padding="10" CornerRadius="10" Background="#F2151922" BorderBrush="#40FFFFFF" BorderThickness="1">
+              <Border.Effect><DropShadowEffect BlurRadius="18" ShadowDepth="2" Opacity="0.6"/></Border.Effect>
+              <ScrollViewer MaxHeight="420" VerticalScrollBarVisibility="Auto"><StackPanel x:Name="CollPanel"/></ScrollViewer>
+            </Border>
+          </Popup>
+        </StackPanel>
+        </StackPanel>
+      </Border>
+      <Border x:Name="StoresCard" Visibility="Collapsed" Background="#CC151922" BorderBrush="#2EFFFFFF" BorderThickness="1" CornerRadius="12" Padding="14,12" Margin="0,14,0,0">
+<StackPanel x:Name="StoresBox" Visibility="Collapsed">
+          <TextBlock Text="🛒  OÙ L'ACHETER" FontSize="11" FontWeight="Bold" Foreground="{StaticResource MutedBrush}" Margin="0,0,0,8"/>
+          <TextBlock x:Name="ShopsHdr" Text="Boutiques" Visibility="Collapsed" FontSize="11.5" Foreground="{StaticResource MutedBrush}" Margin="0,2,0,5"/>
+          <WrapPanel x:Name="StoresPanel"/>
+          <TextBlock x:Name="CmpHdr" Text="Comparer les prix" Visibility="Collapsed" FontSize="11.5" Foreground="{StaticResource MutedBrush}" Margin="0,6,0,5"/>
+          <WrapPanel x:Name="CmpPanel"/>
+          <TextBlock x:Name="UsedHdr" Text="Occasion" Visibility="Collapsed" FontSize="11.5" Foreground="{StaticResource MutedBrush}" Margin="0,6,0,5"/>
+          <WrapPanel x:Name="UsedPanel"/>
+          <StackPanel x:Name="PriceBox" Visibility="Collapsed" Margin="0,6,0,0"/>
+        </StackPanel>
+      </Border>
+      <StackPanel x:Name="ActionsHost" Margin="0,12,0,0">
+        <Button x:Name="LangBtn" Content="Voir l'original" Visibility="Collapsed" Margin="0,0,0,6" Padding="0,8" Click="Lang_Click"/>
+        <Button Content="✏  Éditer les métadonnées" Margin="0,0,0,5" Padding="0,6" Click="EditMeta_Click"/>
+        <Button Content="Retirer de ma bibliothèque" Foreground="#f87171" Padding="0,6" Click="Remove_Click"/>
+      </StackPanel>
+    </StackPanel>
+  </Grid>
+  </Grid>
+</Window>

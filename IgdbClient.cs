@@ -1,0 +1,504 @@
+﻿using System.Net.Http;
+using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
+
+namespace RAWGame;
+
+/// <summary>Reste de l'ancienne synchro de compte (supprimée avec IGDB) : toujours vide.</summary>
+public class PullResult
+{
+    public Dictionary<int, (JsonNode Game, string Status)> Games { get; } = new();
+    public Dictionary<string, int> PerStatus { get; } = new();
+    public int? Reported;
+    public bool Complete = true;
+    public List<string> Warnings { get; } = new();
+}
+
+/// <summary>
+/// Source des métadonnées : IGDB (recherche, fiches, sorties, captures, vidéos, boutiques).
+/// Le nom de la classe est conservé pour le reste de l'application ; les résultats gardent la forme des anciennes fiches,
+/// les identifiants IGDB sont décalés de <see cref="IgdbBase"/> pour ne jamais être confondus avec d'anciens identifiants.
+/// </summary>
+public class IgdbClient
+{
+    public const int IgdbBase = 1_000_000_000;
+
+    readonly HttpClient http;
+    readonly Config cfg;
+    public Action<string> Log = _ => { };
+    /// <summary>Retrouve le nom d'un jeu de la bibliothèque à partir de son identifiant (anciens identifiants, jeux locaux).</summary>
+    public Func<int, string> NameOf = _ => null;
+    public HttpClient Http => http;
+
+    public IgdbClient(Config cfg)
+    {
+        this.cfg = cfg;
+        http = new HttpClient { Timeout = TimeSpan.FromSeconds(25) };
+        http.DefaultRequestHeaders.UserAgent.ParseAdd("RAWGame/4.0");
+    }
+
+    public bool HasIgdb => !string.IsNullOrWhiteSpace(cfg.IgdbId) && !string.IsNullOrWhiteSpace(cfg.IgdbSecret);
+
+    // ---------------------------------------------------------------- utilitaires
+    public static string S(JsonNode n) => n is JsonValue v && v.TryGetValue<string>(out var s) ? s : null;
+    public static double? D(JsonNode n) => n is JsonValue v && v.TryGetValue<double>(out var d) ? d : null;
+    public static int I(JsonNode n) => n is JsonValue v && v.TryGetValue<int>(out var i) ? i : 0;
+
+    static string Norm(string s) => Regex.Replace((s ?? "").ToLowerInvariant().Replace("™", "").Replace("®", ""), @"[^\p{L}\p{N}]+", "");
+
+    async Task<JsonNode> Q(string endpoint, string body)
+    {
+        if (!HasIgdb) throw new Exception("saisis tes identifiants IGDB dans Paramètres (Client ID et Client Secret, gratuits sur dev.twitch.tv)");
+        return await MetaSources.IgdbPostAsync(http, endpoint, body, cfg.IgdbId.Trim(), cfg.IgdbSecret.Trim());
+    }
+
+    static string Img(JsonNode imageId, string size = "t_cover_big") =>
+        S(imageId) is string id && id.Length > 0 ? $"https://images.igdb.com/igdb/image/upload/{size}/{id}.jpg" : null;
+
+    /// <summary>Jeu IGDB -> nœud à l'ancienne forme (id, name, slug, background_image, released, rating, genres, platforms).</summary>
+    static JsonObject ToNode(JsonNode x)
+    {
+        var o = new JsonObject
+        {
+            ["id"] = IgdbBase + I(x["id"]),
+            ["name"] = S(x["name"]) ?? "",
+            ["slug"] = S(x["slug"]) ?? "",
+            ["background_image"] = Img(x["cover"]?["image_id"]),
+        };
+        if (x["first_release_date"] != null)
+            o["released"] = DateTimeOffset.FromUnixTimeSeconds(x["first_release_date"].GetValue<long>()).UtcDateTime.ToString("yyyy-MM-dd");
+        if (D(x["total_rating"]) is double r) o["rating"] = Math.Round(r / 20, 1);
+        var ga = new JsonArray(); if (x["genres"] is JsonArray g) foreach (var q in g) if (S(q?["name"]) is string n) ga.Add(new JsonObject { ["name"] = n });
+        o["genres"] = ga;
+        var pa = new JsonArray(); if (x["platforms"] is JsonArray p) foreach (var q in p) if (S(q?["name"]) is string n) pa.Add(new JsonObject { ["platform"] = new JsonObject { ["name"] = PlatName(n) } });
+        o["platforms"] = pa;
+        return o;
+    }
+
+    public static Game ParseGame(JsonNode n)
+    {
+        var g = new Game
+        {
+            Id = I(n["id"]),
+            Name = S(n["name"]) ?? "",
+            Slug = S(n["slug"]) ?? "",
+            Image = S(n["background_image"]),
+            Released = S(n["released"]),
+            Rating = D(n["rating"]),
+        };
+        if (n["genres"] is JsonArray ga)
+            g.Genres = ga.Select(x => S(x?["name"])).Where(x => x != null).ToList();
+        if (n["platforms"] is JsonArray pa)
+            g.Platforms = pa.Select(x => S(x?["platform"]?["name"])).Where(x => x != null).ToList();
+        if (n["involved_companies"] is JsonArray ic)
+        {
+            var devs = ic.Where(c => c?["developer"]?.GetValue<bool>() == true).Select(c => S(c["company"]?["name"])).Where(x => !string.IsNullOrEmpty(x)).Distinct().ToList();
+            if (devs.Count > 0) g.Developers = string.Join(", ", devs);
+            var pubs = ic.Where(c => c?["publisher"]?.GetValue<bool>() == true).Select(c => S(c["company"]?["name"])).Where(x => !string.IsNullOrEmpty(x)).Distinct().ToList();
+            if (pubs.Count > 0) g.Publishers = string.Join(", ", pubs);
+        }
+        MetaOverrides.Apply(g);                    // métadonnées éditées à la main
+        return g;
+    }
+
+    /// <summary>Noms de plateformes IGDB -> noms utilisés dans Sanctuary (« PC (Microsoft Windows) » devient « PC »).</summary>
+    public static string PlatName(string n) => n switch
+    {
+        "PC (Microsoft Windows)" => "PC", "Mac" => "macOS", "Xbox Series X|S" => "Xbox Series S/X", "Web browser" => "Web", _ => n,
+    };
+
+    const string ListFields = "id,name,slug,first_release_date,cover.image_id,genres.name,platforms.name,total_rating,involved_companies.developer,involved_companies.publisher,involved_companies.company.name";
+
+    // anciens identifiants de plateformes -> plateformes IGDB
+    static readonly Dictionary<string, string> Plat = new()
+    {
+        ["4"] = "6", ["187"] = "167", ["18"] = "48", ["186"] = "169", ["1"] = "49", ["7"] = "130", ["5"] = "14", ["6"] = "3", ["3"] = "39", ["21"] = "34",
+        ["16"] = "9", ["14"] = "12", ["10"] = "41", ["11"] = "5", ["8"] = "37",
+    };
+    // genres de la liste de recherche -> genres IGDB (« action » est un thème, « famille » n'existe pas)
+    static readonly Dictionary<string, string> Genre = new()
+    {
+        ["adventure"] = "genres = (31)", ["role-playing-games-rpg"] = "genres = (12)", ["strategy"] = "genres = (11,15,16)", ["shooter"] = "genres = (5)",
+        ["indie"] = "genres = (32)", ["platformer"] = "genres = (8)", ["racing"] = "genres = (10)", ["sports"] = "genres = (14)", ["simulation"] = "genres = (13)",
+        ["puzzle"] = "genres = (9)", ["fighting"] = "genres = (4)", ["arcade"] = "genres = (33)", ["action"] = "themes = (1)",
+    };
+
+    // ---------------------------------------------------------------- recherche / fiches
+    public async Task<(List<Game> Games, int Count, bool HasNext)> SearchAsync(
+        string query, int page, string ordering, string genres, string platforms, string company = null)
+    {
+        query = (query ?? "").Replace("\"", " ").Trim();
+        var w = new List<string> { "version_parent = null" };
+        if (!string.IsNullOrEmpty(genres) && Genre.TryGetValue(genres, out var gw)) w.Add(gw);
+        if (!string.IsNullOrEmpty(platforms) && Plat.TryGetValue(platforms, out var pw)) w.Add($"platforms = ({pw})");
+        bool co = !string.IsNullOrWhiteSpace(company);
+        if (co)          // tous les jeux d'un développeur / éditeur
+        {
+            var cids = await CompanyIdsAsync(company);
+            if (cids.Count == 0) return (new List<Game>(), 0, false);
+            w.Add($"involved_companies.company = ({string.Join(",", cids)})");
+        }
+        string sort = "";
+        if (co && query.Length == 0)
+        {
+            switch (ordering)
+            {
+                case "-released": sort = "sort first_release_date desc;"; break;
+                case "name": sort = "sort name asc;"; break;
+                default: sort = "sort total_rating_count desc;"; break;
+            }
+        }
+        else if (query.Length == 0)
+        {
+            switch (ordering)
+            {
+                case "-rating": case "-metacritic": w.Add("total_rating_count > 15"); sort = "sort total_rating desc;"; break;
+                case "-released": w.Add($"first_release_date < {DateTimeOffset.UtcNow.ToUnixTimeSeconds()}"); sort = "sort first_release_date desc;"; break;
+                case "name": sort = "sort name asc;"; break;
+                default: w.Add("total_rating_count > 0"); sort = "sort total_rating_count desc;"; break;
+            }
+        }
+        var where = "where " + string.Join(" & ", w) + ";";
+        var search = query.Length > 0 ? $"search \"{query}\"; " : "";
+        var js = await Q("games", $"{search}fields {ListFields}; {where} {sort} limit 40; offset {(Math.Max(1, page) - 1) * 40};");
+        var games = new List<Game>();
+        if (js is JsonArray arr) foreach (var x in arr) if (x != null && S(x["name"]) != null) games.Add(ParseGame(ToNode(x)));
+        int count = games.Count;
+        try { count = (await Q("games/count", $"{search}{where}"))?["count"]?.GetValue<int>() ?? games.Count; } catch { }
+        return (games, count, games.Count >= 40);
+    }
+
+    /// <summary>Jeux PC édités par un éditeur (« Ubisoft », « Ubisoft Entertainment »…), triés par popularité : approximation d'un catalogue d'abonnement.</summary>
+    public async Task<List<Game>> PublisherPcGamesAsync(string prefix, int max = 1000, params string[] morePrefixes)
+    {
+        var ids = new List<int>();
+        foreach (var pf in new[] { prefix }.Concat(morePrefixes ?? Array.Empty<string>()))
+        {
+            var cj = await Q("companies", $"search \"{pf.Replace("\"", " ")}\"; fields id,name; limit 50;");
+            if (cj is JsonArray ca) foreach (var c in ca) if ((S(c?["name"]) ?? "").StartsWith(pf, StringComparison.OrdinalIgnoreCase)) ids.Add(I(c["id"]));
+        }
+        var res = new List<Game>();
+        if (ids.Count == 0) return res;
+        for (int off = 0; off < max; off += 500)
+        {
+            var js = await Q("games", $"fields {ListFields}; where involved_companies.company = ({string.Join(",", ids)}) & involved_companies.publisher = true & platforms = (6) & version_parent = null & parent_game = null & first_release_date != null; sort total_rating_count desc; limit 500; offset {off};");
+            int n = 0;
+            if (js is JsonArray arr) foreach (var x in arr) { n++; if (x != null && S(x["name"]) != null) res.Add(ParseGame(ToNode(x))); }
+            if (n < 500) break;
+        }
+        return res.GroupBy(g => g.Id).Select(x => x.First()).ToList();
+    }
+
+    /// <summary>Numéro IGDB d'un jeu : direct pour un identifiant IGDB, sinon par le nom exact du jeu (anciens identifiants, jeux locaux).</summary>
+    readonly Dictionary<int, int> resolved = new();
+    async Task<int?> IgdbIdAsync(int id)
+    {
+        if (id >= IgdbBase) return id - IgdbBase;
+        lock (resolved) if (resolved.TryGetValue(id, out var v)) return v;
+        var name = NameOf?.Invoke(id);
+        if (string.IsNullOrWhiteSpace(name)) return null;
+        var js = await Q("games", $"search \"{name.Replace("\"", " ")}\"; fields id,name; where version_parent = null; limit 8;");
+        var hit = (js as JsonArray)?.FirstOrDefault(x => Norm(S(x?["name"])) == Norm(name));
+        if (hit == null) return null;
+        int ig = I(hit["id"]);
+        lock (resolved) resolved[id] = ig;
+        return ig;
+    }
+
+    /// <summary>Notes IGDB (moyenne joueurs + presse, sur 5) de plusieurs jeux d'un coup. Les jeux sans note ne figurent pas dans le résultat.</summary>
+    public async Task<Dictionary<int, double>> RatingsAsync(IEnumerable<int> ids)
+    {
+        var res = new Dictionary<int, double>();
+        var map = new Dictionary<int, List<int>>();       // numéro IGDB -> identifiants Sanctuary
+        foreach (var id in ids.Distinct())
+        {
+            int? ig = null; try { ig = await IgdbIdAsync(id); } catch { }
+            if (ig == null) continue;
+            if (!map.TryGetValue(ig.Value, out var l)) map[ig.Value] = l = new List<int>();
+            l.Add(id);
+        }
+        var keys = map.Keys.ToList();
+        for (int i = 0; i < keys.Count; i += 100)
+        {
+            var chunk = keys.Skip(i).Take(100).ToList();
+            var js = await Q("games", $"fields id,total_rating; where id = ({string.Join(",", chunk)}) & total_rating != null; limit 100;");
+            if (js is JsonArray arr)
+                foreach (var x in arr)
+                    if (D(x?["total_rating"]) is double r && r > 0 && map.TryGetValue(I(x["id"]), out var l))
+                        foreach (var sid in l) res[sid] = Math.Round(r / 20, 1);
+        }
+        return res;
+    }
+
+    readonly Dictionary<int, JsonNode> detailCache = new();
+
+    // une seule requête par jeu, même si plusieurs parties de la fiche la demandent en même temps
+    readonly Dictionary<int, Task<JsonNode>> inflight = new();
+
+    public Task<JsonNode> GameAsync(int id)
+    {
+        lock (inflight)
+        {
+            if (inflight.TryGetValue(id, out var t) && !t.IsFaulted) return t;
+            t = GameCoreAsync(id);
+            inflight[id] = t;
+            return t;
+        }
+    }
+
+    async Task<JsonNode> GameCoreAsync(int id)
+    {
+        var ig = await IgdbIdAsync(id) ?? throw new Exception("jeu introuvable sur IGDB");
+        lock (detailCache) if (detailCache.TryGetValue(ig, out var cached)) return cached;
+        var disk = DiskDetail(ig);          // fiche déjà vue : affichée tout de suite, puis mise à jour en arrière-plan
+        if (disk != null)
+        {
+            disk["id"] = id;
+            lock (detailCache) detailCache[ig] = disk;
+            _ = Task.Run(async () => { try { await FetchDetailAsync(id, ig); } catch { } });
+            return disk;
+        }
+        return await FetchDetailAsync(id, ig);
+    }
+
+    // ---- cache disque des fiches IGDB (description, captures, jeux similaires, liens boutiques…)
+    static string DetailFile => System.IO.Path.Combine(Paths.Data, "igdb_detail_cache.json");
+    Dictionary<int, string> diskDetail;
+    readonly List<int> diskOrder = new();
+    DateTime diskSaved = DateTime.MinValue;
+    JsonNode DiskDetail(int ig)
+    {
+        lock (detailCache)
+        {
+            if (diskDetail == null)
+            {
+                try { diskDetail = Json.Read<Dictionary<int, string>>(DetailFile) ?? new(); } catch { diskDetail = new(); }
+                diskOrder.AddRange(diskDetail.Keys);
+            }
+            if (!diskDetail.TryGetValue(ig, out var js)) return null;
+            try { return JsonNode.Parse(js); } catch { return null; }
+        }
+    }
+    void SaveDiskDetail(int ig, JsonNode o)
+    {
+        try
+        {
+            lock (detailCache)
+            {
+                DiskDetail(-1);          // charge le fichier si besoin
+                if (!diskDetail.ContainsKey(ig)) diskOrder.Add(ig);
+                diskDetail[ig] = o.ToJsonString();
+                while (diskOrder.Count > 500) { diskDetail.Remove(diskOrder[0]); diskOrder.RemoveAt(0); }
+                if ((DateTime.UtcNow - diskSaved).TotalSeconds < 4) return;
+                diskSaved = DateTime.UtcNow;
+                var snap = new Dictionary<int, string>(diskDetail);
+                _ = Task.Run(() => { try { Json.Write(DetailFile, snap); } catch { } });
+            }
+        }
+        catch { }
+    }
+
+    async Task<JsonNode> FetchDetailAsync(int id, int ig)
+    {
+        var js = await Q("games",
+            "fields " + ListFields + ",summary,storyline,aggregated_rating,involved_companies.developer,involved_companies.publisher,involved_companies.company.name," +
+            "screenshots.image_id,artworks.image_id,videos.video_id,videos.name,websites.url,websites.category,similar_games.id,similar_games.name,similar_games.slug,similar_games.first_release_date,similar_games.cover.image_id,similar_games.genres.name,similar_games.platforms.name,similar_games.total_rating," +
+            $"external_games.uid,external_games.category; where id = {ig};");
+        var x = (js as JsonArray)?.FirstOrDefault() ?? throw new Exception("jeu introuvable sur IGDB");
+        var o = ToNode(x);
+        o["id"] = id;
+        var summary = S(x["summary"]);
+        var story = S(x["storyline"]);
+        o["description_raw"] = string.IsNullOrWhiteSpace(summary) ? story : summary;
+        if (D(x["aggregated_rating"]) is double mc) o["metacritic"] = (int)Math.Round(mc);
+        var devs = new JsonArray(); var pubs = new JsonArray();
+        if (x["involved_companies"] is JsonArray ic)
+            foreach (var c in ic)
+            {
+                var cn = S(c?["company"]?["name"]); if (string.IsNullOrEmpty(cn)) continue;
+                if (c["developer"]?.GetValue<bool>() == true) devs.Add(new JsonObject { ["name"] = cn });
+                if (c["publisher"]?.GetValue<bool>() == true) pubs.Add(new JsonObject { ["name"] = cn });
+            }
+        o["developers"] = devs; o["publishers"] = pubs;
+        var shot = (x["screenshots"] as JsonArray)?.FirstOrDefault() ?? (x["artworks"] as JsonArray)?.FirstOrDefault();
+        if (shot != null) o["background_image"] = Img(shot["image_id"], "t_1080p");
+        o["_igdb"] = JsonNode.Parse(x.ToJsonString());
+        lock (detailCache) detailCache[ig] = o;
+        SaveDiskDetail(ig, o);
+        return o;
+    }
+
+    async Task<JsonNode> RawDetailAsync(int id, JsonNode detail)
+    {
+        if (detail?["_igdb"] is JsonNode r) return r;
+        return (await GameAsync(id))?["_igdb"];
+    }
+
+    static string TtbFile => System.IO.Path.Combine(Paths.Data, "ttb_cache.json");
+    readonly object ttbGate = new();
+    Dictionary<int, int[]> ttb;
+    void LoadTtb() { if (ttb != null) return; try { ttb = Json.Read<Dictionary<int, int[]>>(TtbFile) ?? new(); } catch { ttb = new(); } }
+
+    /// <summary>Durée pour finir le jeu (IGDB « time to beat », en secondes) : rapide / normale / complète. Null si IGDB n'a rien.</summary>
+    public async Task<(int Fast, int Normal, int Full)?> TimeToBeatAsync(int id)
+    {
+        try
+        {
+            var igN = await IgdbIdAsync(id); if (igN == null) return null;
+            int ig = igN.Value;
+            lock (ttbGate) { LoadTtb(); if (ttb.TryGetValue(ig, out var t)) return (t[0], t[1], t[2]); }          // durée déjà lue : instantané
+            var js = await Q("game_time_to_beats", $"fields hastily,normally,completely; where game_id = {ig}; limit 1;");
+            foreach (var x in js as JsonArray ?? new JsonArray())
+            {
+                int h = I(x?["hastily"]), n = I(x?["normally"]), c = I(x?["completely"]);
+                if (h + n + c > 0) { Dictionary<int, int[]> sn; lock (ttbGate) { ttb[ig] = new[] { h, n, c }; sn = new Dictionary<int, int[]>(ttb); } _ = Task.Run(() => { try { Json.Write(TtbFile, sn); } catch { } }); return (h, n, c); }
+            }
+        }
+        catch (Exception ex) { Log("Durée (IGDB) : " + ex.Message); }
+        return null;
+    }
+
+    public async Task<int?> SteamAppIdAsync(int id)
+    {
+        try
+        {
+            var ig = await IgdbIdAsync(id); if (ig == null) return null;
+            var js = await Q("external_games", $"fields uid,category; where game = {ig} & category = 1; limit 5;");
+            foreach (var x in js as JsonArray ?? new JsonArray())
+                if (int.TryParse(S(x?["uid"]), out var app)) return app;
+        }
+        catch (Exception ex) { Log("Steam (IGDB) : " + ex.Message); }
+        return null;
+    }
+
+    // ---------------------------------------------------------------- sorties
+    public async Task<List<Game>> ReleasesAsync(string from, string to, string platforms)
+    {
+        if (!HasIgdb) throw new Exception("saisis tes identifiants IGDB dans Paramètres");
+        return await MetaSources.ReleasesAsync(http, cfg.IgdbId, cfg.IgdbSecret, from, to, platforms);
+    }
+
+    public async Task<(int Count, List<Game> Games)> ReleasesCountAsync(string from, string to, string platforms, int pageSize)
+    {
+        if (!HasIgdb) throw new Exception("saisis tes identifiants IGDB dans Paramètres");
+        var gs = await MetaSources.ReleasesAsync(http, cfg.IgdbId, cfg.IgdbSecret, from, to, platforms, pageSize);
+        return (await MetaSources.ReleasesCountAsync(http, cfg.IgdbId, cfg.IgdbSecret, from, to, platforms), gs);
+    }
+
+    // ---------------------------------------------------------------- captures et vidéos
+    public record MediaItem(bool IsVideo, string Thumb, string Url, string Title);
+
+    public static bool IsYoutube(string url) => !string.IsNullOrEmpty(url) && url.Contains("youtube.com");
+
+    /// <summary>Vidéos YouTube puis captures d'écran et illustrations d'IGDB.</summary>
+    public async Task<List<MediaItem>> MediaAsync(int id, JsonNode detail)
+    {
+        var videos = new List<MediaItem>(); var shots = new List<MediaItem>(); var seen = new HashSet<string>();
+        try
+        {
+            var raw = await RawDetailAsync(id, detail);
+            foreach (var v in raw?["videos"] as JsonArray ?? new JsonArray())
+            {
+                var vid = S(v?["video_id"]); if (string.IsNullOrEmpty(vid) || !seen.Add(vid)) continue;
+                videos.Add(new MediaItem(true, $"https://i.ytimg.com/vi/{vid}/hqdefault.jpg", "https://www.youtube.com/watch?v=" + vid, S(v["name"]) ?? "Vidéo"));
+            }
+            foreach (var key in new[] { "screenshots", "artworks" })
+                foreach (var s in raw?[key] as JsonArray ?? new JsonArray())
+                {
+                    var url = Img(s?["image_id"], "t_1080p"); if (url == null || !seen.Add(url)) continue;
+                    shots.Add(new MediaItem(false, Img(s["image_id"], "t_screenshot_big"), url, "Capture d'écran"));
+                }
+        }
+        catch (Exception ex) { Log("Médias (IGDB) : " + ex.Message); }
+        Log($"Médias du jeu {id} : {videos.Count} vidéo(s), {shots.Count} image(s).");
+        return videos.Concat(shots).ToList();
+    }
+
+    // ---------------------------------------------------------------- boutiques
+    static readonly Dictionary<int, string> SiteNames = new()
+    {
+        [13] = "Steam", [16] = "Epic Games", [17] = "GOG", [15] = "itch.io", [10] = "App Store", [12] = "Google Play",
+    };
+
+    public async Task<List<(string Name, string Url)>> StoreLinksAsync(int id)
+    {
+        var list = new List<(string, string)>();
+        var raw = await RawDetailAsync(id, null);
+        foreach (var w in raw?["websites"] as JsonArray ?? new JsonArray())
+        {
+            var url = S(w?["url"]); if (string.IsNullOrEmpty(url) || !url.StartsWith("http")) continue;
+            string name = SiteNames.TryGetValue(I(w["category"]), out var n) ? n : null;
+            if (name == null)
+            {
+                if (url.Contains("store.playstation.com")) name = "PlayStation Store";
+                else if (url.Contains("xbox.com") || url.Contains("microsoft.com/store")) name = "Xbox Store";
+                else if (url.Contains("nintendo.com")) name = "Nintendo eShop";
+                else continue;
+            }
+            if (!list.Any(x => x.Item1 == name)) list.Add((name, url));
+        }
+        return list;
+    }
+
+    // ---------------------------------------------------------------- jeux similaires
+    public async Task<List<Game>> RelatedAsync(int id, JsonNode detail)
+    {
+        var raw = await RawDetailAsync(id, detail);
+        var list = new List<Game>();
+        foreach (var s in raw?["similar_games"] as JsonArray ?? new JsonArray())
+            if (s != null && S(s["name"]) != null) list.Add(ParseGame(ToNode(s)));
+        return list;
+    }
+
+    /// <summary>Développeurs et éditeurs de plusieurs jeux d'un coup (numéros IGDB).</summary>
+    public async Task<Dictionary<int, (string Dev, string Pub)>> CompaniesOfAsync(IEnumerable<int> ids)
+    {
+        var res = new Dictionary<int, (string, string)>();
+        var list = ids.Distinct().ToList(); if (list.Count == 0) return res;
+        var js = await Q("games", $"fields id,involved_companies.developer,involved_companies.publisher,involved_companies.company.name; where id = ({string.Join(",", list)}); limit 100;");
+        if (js is JsonArray arr)
+            foreach (var x in arr)
+            {
+                if (x == null) continue;
+                var ic = x["involved_companies"] as JsonArray ?? new JsonArray();
+                string Join(string role) => string.Join(", ", ic.Where(c => c?[role]?.GetValue<bool>() == true).Select(c => S(c["company"]?["name"])).Where(n => !string.IsNullOrEmpty(n)).Distinct());
+                res[I(x["id"])] = (Join("developer"), Join("publisher"));
+            }
+        return res;
+    }
+
+    readonly Dictionary<string, List<int>> companyIds = new();
+    /// <summary>Numéros IGDB d'une société à partir de son nom exact (mis en cache).</summary>
+    async Task<List<int>> CompanyIdsAsync(string name)
+    {
+        var key = Norm(name);
+        lock (companyIds) if (companyIds.TryGetValue(key, out var c)) return c;
+        var ids = new List<int>();
+        var cj = await Q("companies", $"fields id,name; where name ~ \"{(name ?? "").Replace("\"", " ").Trim()}\"; limit 20;");
+        if (cj is JsonArray ca) foreach (var x in ca) if (Norm(S(x?["name"])) == key) ids.Add(I(x["id"]));
+        lock (companyIds) companyIds[key] = ids;
+        return ids;
+    }
+
+    /// <summary>Autres jeux proches (mêmes genres, les mieux notés d'abord) : page par page pour le bouton « Voir d'autres ».</summary>
+    public async Task<List<Game>> MoreSimilarAsync(Game g, int offset, int count = 12)
+    {
+        var res = new List<Game>();
+        var gen = (g.Genres ?? new List<string>()).Where(x => !string.IsNullOrWhiteSpace(x)).Take(2).Select(x => "\"" + x.Replace("\"", " ") + "\"").ToList();
+        if (gen.Count == 0) return res;
+        var js = await Q("games", $"fields {ListFields}; where genres.name = ({string.Join(",", gen)}) & version_parent = null & parent_game = null & total_rating_count > 15 & first_release_date != null; sort total_rating_count desc; limit {count}; offset {offset};");
+        if (js is JsonArray arr) foreach (var x in arr) if (x != null && S(x["name"]) != null) res.Add(ParseGame(ToNode(x)));
+        return res;
+    }
+
+    // ---------------------------------------------------------------- ancien compte IGDB : supprimé
+    public Task<string> LoginAsync(string email, string password) => throw new Exception("la connexion à IGDB n'existe plus : Sanctuary utilise IGDB");
+    public Task<int?> ProfileGamesCountAsync() => Task.FromResult<int?>(null);
+    public Task<PullResult> PullLibraryAsync() => Task.FromResult(new PullResult { Complete = false });
+    public Task<bool> PushStatusAsync(int gid, string status) => Task.FromResult(false);
+    public record CollectionInfo(int Id, string Name, string Slug, int Count);
+    public Task<List<CollectionInfo>> UserCollectionsAsync() => Task.FromResult(new List<CollectionInfo>());
+    public Task<bool> RemoveFromCollectionAsync(int collectionId, int gameId) => Task.FromResult(false);
+    public Task<List<Game>> CollectionGamesAsync(string slug) => Task.FromResult(new List<Game>());
+    public Task<bool> RemoveRemoteAsync(int gid) => Task.FromResult(false);
+}

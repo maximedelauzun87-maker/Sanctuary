@@ -1,0 +1,926 @@
+﻿<Window x:Class="RAWGame.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:RAWGame"
+        Title="Sanctuary" Icon="app.ico" Width="1280" Height="820" MinWidth="960" MinHeight="620"
+        WindowStartupLocation="CenterScreen" FontFamily="Segoe UI"
+        Background="{StaticResource BgBrush}" Foreground="{StaticResource TextBrush}"
+        KeyDown="Window_KeyDown">
+
+  <Window.Resources>
+    <Style x:Key="SectionTitle" TargetType="TextBlock">
+      <Setter Property="FontSize" Value="16"/>
+      <Setter Property="FontWeight" Value="Bold"/>
+      <Setter Property="Foreground" Value="{StaticResource TextBrush}"/>
+      <Setter Property="Margin" Value="0,22,0,2"/>
+    </Style>
+    <Style x:Key="Hint" TargetType="TextBlock">
+      <Setter Property="FontSize" Value="12"/>
+      <Setter Property="Foreground" Value="{StaticResource MutedBrush}"/>
+      <Setter Property="TextWrapping" Value="Wrap"/>
+      <Setter Property="Margin" Value="0,0,0,6"/>
+    </Style>
+
+    <DataTemplate x:Key="AchRow">
+      <Border Background="{StaticResource PanelBrush}" CornerRadius="10" Margin="0,0,0,8" Padding="10" Cursor="Hand"
+              MouseLeftButtonUp="AchRow_Click">
+        <Grid>
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="Auto"/>
+            <ColumnDefinition Width="*"/>
+            <ColumnDefinition Width="Auto"/>
+          </Grid.ColumnDefinitions>
+          <Border Width="60" Height="84" CornerRadius="6" Background="#0b0c10" ClipToBounds="True">
+            <Grid>
+              <Image Source="{Binding Icon}" Stretch="UniformToFill"/>
+              <Image Source="{Binding Cover}" Stretch="UniformToFill"/>
+            </Grid>
+          </Border>
+          <StackPanel Grid.Column="1" Margin="14,0,14,0" VerticalAlignment="Center">
+            <TextBlock Text="{Binding Name}" FontSize="15" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
+                       Foreground="{StaticResource TextBrush}"/>
+            <StackPanel Orientation="Horizontal" Margin="0,2,0,6">
+              <Border CornerRadius="4" Background="#1f6feb" Padding="5,0" Margin="0,0,8,0" VerticalAlignment="Center" ToolTip="RetroAchievements">
+                <Border.Style>
+                  <Style TargetType="Border">
+                    <Setter Property="Visibility" Value="Collapsed"/>
+                    <Style.Triggers>
+                      <DataTrigger Binding="{Binding IsRetro}" Value="True"><Setter Property="Visibility" Value="Visible"/></DataTrigger>
+                    </Style.Triggers>
+                  </Style>
+                </Border.Style>
+                <TextBlock Text="🏆 RA" FontSize="10" FontWeight="ExtraBold" Foreground="White"/>
+              </Border>
+              <TextBlock Text="{Binding Sub}" FontSize="11" Foreground="{StaticResource MutedBrush}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+            </StackPanel>
+            <ProgressBar Value="{Binding Percent, Mode=OneWay}" Minimum="0" Maximum="100" Height="6" BorderThickness="0"
+                         Foreground="{StaticResource AccentBrush}" Background="{StaticResource LineBrush}"/>
+          </StackPanel>
+          <StackPanel Grid.Column="2" VerticalAlignment="Center" HorizontalAlignment="Right" MinWidth="82">
+            <TextBlock Text="{Binding PercentText}" FontSize="20" FontWeight="Bold" HorizontalAlignment="Right"
+                       Foreground="{StaticResource TextBrush}"/>
+            <TextBlock Text="{Binding Badge}" FontSize="11" HorizontalAlignment="Right" Foreground="#facc15"/>
+          </StackPanel>
+        </Grid>
+      </Border>
+    </DataTemplate>
+
+    <local:PlatKeyConverter x:Key="PlatKey"/>
+    <DataTemplate x:Key="GameCard">
+      <StackPanel Width="180" Margin="8,8,8,12" Cursor="Hand" Background="Transparent"
+                  MouseLeftButtonUp="Card_Click">
+        <StackPanel.ContextMenu>
+          <ContextMenu>
+            <MenuItem Header="Ouvrir la fiche" Click="CardMenu_Open"/>
+            <MenuItem Header="⬇  Télécharger sur IndieGala" Click="CardMenu_IndieDownload"/>
+            <MenuItem Header="🔄  IndieGala : vérifier / mettre à jour" Click="CardMenu_IgVerify"/>
+            <MenuItem Header="🙈  Masquer / réafficher ce jeu" Click="CardMenu_Hide"/>
+            <MenuItem Header="🚫  Exclure (retirer et ne plus réimporter)" Click="CardMenu_Exclude"/>
+            <MenuItem Header="Retirer de ma bibliothèque" Foreground="#f87171" Click="CardMenu_Remove"/>
+          </ContextMenu>
+        </StackPanel.ContextMenu>
+        <Grid x:Name="CardGrid">
+          <ContentControl Content="{Binding}" ContentTemplate="{StaticResource CoverTemplate}"/>
+          <ItemsControl ItemsSource="{Binding PlatKeys}" IsHitTestVisible="False" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="7,0,0,7">
+            <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate>
+                <Border Background="#bb000000" Height="24" MinWidth="24" CornerRadius="12" Padding="7,0,1,0" Margin="0,0,4,0">
+                  <ContentControl Content="{Binding Converter={StaticResource PlatKey}}"/>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <Button x:Name="PlayBtn" Click="CardPlay_Click" Visibility="{Binding LaunchVisibility}" ToolTip="Lancer le jeu"
+                  HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,10,12" Opacity="0" IsHitTestVisible="False"
+                  Width="44" Height="44" Cursor="Hand">
+            <Button.Template>
+              <ControlTemplate TargetType="Button">
+                <Border CornerRadius="22" Background="#e600c853" BorderBrush="White" BorderThickness="2">
+                  <Border.Effect><DropShadowEffect Color="#00c853" BlurRadius="16" ShadowDepth="0" Opacity="0.8"/></Border.Effect>
+                  <TextBlock Text="▶" Foreground="White" FontSize="18" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="3,0,0,0"/>
+                </Border>
+              </ControlTemplate>
+            </Button.Template>
+          </Button>
+        </Grid>
+        <TextBlock Text="{Binding Name}" Margin="0,7,0,0" FontWeight="SemiBold" FontSize="13"
+                   TextWrapping="Wrap" TextTrimming="CharacterEllipsis" MaxHeight="38"
+                   Foreground="{StaticResource TextBrush}"/>
+        <TextBlock Text="{Binding Subtitle}" FontSize="11" Foreground="{StaticResource MutedBrush}"/>
+      </StackPanel>
+      <DataTemplate.Triggers>
+        <Trigger SourceName="CardGrid" Property="IsMouseOver" Value="True">
+          <Setter TargetName="PlayBtn" Property="Opacity" Value="1"/>
+          <Setter TargetName="PlayBtn" Property="IsHitTestVisible" Value="True"/>
+        </Trigger>
+      </DataTemplate.Triggers>
+    </DataTemplate>
+  </Window.Resources>
+
+  <Grid>
+    <Grid.ColumnDefinitions>
+      <ColumnDefinition Width="210"/>
+      <ColumnDefinition Width="*"/>
+    </Grid.ColumnDefinitions>
+
+    <!-- ===== Barre latérale ===== -->
+    <Border Grid.Column="0" Background="{StaticResource PanelBrush}">
+      <DockPanel>
+        <StackPanel DockPanel.Dock="Bottom" Margin="14,0,14,16">
+          <Button x:Name="NavFriends" Visibility="Collapsed" Tag="friends" Style="{StaticResource NavButton}" Content="👥  Mes contacts" Click="Nav_Click"/>
+          <TextBlock Text="Données : igdb.io" FontSize="11" Foreground="{StaticResource MutedBrush}" Cursor="Hand"
+                     Margin="0,0,0,4" MouseLeftButtonUp="RawgLink_Click"/>
+          <TextBlock x:Name="SyncInfo" Foreground="{StaticResource MutedBrush}" FontSize="11"
+                     TextWrapping="Wrap" Margin="0,0,0,8"/>
+          <Button x:Name="SyncBtn" Visibility="Collapsed" Style="{StaticResource AccentButton}" Content="⟳  Synchroniser avec IGDB"
+                  Click="Sync_Click"/>
+          <Grid Margin="0,4,0,0">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="Auto"/>
+              <ColumnDefinition Width="6"/>
+              <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+            <Button x:Name="RefreshAllBtn" Grid.Column="0" Content="⟳" FontSize="16" Padding="12,0" Click="RefreshAll_Click" Background="Transparent"
+                    Foreground="{StaticResource MutedBrush}" ToolTip="Cherche tout de suite les nouveaux jeux (launchers, Exophase, RetroAchievements, jeux gratuits)"/>
+            <Button Grid.Column="2" Content="Journal" Click="Log_Click" Background="Transparent"
+                    Foreground="{StaticResource MutedBrush}"/>
+          </Grid>
+        </StackPanel>
+        <StackPanel>
+          <StackPanel Orientation="Horizontal" Margin="18,22,18,18">
+            <Image Source="logo.png" Width="32" Height="32" Margin="0,0,10,0"/>
+            <TextBlock Text="Sanctuary" FontSize="20" FontWeight="Bold" VerticalAlignment="Center"/>
+          </StackPanel>
+          <Button x:Name="NavHome" Tag="home" Style="{StaticResource NavButton}" Content="🏠  Accueil" Click="Nav_Click"/>
+          <Button x:Name="NavDec" Tag="dec" Style="{StaticResource NavButton}" Content="🔎  Découvrir" Click="Nav_Click"/>
+          <Button x:Name="NavAban" Tag="aban" Style="{StaticResource NavButton}" Content="🕹  Abandonware" Click="Nav_Click"/>
+          <Button x:Name="NavFree" Tag="free" Style="{StaticResource NavButton}" Content="🎁  Jeux gratuits" Click="Nav_Click"/>
+          <Button x:Name="NavCal" Tag="cal" Style="{StaticResource NavButton}" Content="📅  Sorties" Click="Nav_Click"/>
+          <Button x:Name="NavBib" Tag="bib" Style="{StaticResource NavButton}" Content="📚  Ma bibliothèque" Click="Nav_Click"/>
+          <Button x:Name="NavPs3" Visibility="Collapsed" Tag="ps3" Style="{StaticResource NavButton}" Content="🎮  PS3 (RPCS3)" Click="Nav_Click"/>
+          <Button x:Name="NavCol" Tag="col" Style="{StaticResource NavButton}" Content="🗂  Collections" Click="Nav_Click"/>
+          <Button x:Name="NavAch" Tag="ach" Style="{StaticResource NavButton}" Content="🏆  Succès" Click="Nav_Click"/>
+          <Button x:Name="NavSta" Tag="sta" Style="{StaticResource NavButton}" Content="📊  Statistiques" Click="Nav_Click"/>
+          <Button x:Name="NavPar" Tag="par" Style="{StaticResource NavButton}" Content="⚙  Paramètres" Click="Nav_Click"/>
+        </StackPanel>
+      </DockPanel>
+    </Border>
+
+    <!-- Quitter : en haut à droite -->
+    <StackPanel Grid.Column="1" Panel.ZIndex="100" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,10,16,0">
+      <Button Content="👥  Mes contacts  ▾" ToolTip="Liste de mes contacts" Click="TopContacts_Click" Padding="12,6" FontWeight="Bold" Cursor="Hand" Margin="0,0,8,0"/>
+      <Button Content="📸  Captures" ToolTip="Voir mes captures d'écran de jeux" Click="Captures_Click" Padding="12,6" FontWeight="Bold" Cursor="Hand" Margin="0,0,8,0"/>
+      <Button Content="🎮  Big Picture" ToolTip="Ouvrir le Big Picture (manette : Vue + Menu)" Click="BigPicture_Click" Padding="12,6" FontWeight="Bold" Cursor="Hand" Margin="0,0,8,0"/>
+      <Button Content="—" ToolTip="Réduire Sanctuary" Click="Minimize_Click" Width="40" Padding="0,6" FontWeight="Bold" Cursor="Hand" Margin="0,0,8,0"/>
+      <Button x:Name="MaxBtn" Content="▢" ToolTip="Agrandir / restaurer" Click="Maximize_Click" Width="40" Padding="0,6" FontWeight="Bold" Cursor="Hand" Margin="0,0,8,0"/>
+      <Button Content="✕" ToolTip="Quitter Sanctuary" Click="Quit_Click" Background="#ef4444" Foreground="White" BorderThickness="0" Width="40" Padding="0,6" FontWeight="Bold" Cursor="Hand"/>
+    </StackPanel>
+
+    <!-- ===== Contenu ===== -->
+    <DockPanel Grid.Column="1">
+      <Border DockPanel.Dock="Bottom" Background="{StaticResource PanelBrush}" Padding="12,6">
+        <TextBlock x:Name="StatusText" Foreground="{StaticResource MutedBrush}" FontSize="11"
+                   TextTrimming="CharacterEllipsis"/>
+      </Border>
+
+      <Grid>
+        <!-- Accueil -->
+        <Grid x:Name="PageHome" Visibility="Collapsed"/>
+        <!-- Découvrir -->
+        <Grid x:Name="PageDec">
+          <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+          </Grid.RowDefinitions>
+          <StackPanel Orientation="Horizontal" Margin="16,16,16,8">
+            <TextBox x:Name="SearchBox" Width="300" ToolTip="Rechercher un jeu…" TextChanged="SearchBox_TextChanged"/>
+            <ComboBox x:Name="GenreBox" SelectionChanged="Filter_Changed"/>
+            <ComboBox x:Name="PlatBox" SelectionChanged="Filter_Changed"/>
+            <ComboBox x:Name="SortBox" SelectionChanged="Filter_Changed" MinWidth="130"/>
+            <CheckBox x:Name="DecHideOwned" Content="Masquer les jeux que j'ai déjà" IsChecked="False"
+                      VerticalAlignment="Center" Margin="12,0,0,0" Click="DecHide_Click"/>
+            <Button x:Name="DecBackBtn" Content="←  Retour" Visibility="Collapsed" Margin="12,0,0,0" Padding="12,4" Cursor="Hand" VerticalAlignment="Center" ToolTip="Revenir à la fiche du jeu" Click="DecBack_Click"/>
+            <Button x:Name="DecCompanyChip" Visibility="Collapsed" Margin="12,0,0,0" Padding="12,4" Cursor="Hand" VerticalAlignment="Center"
+                    ToolTip="Revenir à tous les jeux" Click="DecCompanyChip_Click"/>
+          </StackPanel>
+          <ScrollViewer x:Name="DecScroll" Grid.Row="1" VerticalScrollBarVisibility="Auto"
+                        HorizontalScrollBarVisibility="Disabled" ScrollChanged="DecScroll_Changed">
+            <StackPanel>
+              <Border x:Name="DiscHost" Visibility="Collapsed" Margin="16,4,16,18" Padding="18" CornerRadius="14" Background="{StaticResource CardBrush}"/>
+              <StackPanel x:Name="DecHome" Visibility="Collapsed" Margin="0,0,0,24"/>
+              <ItemsControl x:Name="DecItems" ItemTemplate="{StaticResource GameCard}">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate>
+                    <WrapPanel HorizontalAlignment="Center"/>
+                  </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+              </ItemsControl>
+            </StackPanel>
+          </ScrollViewer>
+          <TextBlock x:Name="DecEmpty" Grid.Row="1" Text="Aucun jeu trouvé." Visibility="Collapsed"
+                     Foreground="{StaticResource MutedBrush}" FontSize="15" HorizontalAlignment="Center"
+                     VerticalAlignment="Center" TextAlignment="Center"/>
+        </Grid>
+
+        <!-- Ma bibliothèque -->
+        <Grid x:Name="PageBib" Visibility="Collapsed">
+          <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+          </Grid.RowDefinitions>
+          <StackPanel x:Name="LibTabsA" Grid.Row="0" Orientation="Horizontal" Margin="16,14,16,0"/>
+          <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="16,8,16,4">
+            <TextBox x:Name="LibSearch" Width="260" ToolTip="Rechercher dans ma bibliothèque"
+                     TextChanged="LibSearch_TextChanged"/>
+            <ComboBox x:Name="LibSortBox" SelectionChanged="LibSort_Changed" MinWidth="160"/>
+            <Button x:Name="AzBtn" Content="A → Z" Margin="6,0,0,0" ToolTip="Inverser l'ordre alphabétique" Click="AzToggle_Click"/>
+            <Button Content="⚙  Mes filtres" Margin="8,0,0,0" Click="FilterToggle_Click"/>
+            <Button Content="➕  Ajouter un jeu" Margin="8,0,0,0" Style="{StaticResource AccentButton}" Click="AddGame_Click"/>
+          </StackPanel>
+          <StackPanel Grid.Row="2">
+            <WrapPanel x:Name="LibGroups" Margin="16,8,16,2"/>
+            <StackPanel x:Name="LibGroupCols" Margin="16,0,16,4"/>
+            <WrapPanel x:Name="LibPlats" Margin="16,6,16,0"/>
+            <TextBlock x:Name="LibConsolesLabel" FontSize="11" FontWeight="Bold" Foreground="{StaticResource MutedBrush}" Margin="18,2,16,6" Visibility="Collapsed"/>
+            <WrapPanel x:Name="LibConsoles" Margin="16,0,16,2"/>
+            <Grid Margin="16,4,16,0">
+                <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                <WrapPanel x:Name="LibChips" Grid.Column="0"/>
+                <StackPanel x:Name="LibWish" Grid.Column="1" VerticalAlignment="Top"/>
+            </Grid>
+            <TextBlock x:Name="LibColsLabel" Text="🗂  MES COLLECTIONS" FontSize="11" FontWeight="Bold" Foreground="{StaticResource MutedBrush}" Margin="18,6,16,6" Visibility="Collapsed"/>
+            <WrapPanel x:Name="LibCols" Margin="16,0,16,2"/>
+            <WrapPanel x:Name="LetterBar" Margin="16,2,16,6"/>
+          </StackPanel>
+          <Border x:Name="FilterPanel" Grid.Row="3" Visibility="Collapsed" Background="{StaticResource PanelBrush}"
+                  CornerRadius="8" Margin="16,0,16,8" Padding="14,10,14,4">
+            <WrapPanel>
+              <StackPanel Margin="0,0,16,8">
+                <TextBlock Text="Genre" Style="{StaticResource Hint}" Margin="0,0,0,3"/>
+                <ComboBox x:Name="FGenre" Margin="0" MinWidth="170" SelectionChanged="FilterCtl_Changed"/>
+              </StackPanel>
+              <StackPanel Margin="0,0,16,8">
+                <TextBlock Text="Plateforme" Style="{StaticResource Hint}" Margin="0,0,0,3"/>
+                <ComboBox x:Name="FPlat" Margin="0" MinWidth="170" SelectionChanged="FilterCtl_Changed"/>
+              </StackPanel>
+              <StackPanel Margin="0,0,16,8">
+                <TextBlock Text="Année de sortie (de – à)" Style="{StaticResource Hint}" Margin="0,0,0,3"/>
+                <StackPanel Orientation="Horizontal">
+                  <TextBox x:Name="FYearFrom" Width="70" Height="34" TextChanged="FilterText_Changed"/>
+                  <TextBlock Text=" – " Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center"/>
+                  <TextBox x:Name="FYearTo" Width="70" Height="34" TextChanged="FilterText_Changed"/>
+                </StackPanel>
+              </StackPanel>
+              <StackPanel Margin="0,0,16,8">
+                <TextBlock Text="Ma note" Style="{StaticResource Hint}" Margin="0,0,0,3"/>
+                <ComboBox x:Name="FMine" Margin="0" MinWidth="150" SelectionChanged="FilterCtl_Changed"/>
+              </StackPanel>
+              <StackPanel Margin="0,0,16,8">
+                <TextBlock Text="Note" Style="{StaticResource Hint}" Margin="0,0,0,3"/>
+                <ComboBox x:Name="FRawg" Margin="0" MinWidth="150" SelectionChanged="FilterCtl_Changed"/>
+              </StackPanel>
+              <StackPanel Margin="0,0,16,8">
+                <TextBlock Text="🏆 Classement" Style="{StaticResource Hint}" Margin="0,0,0,3"/>
+                <ComboBox x:Name="FRankBy" Margin="0" MinWidth="150" SelectionChanged="FilterCtl_Changed"/>
+              </StackPanel>
+              <StackPanel Margin="0,0,16,8">
+                <TextBlock Text="Afficher" Style="{StaticResource Hint}" Margin="0,0,0,3"/>
+                <ComboBox x:Name="FTop" Margin="0" MinWidth="120" SelectionChanged="FilterCtl_Changed"/>
+              </StackPanel>
+              <StackPanel Orientation="Horizontal" VerticalAlignment="Bottom" Margin="0,0,16,8">
+                <Button Content="💾  Enregistrer ce filtre" Style="{StaticResource AccentButton}" Click="FilterSave_Click"/>
+                <Button Content="Réinitialiser" Margin="8,0,0,0" Click="FilterReset_Click"/>
+              </StackPanel>
+            </WrapPanel>
+          </Border>
+          <WrapPanel x:Name="SavedChips" Grid.Row="4" Margin="16,0,16,2" Visibility="Collapsed"/>
+          <ScrollViewer Grid.Row="5" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" ScrollChanged="Bib_Scroll">
+            <ItemsControl x:Name="BibItems" ItemTemplate="{StaticResource GameCard}">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                  <WrapPanel HorizontalAlignment="Center"/>
+                </ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+            </ItemsControl>
+          </ScrollViewer>
+          <TextBlock x:Name="BibEmpty" Grid.Row="5" Visibility="Collapsed" Foreground="{StaticResource MutedBrush}"
+                     FontSize="15" HorizontalAlignment="Center" VerticalAlignment="Center" TextAlignment="Center"/>
+        </Grid>
+
+        <!-- Consoles -->
+        <Grid x:Name="PageCon" Visibility="Collapsed">
+          <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+          </Grid.RowDefinitions>
+          <StackPanel x:Name="LibTabsC" Grid.Row="0" Orientation="Horizontal" Margin="16,14,16,0"/>
+          <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Margin="0,6,0,0">
+            <StackPanel x:Name="ConList" Margin="16,4,16,24"/>
+          </ScrollViewer>
+        </Grid>
+
+        <!-- Collections / plateformes -->
+        <Grid x:Name="PageCol" Visibility="Collapsed">
+          <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+          </Grid.RowDefinitions>
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="260"/>
+            <ColumnDefinition Width="*"/>
+          </Grid.ColumnDefinitions>
+          <ScrollViewer x:Name="ColTilesScroll" Grid.Row="1" Grid.ColumnSpan="2" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" Margin="0,6,0,0">
+            <StackPanel x:Name="ColTiles" Margin="16,4,16,24"/>
+          </ScrollViewer>
+          <StackPanel x:Name="LibTabsB" Grid.Row="0" Grid.ColumnSpan="2" Orientation="Horizontal" Margin="16,14,16,0"/>
+          <Border x:Name="ColLeft" Grid.Row="1" Background="{StaticResource PanelBrush}" Margin="12,12,0,12" CornerRadius="10">
+            <Grid>
+              <Grid.RowDefinitions>
+                <RowDefinition Height="*"/>
+                <RowDefinition Height="Auto"/>
+              </Grid.RowDefinitions>
+              <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="4,0,4,0">
+                <StackPanel x:Name="ColList" Margin="4,0,4,8"/>
+              </ScrollViewer>
+              <Button x:Name="ColRefreshBtn" Grid.Row="1" Visibility="Collapsed" Content="⟳  Actualiser depuis IGDB"
+                      Style="{StaticResource AccentButton}" Margin="10" Click="ColRefresh_Click"/>
+            </Grid>
+          </Border>
+          <Grid x:Name="ColRight" Grid.Row="1" Grid.Column="1">
+            <Grid.RowDefinitions>
+              <RowDefinition Height="Auto"/>
+              <RowDefinition Height="*"/>
+            </Grid.RowDefinitions>
+            <StackPanel Margin="20,18,16,8">
+              <TextBlock x:Name="ColTitle" FontSize="22" FontWeight="Bold" Foreground="{StaticResource TextBrush}"
+                         Text="Collections et plateformes"/>
+              <TextBlock x:Name="ColSub" Foreground="{StaticResource MutedBrush}" Margin="0,3,0,0"
+                         Text="Choisissez une collection ou une plateforme à gauche." TextWrapping="Wrap"/>
+              <WrapPanel x:Name="ColPlatChips" Margin="0,10,0,0"/>
+              <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
+                <TextBlock Text="Trier :" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                <ComboBox x:Name="ColSortBox" MinWidth="230" SelectionChanged="ColSort_Changed"/>
+              </StackPanel>
+            </StackPanel>
+            <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" ScrollChanged="Col_Scroll">
+              <ItemsControl x:Name="ColItems" ItemTemplate="{StaticResource GameCard}">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate>
+                    <WrapPanel HorizontalAlignment="Left" Margin="8,0,0,0"/>
+                  </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+              </ItemsControl>
+            </ScrollViewer>
+            <TextBlock x:Name="ColEmpty" Grid.Row="1" Text="Aucun jeu ici." Visibility="Collapsed"
+                       Foreground="{StaticResource MutedBrush}" FontSize="15" HorizontalAlignment="Center"
+                       VerticalAlignment="Center"/>
+          </Grid>
+        </Grid>
+
+        <!-- Abandonware : catalogue des vieux jeux (sites de référence dans le navigateur intégré) -->
+        <Grid x:Name="PageAban" Visibility="Collapsed"/>
+
+        <!-- Jeux gratuits trouvés sur internet -->
+        <ScrollViewer x:Name="PageFree" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
+          <StackPanel Margin="20,16,20,20">
+            <StackPanel HorizontalAlignment="Center" Margin="0,0,0,12">
+              <TextBlock Text="🎁  Jeux gratuits" FontSize="22" FontWeight="Bold" HorizontalAlignment="Center"/>
+              <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,10,0,0">
+                <Button Content="↻  Actualiser" Padding="18,7" Click="FreeRefresh_Click"/>
+                <Button Content="👑  Connexion Prime Gaming" Margin="10,0,0,0" Padding="18,7" Click="PrimeLogin_Click" ToolTip="Ouvre le site Prime Gaming dans Sanctuary : connecte-toi à Amazon, tes jeux « Récupérez des jeux » arrivent ici"/>
+              </StackPanel>
+            </StackPanel>
+            <TextBlock x:Name="FreeStatus" Foreground="{StaticResource MutedBrush}" Margin="0,0,0,14" TextWrapping="Wrap" TextAlignment="Center"/>
+            <WrapPanel x:Name="FreeFilter" HorizontalAlignment="Center" Margin="0,0,0,16"/>
+            <StackPanel x:Name="FreeList"/>
+          </StackPanel>
+        </ScrollViewer>
+
+        <!-- Calendrier des sorties -->
+        <ScrollViewer x:Name="PageCal" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
+          <StackPanel Margin="20,16,20,20">
+            <WrapPanel>
+              <ComboBox x:Name="CalPlat" MinWidth="170" SelectionChanged="CalPlat_Changed" Margin="0,0,12,6"/>
+              <StackPanel x:Name="CalModes" Orientation="Horizontal" Margin="0,0,12,6">
+                <Button Content="Fil" Tag="3" Click="CalMode_Click" Margin="0,0,4,0"/>
+                <Button Content="Jour" Tag="0" Click="CalMode_Click" Margin="0,0,4,0"/>
+                <Button Content="Mois" Tag="1" Click="CalMode_Click" Margin="0,0,4,0"/>
+                <Button Content="Année" Tag="2" Click="CalMode_Click" Margin="0"/>
+              </StackPanel>
+              <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+                <Button Content="◀" Width="40" Click="CalPrev_Click" Margin="0"/>
+                <TextBlock x:Name="CalTitle" FontSize="22" FontWeight="Bold" Foreground="{StaticResource TextBrush}"
+                           VerticalAlignment="Center" MinWidth="260" TextAlignment="Center"/>
+                <Button Content="▶" Width="40" Margin="0" Click="CalNext_Click"/>
+                <Button Content="Aujourd'hui" Margin="10,0,0,0" Click="CalToday_Click"/>
+              </StackPanel>
+            </WrapPanel>
+            <TextBlock x:Name="CalInfo" Foreground="{StaticResource MutedBrush}" Margin="0,4,0,10" TextWrapping="Wrap"/>
+
+            <Border x:Name="CalMonthBox" Background="{StaticResource PanelBrush}" CornerRadius="12" Padding="10,0,10,10"
+                    BorderBrush="{StaticResource LineBrush}" BorderThickness="1">
+              <StackPanel>
+                <UniformGrid x:Name="CalHead" Columns="7"/>
+                <Border BorderBrush="{StaticResource LineBrush}" BorderThickness="0.5" CornerRadius="6">
+                  <UniformGrid x:Name="CalGrid" Columns="7"/>
+                </Border>
+              </StackPanel>
+            </Border>
+            <UniformGrid x:Name="CalYearGrid" Columns="3" Visibility="Collapsed"/>
+
+            <StackPanel x:Name="CalFeed" Visibility="Collapsed"/>
+
+            <StackPanel x:Name="CalDayBox">
+              <TextBlock x:Name="CalDayTitle" FontSize="17" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}"
+                         Margin="0,18,0,8" TextWrapping="Wrap"/>
+              <ItemsControl x:Name="CalItems" ItemTemplate="{StaticResource GameCard}">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate>
+                    <WrapPanel HorizontalAlignment="Left"/>
+                  </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+              </ItemsControl>
+              <TextBlock x:Name="CalEmpty" Text="Aucune sortie répertoriée ce jour-là." Visibility="Collapsed"
+                         Foreground="{StaticResource MutedBrush}" Margin="0,4,0,0"/>
+            </StackPanel>
+          </StackPanel>
+        </ScrollViewer>
+
+        <!-- PS3 / RPCS3 -->
+        <Grid x:Name="PagePs3" Visibility="Collapsed">
+          <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+          </Grid.RowDefinitions>
+          <StackPanel Margin="16,16,16,8">
+            <StackPanel Orientation="Horizontal">
+              <Button x:Name="Ps3ScanBtn" Content="⟳  Scanner RPCS3" Click="Ps3Scan_Click"/>
+              <Button Content="＋  Tout ajouter à mon compte IGDB" Visibility="Collapsed" Margin="8,0,0,0" Click="Ps3AddAll_Click"/>
+              <Button Content="🗂  Mettre dans la collection PS3" Margin="8,0,0,0" Click="Ps3ToCollection_Click"/>
+            </StackPanel>
+            <TextBlock x:Name="Ps3Info" Foreground="{StaticResource MutedBrush}" Margin="0,8,0,0" TextWrapping="Wrap"/>
+          </StackPanel>
+          <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <ItemsControl x:Name="Ps3Items" ItemTemplate="{StaticResource GameCard}">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                  <WrapPanel HorizontalAlignment="Center"/>
+                </ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+            </ItemsControl>
+          </ScrollViewer>
+        </Grid>
+
+        <!-- Mes contacts -->
+        <Grid x:Name="PageFriends" Visibility="Collapsed"/>
+
+        <!-- Succès / trophées -->
+        <Grid x:Name="PageAch" Visibility="Collapsed">
+          <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+          </Grid.RowDefinitions>
+          <WrapPanel Margin="16,16,16,4">
+            <ComboBox x:Name="AchSource" Visibility="Collapsed" SelectionChanged="AchView_Changed" MinWidth="150" Margin="0,0,8,6"/>
+            <ComboBox x:Name="AchSort" SelectionChanged="AchView_Changed" MinWidth="230" Margin="0,0,8,6"/>
+            <CheckBox x:Name="AchHideZero" Visibility="Collapsed" Content="Masquer les jeux à 0 %" VerticalAlignment="Center" Margin="4,0,12,6"
+                      Click="AchHide_Click"/>
+          </WrapPanel>
+          <StackPanel Grid.Row="1" Margin="18,2,18,8">
+            <WrapPanel x:Name="AchStats" Margin="0,4,0,8"/>
+            <TextBlock x:Name="AchSummary" Visibility="Collapsed" Foreground="{StaticResource TextBrush}" FontSize="14" TextWrapping="Wrap"/>
+            <WrapPanel x:Name="AchStateChips" Margin="0,2,0,2"/>
+            <TextBlock x:Name="AchInfo" Visibility="Collapsed" Foreground="{StaticResource MutedBrush}" FontSize="12" Margin="0,3,0,0" TextWrapping="Wrap"/>
+          </StackPanel>
+          <ListBox x:Name="AchList" Grid.Row="2" Margin="16,0,16,12" Background="Transparent" BorderThickness="0"
+                   ItemTemplate="{StaticResource AchRow}" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                   HorizontalContentAlignment="Stretch">
+            <ListBox.ItemContainerStyle>
+              <Style TargetType="ListBoxItem">
+                <Setter Property="Template">
+                  <Setter.Value>
+                    <ControlTemplate TargetType="ListBoxItem">
+                      <ContentPresenter/>
+                    </ControlTemplate>
+                  </Setter.Value>
+                </Setter>
+              </Style>
+            </ListBox.ItemContainerStyle>
+          </ListBox>
+          <TextBlock x:Name="AchEmpty" Grid.Row="2" Foreground="{StaticResource MutedBrush}" FontSize="15" TextAlignment="Center"
+                     HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed" TextWrapping="Wrap" MaxWidth="520"/>
+        </Grid>
+
+        <!-- Statistiques -->
+        <ScrollViewer x:Name="PageSta" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
+          <StackPanel x:Name="StatsPanel" Margin="28,24"/>
+        </ScrollViewer>
+
+        <!-- Paramètres -->
+        <ScrollViewer x:Name="PagePar" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
+          <StackPanel Margin="30,14,30,40" HorizontalAlignment="Stretch">
+            <StackPanel.Resources>
+              <Style x:Key="Card" TargetType="Border">
+                <Setter Property="Background" Value="{StaticResource CardBrush}"/>
+                <Setter Property="BorderBrush" Value="{StaticResource LineBrush}"/>
+                <Setter Property="BorderThickness" Value="1"/>
+                <Setter Property="CornerRadius" Value="12"/>
+                <Setter Property="Padding" Value="20,16,20,10"/>
+                <Setter Property="Margin" Value="0,0,18,18"/>
+                <Setter Property="MaxWidth" Value="820"/>
+                <Setter Property="HorizontalAlignment" Value="Left"/>
+                <Setter Property="VerticalAlignment" Value="Top"/>
+              </Style>
+              <Style x:Key="CardTitle" TargetType="TextBlock">
+                <Setter Property="FontSize" Value="19"/>
+                <Setter Property="FontWeight" Value="Bold"/>
+                <Setter Property="Foreground" Value="{StaticResource TextBrush}"/>
+              </Style>
+              <Style x:Key="SubTitle" TargetType="TextBlock">
+                <Setter Property="FontSize" Value="14"/>
+                <Setter Property="FontWeight" Value="SemiBold"/>
+                <Setter Property="Foreground" Value="{StaticResource TextBrush}"/>
+                <Setter Property="Margin" Value="0,0,0,2"/>
+              </Style>
+            </StackPanel.Resources>
+
+            <Grid Margin="0,0,0,14">
+              <TextBlock Text="⚙  Paramètres" FontSize="26" FontWeight="Bold" Foreground="{StaticResource TextBrush}" VerticalAlignment="Center"/>
+            </Grid>
+
+            <Grid>
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="230"/>
+              <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+            <StackPanel x:Name="ParNav" Grid.Column="0" Margin="0,0,24,0"/>
+            <StackPanel x:Name="ParCards" Grid.Column="1">
+            <!-- ============ LAUNCHERS ============ -->
+            <Border x:Name="ParC0" Style="{StaticResource Card}" Visibility="Visible">
+              <StackPanel>
+                <TextBlock Text="🚀  Launchers" Style="{StaticResource CardTitle}"/>
+                <TextBlock Style="{StaticResource Hint}" Text="Tes boutiques sont synchronisées automatiquement à chaque démarrage. Les outils Nile, Legendary et gogdl sont fournis avec Sanctuary."/>
+
+                <TextBlock Text="Où installer mes jeux" Style="{StaticResource SubTitle}" Margin="0,12,0,2"/>
+                <TextBlock x:Name="InstallRootInfo" Style="{StaticResource Hint}" Text="Disque ou dossier utilisé pour installer les jeux Epic, Amazon et GOG depuis Sanctuary."/>
+                <StackPanel Orientation="Horizontal" Margin="0,6,0,4">
+                  <ComboBox x:Name="InstallDriveBox" MinWidth="260" Margin="0,0,8,0" SelectionChanged="InstallDrive_Changed"/>
+                  <Button Content="📁  Autre dossier…" Padding="12,6" Click="InstallRootBrowse_Click"/>
+                </StackPanel>
+                <CheckBox x:Name="InstallAskCheck" Content="Demander le disque à chaque installation (Epic, Amazon, GOG)" Margin="0,0,0,8" Checked="InstallAsk_Changed" Unchecked="InstallAsk_Changed"/>
+
+                <TextBlock Text="Steam" Style="{StaticResource SubTitle}" Margin="0,12,0,2"/>
+                <TextBlock Style="{StaticResource Hint}" Text="Bibliothèque complète, même non installée. Profil et « Détails du jeu » publics, clé API gratuite sur steamcommunity.com/dev/apikey (sert aussi aux succès)."/>
+                <TextBlock Text="Clé API" Style="{StaticResource Hint}" Margin="0,6,0,2"/>
+                <TextBox x:Name="SteamKeyBox"/>
+                <TextBlock Text="Pseudo (ou SteamID 17 chiffres)" Style="{StaticResource Hint}" Margin="0,6,0,2"/>
+                <TextBox x:Name="SteamUserBox" Margin="0,0,0,8"/>
+                <Border Height="1" Background="{StaticResource LineBrush}" Margin="0,8,0,0"/>
+
+                <TextBlock Text="Epic Games (Legendary)" Style="{StaticResource SubTitle}" Margin="0,12,0,2"/>
+                <TextBlock Style="{StaticResource Hint}" Text="Bibliothèque Epic complète, installation et lancement depuis Sanctuary. Connecte-toi une seule fois."/>
+                <WrapPanel Margin="0,4,0,4">
+                  <Button Content="🔑  Connexion Epic" Click="LegendaryLogin_Click" Padding="14,7" Margin="0,0,8,8"/>
+                  <Button Content="🔄  Synchroniser" Click="LegendarySync_Click" Padding="14,7" Margin="0,0,8,8"/>
+                  <Button Content="📂  Choisir legendary.exe" Click="LegendaryChoose_Click" Padding="14,7" Margin="0,0,8,8"/>
+                  <TextBlock x:Name="LegendaryLabel" Text="legendary.exe : fourni avec Sanctuary" VerticalAlignment="Center" Foreground="{StaticResource MutedBrush}"/>
+                </WrapPanel>
+                <Border Height="1" Background="{StaticResource LineBrush}" Margin="0,4,0,0"/>
+
+                <TextBlock Text="Amazon Games (Nile)" Style="{StaticResource SubTitle}" Margin="0,12,0,2"/>
+                <TextBlock Style="{StaticResource Hint}" Text="Tous tes jeux Amazon, installés ou non, sans l'application Amazon Games. Connecte-toi une seule fois."/>
+                <WrapPanel Margin="0,4,0,4">
+                  <Button Content="🔑  Connexion Amazon" Click="NileLogin_Click" Padding="14,7" Margin="0,0,8,8"/>
+                  <Button Content="🔄  Synchroniser" Click="NileSync_Click" Padding="14,7" Margin="0,0,8,8"/>
+                  <Button Content="📂  Choisir nile.exe" Click="NileChoose_Click" Padding="14,7" Margin="0,0,8,8"/>
+                  <TextBlock x:Name="NileLabel" Text="nile.exe : fourni avec Sanctuary" VerticalAlignment="Center" Foreground="{StaticResource MutedBrush}"/>
+                </WrapPanel>
+                <Border Height="1" Background="{StaticResource LineBrush}" Margin="0,4,0,0"/>
+
+                <TextBlock Text="GOG (gogdl + Comet)" Style="{StaticResource SubTitle}" Margin="0,12,0,2"/>
+                <TextBlock Style="{StaticResource Hint}" Text="Bibliothèque GOG complète et installation sans GOG Galaxy. Connecte-toi une seule fois."/>
+                <WrapPanel Margin="0,4,0,4">
+                  <Button Content="🔑  Connexion GOG" Click="GogLogin_Click" Padding="14,7" Margin="0,0,8,8"/>
+                  <Button Content="🔄  Synchroniser" Click="GogSync_Click" Padding="14,7" Margin="0,0,8,8"/>
+                  <Button Content="📂  Choisir comet.exe" Click="CometChoose_Click" Padding="14,7" Margin="0,0,8,8"/>
+                  <TextBlock x:Name="CometLabel" Text="comet.exe : à placer dans le dossier « outils »" VerticalAlignment="Center" Foreground="{StaticResource MutedBrush}"/>
+                  <TextBlock x:Name="GogLabel" Text="" Visibility="Collapsed"/>
+                </WrapPanel>
+                <TextBlock Style="{StaticResource Hint}" Text="gogdl.exe est fourni avec Sanctuary (dossier « outils »). Comet fait marcher les succès et le temps de jeu GOG sans GOG Galaxy : Sanctuary le lance tout seul avant un jeu GOG."/>
+                <Border Height="1" Background="{StaticResource LineBrush}" Margin="0,4,0,0"/>
+
+                <TextBlock Text="EA App" Style="{StaticResource SubTitle}" Margin="0,12,0,2"/>
+                <TextBlock Style="{StaticResource Hint}" Text="Jeux installés détectés automatiquement. Pour les autres, laisse Sanctuary lire ta bibliothèque dans l'app Xbox (seuls les jeux installables sur PC sont gardés)."/>
+                <WrapPanel Margin="0,4,0,4">
+                  <Button Content="📋  Choisir mes jeux EA…" Click="EaPaste_Click" Padding="14,7" Margin="0,0,8,8"/>
+                  <Button Content="🚀  Ouvrir EA App" Click="EaOpen_Click" Padding="14,7" Margin="0,0,8,8"/>
+                  <Button Content="🔑  Connexion EA" Click="EaLogin_Click" Padding="14,7" Margin="0,0,8,8" ToolTip="Connecte ton compte EA : tous tes jeux EA sont ajoutés à la collection EA App"/>
+                  <TextBlock x:Name="EaLabel" Text="EA App : détection…" VerticalAlignment="Center" Foreground="{StaticResource MutedBrush}" Loaded="EaLabel_Loaded"/>
+                </WrapPanel>
+                <Border Height="1" Background="{StaticResource LineBrush}" Margin="0,4,0,0"/>
+
+                
+
+                <TextBlock Text="Ubisoft Connect" Style="{StaticResource SubTitle}" Margin="0,12,0,2"/>
+                <TextBlock Style="{StaticResource Hint}" Text="Jeux installés détectés automatiquement. Pour les autres, coche-les dans la liste, une seule fois."/>
+                <WrapPanel Margin="0,4,0,4">
+                  <Button Content="📋  Choisir mes jeux Ubisoft…" Click="UbiPaste_Click" Padding="14,7" Margin="0,0,8,8"/>
+                  <Button Content="🔍  Lire ma bibliothèque Ubisoft (auto)" Click="UbiScan_Click" Padding="14,7" Margin="0,0,8,8" ToolTip="Lit le cache de ton compte Ubisoft Connect : tous tes jeux, installés ou non"/>
+                  <Button Content="🚀  Ouvrir Ubisoft Connect" Click="UbiOpen_Click" Padding="14,7" Margin="0,0,8,8"/>
+                  <TextBlock x:Name="UbiLabel" Text="Ubisoft Connect : détection…" VerticalAlignment="Center" Foreground="{StaticResource MutedBrush}" Loaded="UbiLabel_Loaded"/>
+                </WrapPanel>
+                <Border Height="1" Background="{StaticResource LineBrush}" Margin="0,4,0,0"/>
+
+                <TextBlock Text="IndieGala" Style="{StaticResource SubTitle}" Margin="0,12,0,2"/>
+                <TextBlock Style="{StaticResource Hint}" Text="Lit ta bibliothèque IndieGala (tu te connectes toi-même, une seule fois ; le mot de passe n'est jamais vu par Sanctuary)."/>
+                <WrapPanel Margin="0,4,0,4">
+                  <Button Content="🔗  Connexion et lecture IndieGala" Click="IndieScan_Click" Padding="14,7" Margin="0,0,8,8"/>
+                  <Button Content="👤  Choisir un autre compte" Click="IndieSwitch_Click" Padding="14,7" Margin="0,0,8,8" ToolTip="Oublie la session actuelle et ouvre la connexion pour te connecter avec un autre compte IndieGala"/>
+                  <TextBlock x:Name="IndieLabel" Text="" VerticalAlignment="Center" Foreground="{StaticResource MutedBrush}"/>
+                </WrapPanel>
+                <Border Height="1" Background="{StaticResource LineBrush}" Margin="0,4,0,0"/>
+
+                <TextBlock Text="STOVE" Style="{StaticResource SubTitle}" Margin="0,12,0,2"/>
+                <TextBlock Style="{StaticResource Hint}" Text="Comme Playnite : jeux installés détectés automatiquement, bibliothèque de ton compte lue après une connexion unique, installation et lancement via le client STOVE."/>
+                <WrapPanel Margin="0,4,0,4">
+                  <Button Content="🔗  Connexion et lecture STOVE" Click="StoveScan_Click" Padding="14,7" Margin="0,0,8,8"/>
+                  <Button Content="🔍  Lire ma bibliothèque dans le client STOVE" Click="StoveClientScan_Click" Padding="14,7" Margin="0,0,8,8"/>
+                  <Button Content="🛠  Diagnostic STOVE" Click="StoveDiag_Click" Padding="14,7" Margin="0,0,8,8" ToolTip="Écrit stove_diag.txt : envoie-le pour affiner le lancement des jeux STOVE"/>
+                  <TextBlock x:Name="StoveLabel" Text="" VerticalAlignment="Center" Foreground="{StaticResource MutedBrush}"/>
+                </WrapPanel>
+                <Border Height="1" Background="{StaticResource LineBrush}" Margin="0,4,0,0"/>
+
+                <TextBlock Text="Rockstar Games" Style="{StaticResource SubTitle}" Margin="0,12,0,2"/>
+                <TextBlock Style="{StaticResource Hint}" Text="Jeux installés détectés automatiquement. Pour les autres, coche-les dans la liste, une seule fois."/>
+                <WrapPanel Margin="0,4,0,4">
+                  <Button x:Name="RockScanBtn" Content="🔍  Lire ma bibliothèque Rockstar (auto)" Click="RockScan_Click" Padding="14,7" Margin="0,0,8,8" ToolTip="Lit la liste de tes jeux dans le Rockstar Games Launcher (lecture d'écran OCR). Le launcher doit être lancé."/>
+                  <Button Content="🚀  Ouvrir Rockstar Games Launcher" Click="RockOpen_Click" Padding="14,7" Margin="0,0,8,8"/>
+                </WrapPanel>
+                <TextBlock x:Name="RockLabel" Text="Rockstar Games Launcher : détection…" Foreground="{StaticResource MutedBrush}" Margin="0,2,0,6" Loaded="RockLabel_Loaded"/>
+                <WrapPanel x:Name="RockList" Visibility="Collapsed" Margin="0,0,0,6"/>
+                <Border Height="1" Background="{StaticResource LineBrush}" Margin="0,4,0,0"/>
+
+                <TextBlock Text="Abandonware" Style="{StaticResource SubTitle}" Margin="0,12,0,2"/>
+                <TextBlock Style="{StaticResource Hint}" Text="Vieux jeux téléchargés depuis la section Abandonware : où ranger les archives et les jeux, et quel programme lance les jeux DOS. Tout est enregistré automatiquement."/>
+                <TextBlock Text="Dossier de mes jeux abandonware (là où se trouvent les .exe)" Margin="0,6,0,0"/>
+                <DockPanel Margin="0,2,0,4"><Button DockPanel.Dock="Right" Content="📁  Choisir…" Click="AbanGamesBrowse_Click" Padding="12,5" Margin="6,0,0,0"/><TextBox x:Name="AbanGamesBox" ToolTip="Dossier où sont rangés tes jeux abandonware (un sous-dossier par jeu, avec son .exe)" TextChanged="AbanSetting_Changed"/></DockPanel>
+                <TextBlock Text="Programme pour les jeux DOS (DOSBox.exe, DOSBox Staging, DOSBox-X)" Margin="0,4,0,0"/>
+                <DockPanel Margin="0,2,0,4"><Button DockPanel.Dock="Right" Content="📄  Choisir…" Click="DosBoxBrowse_Click" Padding="12,5" Margin="6,0,0,0"/><TextBox x:Name="DosBoxBox" ToolTip="Vide = détection automatique" TextChanged="AbanSetting_Changed"/></DockPanel>
+                <TextBlock Text="Options ajoutées au lancement DOSBox (ex. -fullscreen)" Margin="0,4,0,0"/>
+                <TextBox x:Name="DosBoxArgsBox" Margin="0,2,0,6" TextChanged="AbanSetting_Changed"/>
+                <CheckBox x:Name="AbanExtractCheck" Content="Décompresser automatiquement les archives .zip" Margin="0,2,0,2" Checked="AbanSetting_Changed" Unchecked="AbanSetting_Changed"/>
+                <CheckBox x:Name="AbanDelCheck" Content="Supprimer l'archive après la décompression" Margin="0,2,0,2" Checked="AbanSetting_Changed" Unchecked="AbanSetting_Changed"/>
+                <CheckBox x:Name="AbanLibCheck" Content="Ajouter le jeu à ma bibliothèque après le téléchargement" Margin="0,2,0,6" Checked="AbanSetting_Changed" Unchecked="AbanSetting_Changed"/>
+                <Button Content="🔍  Détecter mes jeux abandonware (.exe)" Click="AbanScan_Click" Padding="14,7" HorizontalAlignment="Left" Margin="0,2,0,6" ToolTip="Parcourt le dossier des jeux, trouve l'exécutable de chaque jeu et l'ajoute à la bibliothèque"/>
+                <Border Height="1" Background="{StaticResource LineBrush}" Margin="0,4,0,0"/>
+
+                <TextBlock Text="Xbox PC" Style="{StaticResource SubTitle}" Margin="0,12,0,2"/>
+                <TextBlock Style="{StaticResource Hint}" Text="Jeux installés détectés automatiquement. Pour les autres, coche-les dans la liste, une seule fois."/>
+                <WrapPanel Margin="0,4,0,4">
+                  <Button x:Name="XboxScanBtn" Content="🔍  Lire ma bibliothèque Xbox (auto)" Click="XboxScan_Click" Padding="14,7" Margin="0,0,8,8" ToolTip="Ouvre l'app Xbox (Ma bibliothèque &gt; Mes jeux), la fait défiler et ne garde que les jeux « Propriétaire » installables sur PC"/>
+                  <Button Content="🚀  Ouvrir l'app Xbox" Click="XboxOpen_Click" Padding="14,7" Margin="0,0,8,8"/>
+                  <Button x:Name="XboxOwnedBtn" Visibility="Collapsed"/>
+                </WrapPanel>
+                <TextBlock x:Name="XboxOwnedLabel" Text="Xbox PC : détection…" Foreground="{StaticResource MutedBrush}" Margin="0,2,0,6" Loaded="XboxLabel_Loaded"/>
+                <WrapPanel x:Name="XboxList" Visibility="Collapsed" Margin="0,0,0,6"/>
+                <Border Height="1" Background="{StaticResource LineBrush}" Margin="0,4,0,0"/>
+
+              </StackPanel>
+            </Border>
+
+            <!-- ============ CLÉS ET SERVICES ============ -->
+            <Border x:Name="ParC1" Style="{StaticResource Card}" Visibility="Collapsed">
+              <StackPanel>
+                <TextBlock Text="🔑  Clés et services" Style="{StaticResource CardTitle}"/>
+
+                <StackPanel Visibility="Collapsed"><TextBox x:Name="ApiKeyBox"/></StackPanel>
+
+                <TextBlock Text="IGDB (Twitch) : recherche, fiches, sorties, jaquettes et métadonnées" Style="{StaticResource SubTitle}" Margin="0,12,0,2"/>
+                <TextBlock Style="{StaticResource Hint}" Text="Toutes les métadonnées : recherche, fiches des jeux, calendrier des sorties, captures, vidéos, jaquettes. Crée une application gratuite sur dev.twitch.tv/console/apps (catégorie « Application Integration », redirection http://localhost)."/>
+                <TextBlock Text="Client ID" Style="{StaticResource Hint}" Margin="0,6,0,2"/>
+                <TextBox x:Name="IgdbIdBox"/>
+                <TextBlock Text="Client Secret" Style="{StaticResource Hint}" Margin="0,6,0,2"/>
+                <TextBox x:Name="IgdbSecretBox"/>
+                <CheckBox x:Name="IgdbFirstCheck" Content="Utiliser IGDB en priorité pour les jaquettes" Margin="0,8,0,0"/>
+                <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                  <Button Content="Tester les identifiants" Click="IgdbTest_Click"/>
+                  <Button Content="Créer mon application Twitch" Margin="8,0,0,0" Click="IgdbGetKey_Click"/>
+                </StackPanel>
+                <TextBlock x:Name="IgdbResult" Style="{StaticResource Hint}" Margin="0,6,0,8"/>
+                <Border Height="1" Background="{StaticResource LineBrush}"/>
+
+                <TextBlock Text="SteamGridDB : jaquettes" Style="{StaticResource SubTitle}" Margin="0,12,0,2"/>
+                <TextBlock Style="{StaticResource Hint}" Text="Les jaquettes viennent de Steam quand le jeu y est vendu. Pour les autres jeux, ajoute une clé gratuite : steamgriddb.com → Profil → Préférences → API."/>
+                <TextBox x:Name="SgdbBox" Margin="0,4,0,0"/>
+                <CheckBox x:Name="SgdbFirstCheck" Content="Utiliser SteamGridDB en priorité (sinon Steam d'abord)" Margin="0,8,0,0"/>
+                <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                  <Button Content="Tester la clé" Click="SgdbTest_Click"/>
+                  <Button Content="Obtenir une clé gratuite" Margin="8,0,0,0" Click="SgdbGetKey_Click"/>
+                </StackPanel>
+                <TextBlock x:Name="SgdbResult" Style="{StaticResource Hint}" Margin="0,6,0,8"/>
+                <Border Height="1" Background="{StaticResource LineBrush}"/>
+
+                <TextBlock Text="Traduction des descriptions" Style="{StaticResource SubTitle}" Margin="0,12,0,2"/>
+                <TextBlock Style="{StaticResource Hint}" Text="Les descriptions en anglais sont traduites en français à l'ouverture d'un jeu. Par défaut via Google Traduction (sans clé) ; une clé DeepL gratuite améliore la qualité."/>
+                <TextBox x:Name="DeeplBox" Margin="0,4,0,0"/>
+                <CheckBox x:Name="TranslateCheck" Content="Traduire automatiquement les descriptions en français" Margin="0,8,0,10"/>
+              </StackPanel>
+            </Border>
+
+            <!-- ============ SUCCÈS ============ -->
+            <Border x:Name="ParC2" Style="{StaticResource Card}" Visibility="Collapsed">
+              <StackPanel>
+                <TextBlock Text="🏆  Succès et trophées" Style="{StaticResource CardTitle}"/>
+                <TextBlock Style="{StaticResource Hint}" Text="Quand tu cliques sur un jeu dans Succès, Sanctuary lit la liste détaillée à la source : Steam (clé API ci-dessus), RetroAchievements, RPCS3. Toutes les autres plateformes passent par Exophase."/>
+
+                <TextBlock Text="Exophase (toutes plateformes)" Style="{StaticResource SubTitle}" Margin="0,12,0,2"/>
+                <TextBlock Style="{StaticResource Hint}" Text="Exophase n'a pas d'API : Sanctuary lit le résumé de ton profil public (PlayStation, Xbox, Nintendo, Epic, Ubisoft, EA, GOG…). Saisis ton pseudo ou l'adresse de ton profil."/>
+                <TextBox x:Name="ExoBox" ToolTip="Pseudo Exophase" Margin="0,4,0,0"/>
+                <Button Content="Tester Exophase" Margin="0,8,0,0" HorizontalAlignment="Left" Click="ExoTest_Click"/>
+                <TextBlock x:Name="ExoResult" Style="{StaticResource Hint}" Margin="0,6,0,8"/>
+                <Border Height="1" Background="{StaticResource LineBrush}"/>
+
+                <StackPanel>
+                <TextBlock Text="Xbox (API : succès et amis)" Style="{StaticResource SubTitle}" Margin="0,12,0,2"/>
+                <TextBlock Style="{StaticResource Hint}" Text="Succès Xbox lus directement chez Xbox (état débloqué / verrouillé exact), sans passer par Exophase. Clé gratuite sur xbl.io : connecte-toi avec ton compte Microsoft, puis copie la clé API."/>
+                <TextBox x:Name="XblKeyBox" Margin="0,4,0,8"/>
+                <Border Height="1" Background="{StaticResource LineBrush}" Margin="0,8,0,0"/>
+
+                </StackPanel>
+
+                <TextBlock Text="RetroAchievements" Style="{StaticResource SubTitle}" Margin="0,12,0,2"/>
+                <TextBlock Style="{StaticResource Hint}" Text="Pseudo et clé API dans retroachievements.org → Paramètres."/>
+                <TextBlock Text="Pseudo" Style="{StaticResource Hint}" Margin="0,6,0,2"/>
+                <TextBox x:Name="RaUserBox"/>
+                <TextBlock Text="Clé API" Style="{StaticResource Hint}" Margin="0,6,0,2"/>
+                <TextBox x:Name="RaKeyBox" Margin="0,0,0,8"/>
+
+              </StackPanel>
+            </Border>
+
+            <!-- ============ ÉMULATION ============ -->
+            <Border x:Name="ParC3" Style="{StaticResource Card}" Visibility="Collapsed">
+              <StackPanel>
+                <TextBlock Text="🕹  Émulation" Style="{StaticResource CardTitle}"/>
+                <TextBlock Style="{StaticResource Hint}" Text="Tes jeux d'émulateur vont dans la section « Émulation » de Collections, se lancent depuis Sanctuary et affichent leurs trophées."/>
+                <TextBlock Text="RPCS3 (trophées PS3)" Style="{StaticResource SubTitle}" Margin="0,12,0,2"/>
+                <TextBlock Style="{StaticResource Hint}" Text="Indique le dossier de RPCS3 (celui qui contient « dev_hdd0 », par exemple C:\RPCS3) : Sanctuary y lit les trophées enregistrés par l'émulateur."/>
+                <TextBox x:Name="Rpcs3Box" ToolTip="Dossier de RPCS3 (contenant dev_hdd0)" Margin="0,4,0,0"/>
+                <TextBlock Style="{StaticResource Hint}" Margin="0,8,0,0" Text="Dossier de tes jeux PS3 en ISO (ex. F:\PS3 ISO) : détectés automatiquement et lancés via RPCS3. Laisse vide pour utiliser F:\PS3 ISO s'il existe."/>
+                <TextBox x:Name="Rpcs3IsoBox" ToolTip="Dossier des ISO PS3" Margin="0,4,0,0"/>
+                <WrapPanel Margin="0,8,0,0">
+                  <Button Content="📂  Choisir rpcs3.exe…" Margin="0,0,8,8" Click="Rpcs3Browse_Click"/>
+                  <Button Content="Tester RPCS3" Margin="0,0,8,8" Click="Rpcs3Test_Click"/>
+                  <Button Content="＋  Ajouter mes jeux PS3 de RPCS3" Margin="0,0,8,8" Click="Ps3Import_Click"/>
+                  <Button Content="Retirer les jeux RPCS3 ajoutés" Margin="0,0,8,8" Click="CleanRpcs3_Click"/>
+                </WrapPanel>
+                <TextBlock x:Name="Rpcs3Result" Style="{StaticResource Hint}" Margin="0,0,0,8" TextWrapping="Wrap"/>
+
+                <StackPanel>          <!-- émulateurs des autres consoles (en plus de RPCS3) -->
+                <TextBlock Text="Émulateurs (PS1, PS2, PSP, SNES, Wii)" Style="{StaticResource SubTitle}" Margin="0,16,0,2"/>
+                <TextBlock Style="{StaticResource Hint}" TextWrapping="Wrap" Text="Dossier de tes ROM / ISO (vide = F:\). Sanctuary reconnaît la console d'après le nom du dossier (PS2, PSX, PSP, SNES, Wii…), installe les émulateurs dans C:\Users\toi\Emulateurs et lance les jeux avec."/>
+                <TextBox x:Name="RomBox" ToolTip="Dossier des ROM / ISO" Margin="0,4,0,0"/>
+                <WrapPanel Margin="0,8,0,0">
+                  <Button Content="📂  Choisir le dossier…" Margin="0,0,8,8" Click="RomBrowse_Click"/>
+                  <Button Content="⟳  Scanner les ROM" Margin="0,0,8,8" Click="RomScan_Click"/>
+                </WrapPanel>
+                <StackPanel x:Name="EmuPanel" Margin="0,4,0,8"/>
+                <TextBlock x:Name="EmuResult" Style="{StaticResource Hint}" Margin="0,0,0,8" TextWrapping="Wrap"/>
+                </StackPanel>
+              </StackPanel>
+            </Border>
+
+            <!-- ============ DONNÉES ============ -->
+            <Border x:Name="ParC4" Style="{StaticResource Card}" Visibility="Collapsed">
+              <StackPanel>
+                <TextBlock Text="💾  Données" Style="{StaticResource CardTitle}"/>
+                <TextBlock Text="Sauvegarde et jaquettes" Style="{StaticResource SubTitle}" Margin="0,12,0,4"/>
+                <WrapPanel>
+                  <Button Content="Exporter (JSON)" Margin="0,0,8,8" Click="Export_Click"/>
+                  <Button Content="Importer (JSON)" Margin="0,0,8,8" Click="Import_Click"/>
+                  <Button Content="Rechercher de meilleures jaquettes" Margin="0,0,8,8" Click="BetterCovers_Click"/>
+                  <Button Content="Vider le cache des jaquettes" Margin="0,0,8,8" Click="ClearCache_Click"/>
+                </WrapPanel>
+                <TextBlock Style="{StaticResource Hint}" Margin="0,6,0,8" Text="Les données de jeux sont fournies par IGDB (igdb.com)."/>
+              </StackPanel>
+            </Border>
+
+            <Border x:Name="ParC5" Style="{StaticResource Card}" Visibility="Collapsed">
+              <StackPanel>
+                <TextBlock Text="🎮  Manette et arrière-plan" Style="{StaticResource CardTitle}"/>
+                <TextBlock Text="Boutons pour ouvrir le Big Picture" Style="{StaticResource SubTitle}" Margin="0,4,0,4"/>
+                <ComboBox x:Name="PadComboBox" Visibility="Collapsed"><ComboBoxItem Content=""/><ComboBoxItem Content=""/><ComboBoxItem Content=""/><ComboBoxItem Content=""/><ComboBoxItem Content=""/><ComboBoxItem Content=""/></ComboBox>
+                <TextBlock x:Name="PadRecordInfo" Style="{StaticResource Hint}" Margin="0,0,0,6" Text="Combinaison actuelle : Vue + B."/>
+                <StackPanel Orientation="Horizontal" Margin="0,2,0,10">
+                  <Button x:Name="PadRecordBtn" Content="🎮  Choisir les boutons…" Padding="12,6" Margin="0,0,8,0" Click="PadRecord_Click"/>
+                  <Button Content="Par défaut (Vue + B)" Padding="12,6" Click="PadReset_Click"/>
+                </StackPanel>
+                <TextBlock Text="Pendant un jeu RPCS3" Style="{StaticResource SubTitle}" Margin="0,6,0,4"/>
+                <TextBlock Style="{StaticResource Hint}" TextWrapping="Wrap" Margin="0,0,0,6" Text="Quand RPCS3 tourne, Sanctuary utilise cette combinaison (et ignore les boutons enregistrés par manette) pour ne pas gêner l'overlay de RPCS3."/>
+                <TextBlock x:Name="PadRecordPs3Info" Style="{StaticResource Hint}" Margin="0,0,0,6" Text="Pendant RPCS3 : LB + RB + R3."/>
+                <StackPanel Orientation="Horizontal" Margin="0,2,0,10">
+                  <Button Content="🎮  Choisir les boutons…" Padding="12,6" Margin="0,0,8,0" Click="PadRecordPs3_Click"/>
+                  <Button Content="Par défaut (LB + RB + R3)" Padding="12,6" Click="PadResetPs3_Click"/>
+                </StackPanel>
+                <CheckBox x:Name="PadWinCheck" Content="Souris manette dans tout Windows : stick gauche = souris, A = clic, X = clic droit, stick droit = molette" Margin="0,2,0,10" Click="PadWinCheck_Click" ToolTip="Actif sur le bureau et dans les programmes, jamais pendant un jeu en plein écran ni pendant un jeu lancé depuis Sanctuary"/>
+                <TextBlock Text="Mes manettes" Style="{StaticResource SubTitle}" Margin="0,6,0,4"/>
+                <TextBlock Style="{StaticResource Hint}" Margin="0,0,0,6" TextWrapping="Wrap" Text="Branche tes manettes puis clique sur « Détecter et enregistrer » : elles restent dans la liste, avec le nom que tu leur donnes. Toutes peuvent ouvrir et piloter le Big Picture."/>
+                <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+                  <Button Content="🔍  Détecter et enregistrer mes manettes" Padding="12,6" Margin="0,0,8,0" Click="PadDetect_Click"/>
+                  <Button Content="🧪  Tester les boutons" Padding="12,6" Click="PadTest_Click"/>
+                </StackPanel>
+                <StackPanel x:Name="PadRegPanel" Margin="0,0,0,10"/>
+                <TextBlock Text="Manette PlayStation (DS4Windows)" Style="{StaticResource SubTitle}" Margin="0,6,0,4"/>
+                <TextBlock Style="{StaticResource Hint}" Margin="0,0,0,6" TextWrapping="Wrap" Text="DS4Windows fait passer une manette PlayStation (DS4, DualSense) pour une manette Xbox : elle marche alors partout (Big Picture, RPCS3 en mode XInput, jeux). Sanctuary le télécharge et le lance pour toi."/>
+                <WrapPanel Margin="0,0,0,6">
+                  <Button x:Name="Ds4InstallBtn" Content="⬇  Installer DS4Windows" Padding="12,6" Margin="0,0,8,6" Click="Ds4Install_Click"/>
+                  <Button Content="▶  Lancer DS4Windows" Padding="12,6" Margin="0,0,8,6" Click="Ds4Launch_Click"/>
+                </WrapPanel>
+                <CheckBox x:Name="Ds4AutoCheck" Content="Lancer DS4Windows en même temps que Sanctuary" Margin="0,0,0,4" Click="Ds4Auto_Click"/>
+                <TextBlock x:Name="Ds4Status" Style="{StaticResource Hint}" Margin="0,0,0,10" TextWrapping="Wrap"/>
+                <CheckBox x:Name="RunBgCheck" Visibility="Collapsed"/>
+                <TextBlock Style="{StaticResource Hint}" Margin="0,0,0,10" Text="Sanctuary reste toujours ouvert en arrière-plan (près de l'horloge) et démarre avec Windows, pour ouvrir le Big Picture à la manette. Clic droit sur l'icône pour quitter."/>
+                <StackPanel Visibility="Collapsed">          <!-- playlist retirée du logiciel -->
+                <TextBlock Text="Playlist du Big Picture" Style="{StaticResource SubTitle}" Margin="0,4,0,4"/>
+                <TextBlock Style="{StaticResource Hint}" Text="Crée ta playlist (mp3, wav, wma, m4a, flac) : elle joue en boucle dans le Big Picture. En haut à gauche du Big Picture, monte avec ▲ puis ◀ ▶ pour changer de musique, ou A pour ouvrir la liste."/>
+                <ListBox x:Name="MusicListBox" MinHeight="90" MaxHeight="220" Margin="0,6,0,6" SelectionMode="Extended" MouseDoubleClick="MusicPlay_Click"/>
+                <WrapPanel Margin="0,0,0,4">
+                  <Button x:Name="MusicPlayBtn" Content="▶  Écouter" Padding="12,6" Margin="0,0,8,6" Click="MusicPlay_Click" ToolTip="Écouter la musique sélectionnée"/>
+                  <Button Content="➕  Ajouter des musiques…" Padding="12,6" Margin="0,0,8,6" Click="MusicAdd_Click"/>
+                  <Button Content="▲" Padding="12,6" Margin="0,0,6,6" ToolTip="Monter" Click="MusicUp_Click"/>
+                  <Button Content="▼" Padding="12,6" Margin="0,0,8,6" ToolTip="Descendre" Click="MusicDown_Click"/>
+                  <Button Content="🗑  Retirer" Padding="12,6" Margin="0,0,8,6" Click="MusicRemove_Click"/>
+                  <Button Content="Vider la playlist" Padding="12,6" Margin="0,0,8,6" Click="NoMusic_Click"/>
+                </WrapPanel>
+                <TextBlock x:Name="MusicLabel" Text="Aucune musique choisie" Style="{StaticResource Hint}" Margin="0,2,0,10"/>
+                </StackPanel>
+                <TextBlock Text="Vidéos et captures" Style="{StaticResource SubTitle}" Margin="0,4,0,4"/>
+                <ComboBox x:Name="MediaModeBox" HorizontalAlignment="Left" MinWidth="200" Margin="0,0,0,10">
+                  <ComboBoxItem Content="En fenêtre"/>
+                  <ComboBoxItem Content="En plein écran"/>
+                </ComboBox>
+                <CheckBox x:Name="AutoStartCheck" Visibility="Collapsed"/>
+              </StackPanel>
+            </Border>
+
+            
+
+            <Border x:Name="ParC6" Style="{StaticResource Card}" Visibility="Collapsed">
+              <StackPanel>
+                <TextBlock Text="🚫  Exclusions" Style="{StaticResource CardTitle}"/>
+                <TextBlock Style="{StaticResource Hint}" Margin="0,4,0,0" Text="Les jeux de cette liste ne sont jamais ajoutés ni resynchronisés depuis tes launchers."/>
+                <WrapPanel Margin="0,8,0,4">
+                  <Button Content="🚫  Liste d'exclusion…" Click="ExclusionList_Click" Padding="14,7" Margin="0,0,8,8"/>
+                </WrapPanel>
+              </StackPanel>
+            </Border>
+            <Border x:Name="ParC7" Style="{StaticResource Card}" Visibility="Collapsed">
+              <StackPanel>
+                <TextBlock Text="⬆  Mises à jour des jeux" Style="{StaticResource CardTitle}"/>
+                <TextBlock Style="{StaticResource Hint}" Margin="0,4,0,8" Text="Vérifie les jeux Epic installés avec Legendary et les met à jour en un clic. Les jeux GOG et Amazon ne sont pas encore pris en charge ici."/>
+                <StackPanel x:Name="UpdPanel"/>
+              </StackPanel>
+            </Border>
+            <Border x:Name="ParC8" Style="{StaticResource Card}" Visibility="Collapsed">
+              <StackPanel>
+                <TextBlock Text="💾  Sauvegardes de jeux" Style="{StaticResource CardTitle}"/>
+                <TextBlock Style="{StaticResource Hint}" Margin="0,4,0,8" Text="Sanctuary copie les sauvegardes de tes jeux dans le dossier de ton choix, avec Ludusavi (téléchargé automatiquement ; il connaît l'emplacement des sauvegardes de plus de 20 000 jeux). Choisis un dossier OneDrive, Dropbox ou Google Drive pour les avoir aussi dans le cloud."/>
+                <StackPanel x:Name="BackupPanel"/>
+              </StackPanel>
+            </Border>
+
+            <Border x:Name="ParC9" Style="{StaticResource Card}" Visibility="Collapsed">
+              <StackPanel>
+                <TextBlock Text="🎯  Overlay" Style="{StaticResource CardTitle}"/>
+                <TextBlock Style="{StaticResource Hint}" Margin="0,4,0,8" TextWrapping="Wrap" Text="Pendant un jeu, le bouton Xbox central ouvre l'overlay Sanctuary par-dessus le jeu."/>
+                <StackPanel x:Name="OverlayPanel"/>
+              </StackPanel>
+            </Border>
+
+            </StackPanel>
+            </Grid>
+
+            <Button Content="Enregistrer les clés et réglages" Style="{StaticResource AccentButton}" HorizontalAlignment="Left" Padding="18,8" Click="SaveKeys_Click"/>
+
+            <!-- ============ éléments conservés mais masqués ============ -->
+            <StackPanel Visibility="Collapsed">
+              <Button Content="📥" Click="ImportLaunchers_Click"/>
+              <TextBox x:Name="MailBox"/>
+              <PasswordBox x:Name="PassBox"/>
+              <Button Content="Se connecter" Click="Login_Click"/>
+              <Button Content="Se déconnecter" Click="Logout_Click"/>
+              <TextBlock x:Name="StateText"/>
+              <CheckBox x:Name="AutoSyncCheck" Content="Synchroniser automatiquement avec IGDB" Click="AutoSync_Click"/>
+            </StackPanel>
+          </StackPanel>
+        </ScrollViewer>
+      </Grid>
+    </DockPanel>
+  </Grid>
+</Window>

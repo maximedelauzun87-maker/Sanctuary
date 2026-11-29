@@ -1,0 +1,41 @@
+using System.Globalization;
+using System.Net.Http;
+using System.Text.RegularExpressions;
+
+namespace RAWGame;
+
+/// <summary>Lit le prix le plus bas affiché par DLCompare pour un jeu (page de recherche, texte statique).</summary>
+public static class DlCompareClient
+{
+    public record Found(double Price, string Url);
+
+    static readonly HttpClient http = Make();
+
+    static HttpClient Make()
+    {
+        var h = new HttpClient { Timeout = TimeSpan.FromSeconds(20) };
+        h.DefaultRequestHeaders.UserAgent.ParseAdd("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36");
+        h.DefaultRequestHeaders.AcceptLanguage.ParseAdd("fr-FR,fr;q=0.9");
+        return h;
+    }
+
+    public static async Task<Found> FindAsync(string title)
+    {
+        var t = Regex.Replace(title ?? "", @"\s*[\(\[].*?[\)\]]", "").Trim();
+        var html = await http.GetStringAsync("https://www.dlcompare.fr/search?q=" + Uri.EscapeDataString(t));
+        var n = MainWindow.NormName(t);
+        Found best = null; int bestScore = -1;
+        foreach (Match m in Regex.Matches(html, "<a[^>]+href=\"(/jeux/\\d+/acheter-[^\"]+)\"[^>]*>(.*?)</a>", RegexOptions.Singleline | RegexOptions.IgnoreCase))
+        {
+            var href = m.Groups[1].Value;
+            var text = System.Net.WebUtility.HtmlDecode(Regex.Replace(m.Groups[2].Value, "<[^>]+>", " "));
+            var pm = Regex.Match(text, @"(\d+(?:[.,]\d{1,2})?)\s*€");
+            if (!pm.Success) continue;
+            if (!double.TryParse(pm.Groups[1].Value.Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out var price) || price <= 0) continue;
+            var slug = MainWindow.NormName(Regex.Replace(href, @"^/jeux/\d+/acheter-", "").Replace("-steam-key", "").Replace("-key", ""));
+            int score = slug == n ? 100 : MainWindow.NormName(text).StartsWith(n) ? 50 : -1;
+            if (score > bestScore) { bestScore = score; best = new Found(price, "https://www.dlcompare.fr" + href); }
+        }
+        return bestScore >= 50 ? best : null;     // pas de correspondance sûre : on n'affiche pas un autre jeu
+    }
+}

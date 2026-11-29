@@ -1,0 +1,576 @@
+﻿using System.Text.Json.Nodes;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Media.Effects;
+using System.Windows.Media.Imaging;
+
+namespace RAWGame;
+
+/// <summary>Fiche d'un jeu dans le Big Picture : plateformes PC avec logos et boutons JOUER, infos, description, succès, captures et vidéos.</summary>
+public class BigSheet : Grid
+{
+    readonly MainWindow main;
+    readonly Window owner;
+    readonly Game game;
+    readonly Action close;
+    readonly ScrollViewer scroll = new() { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
+    readonly StackPanel body = new() { Margin = new Thickness(0, 0, 30, 40) };
+    readonly StackPanel launchRow = new() { Orientation = Orientation.Vertical, Margin = new Thickness(0, 18, 0, 0) };
+    readonly TextBlock info = new() { FontSize = 15, Foreground = new SolidColorBrush(Color.FromRgb(200, 205, 222)), TextWrapping = TextWrapping.Wrap, LineHeight = 24 };
+    readonly TextBlock desc = new() { FontSize = 16, Foreground = new SolidColorBrush(Color.FromRgb(225, 228, 238)), TextWrapping = TextWrapping.Wrap, LineHeight = 25, Text = "Chargement de la description…" };
+    readonly StackPanel achBox = new();
+    readonly WrapPanel mediaBox = new();
+    readonly List<Action> launchers = new();
+    List<IgdbClient.MediaItem> media = new();
+    readonly CancellationTokenSource cts = new();
+    static readonly Brush Muted = new SolidColorBrush(Color.FromRgb(170, 176, 195));
+    Color accent;
+    readonly Func<List<Game>> allGames; readonly Action<Game> goTo;
+    readonly Border trailerCard = new();
+    readonly Image trailerImg = new() { Stretch = Stretch.UniformToFill };
+    readonly StackPanel gamesBox = new();
+    readonly Border videoHost = new() { Height = 460, Visibility = Visibility.Collapsed, Background = Brushes.Black, CornerRadius = new CornerRadius(14), ClipToBounds = true, Margin = new Thickness(0, 0, 0, 14) };
+    readonly Grid videoGrid = new();
+    Microsoft.Web.WebView2.Wpf.WebView2 videoWv;
+    MediaElement videoMe;
+    public Action VideoStarted, VideoStopped;
+    readonly TextBlock achDetail = new() { FontSize = 13, Foreground = Muted, Margin = new Thickness(2, 6, 0, 0), TextWrapping = TextWrapping.Wrap, Text = "Clique sur un trophée pour ouvrir son guide." };
+
+    public int GameId => game.Id;
+    public Action Edited;          // appelé après « Éditer les métadonnées » (le Big Picture se rafraîchit)
+
+    public BigSheet(MainWindow main, Window owner, Game game, Color accent, Action close, Func<List<Game>> allGames, Action<Game> goTo)
+    {
+        this.allGames = allGames; this.goTo = goTo;
+        this.main = main; this.owner = owner; this.game = game; this.close = close; this.accent = accent;
+        Background = new SolidColorBrush(Color.FromArgb(0xF0, 8, 10, 16));
+        ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(400) });
+        ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        Margin = new Thickness(0);
+
+        // ----- colonne gauche : jaquette + plateformes
+        var left = new StackPanel { Margin = new Thickness(70, 70, 20, 30) };
+        var img = new Image { Stretch = Stretch.Uniform, Source = game.Cover, MaxHeight = 400 };
+        game.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(Game.Cover)) Dispatcher.BeginInvoke(() => img.Source = game.Cover); };
+        left.Children.Add(new Border { CornerRadius = new CornerRadius(16), ClipToBounds = true, Child = img, Background = Brushes.Black, HorizontalAlignment = HorizontalAlignment.Left,
+            BorderBrush = new SolidColorBrush(Color.FromArgb(0x90, accent.R, accent.G, accent.B)), BorderThickness = new Thickness(2),
+            Effect = new DropShadowEffect { Color = accent, BlurRadius = 40, ShadowDepth = 0, Opacity = 0.6 } });
+        left.Children.Add(new TextBlock { Text = "PLATEFORMES", FontSize = 13, FontWeight = FontWeights.Bold, Foreground = Muted, Margin = new Thickness(2, 22, 0, 6) });
+        BuildLaunchers();
+        left.Children.Add(launchRow);
+        var editRow = new StackPanel { Orientation = Orientation.Horizontal };
+        editRow.Children.Add(new TextBlock { Text = "✏  Éditer les métadonnées", FontSize = 15, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center });
+        var editBtn = new Border { CornerRadius = new CornerRadius(22), Padding = new Thickness(18, 8, 18, 8), Margin = new Thickness(0, 4, 0, 0), Cursor = Cursors.Hand, HorizontalAlignment = HorizontalAlignment.Left, Child = editRow,
+            Background = new SolidColorBrush(Color.FromArgb(0x30, 255, 255, 255)), BorderBrush = new SolidColorBrush(Color.FromArgb(0x50, 255, 255, 255)), BorderThickness = new Thickness(1) };
+        editBtn.MouseLeftButtonUp += (_, _) => EditMeta();
+        Register(editBtn);
+        left.Children.Add(editBtn);
+        // (la bande-annonce se lance avec V, ou depuis la liste des médias de la fiche)
+        SetColumn(left, 0); Children.Add(left);
+
+        // ----- colonne droite : tout le détail, défilant
+        var t = new TextBlock { Text = game.Name, FontSize = 46, FontWeight = FontWeights.Black, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 6),
+            Effect = new DropShadowEffect { BlurRadius = 20, ShadowDepth = 3, Opacity = 0.8 } };
+        body.Children.Add(t);
+        var pills = new WrapPanel { Margin = new Thickness(0, 4, 0, 14) };
+        var year = (game.Released ?? "").Length >= 4 ? game.Released.Substring(0, 4) : "";
+        if (year != "") pills.Children.Add(Pill(year));
+        foreach (var g in game.Genres.Take(4)) pills.Children.Add(Pill(Fr.Genre(g)));
+        if (game.Rating.GetValueOrDefault() > 0) pills.Children.Add(Pill($"IGDB {game.Rating * 20:0}", Color.FromArgb(0x70, 234, 179, 8)));
+        if (!string.IsNullOrEmpty(game.Status)) { Color sc; try { sc = (Color)ColorConverter.ConvertFromString(Statuts.Color(game.Status)); } catch { sc = Colors.Gray; } pills.Children.Add(Pill(Statuts.Label(game.Status), Color.FromArgb(0x90, sc.R, sc.G, sc.B))); }
+        body.Children.Add(pills);
+
+        body.Children.Add(Section("INFOS DU JEU")); body.Children.Add(info);
+        body.Children.Add(Section("DESCRIPTION")); body.Children.Add(desc);
+        body.Children.Add(Section("SUCCÈS ET GUIDES PAR TROPHÉE")); body.Children.Add(achBox);
+        body.Children.Add(Section("CAPTURES ET VIDÉOS")); body.Children.Add(mediaBox);
+        body.Children.Add(Section("JEUX SIMILAIRES")); body.Children.Add(gamesBox);
+        scroll.Content = body;
+        var right = new Grid { Margin = new Thickness(20, 70, 50, 20) };
+        right.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        right.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+        videoHost.Child = videoGrid;
+        right.Children.Add(videoHost);              // lecteur au-dessus du défilement (une vidéo WebView2 ne se découpe pas dans un ScrollViewer)
+        SetRow(scroll, 1); right.Children.Add(scroll);
+        SetColumn(right, 1); Children.Add(right);
+
+        var hint = new TextBlock { Text = "↵ / A  valider    ·    ◀ ▶ ▲ ▼ / stick  se déplacer    ·    stick droit  défiler    ·    V / X  vidéo    ·    Y  éditer les métadonnées    ·    Échap / B  retour", FontSize = 12, Foreground = Muted, VerticalAlignment = VerticalAlignment.Bottom, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(70, 0, 0, 22) };
+        SetColumnSpan(hint, 2); Children.Add(hint);
+
+        Loaded += (_, _) => { _ = LoadAsync(); LoadAch(); BuildGames(); };
+        Unloaded += (_, _) => { cts.Cancel(); StopInline(); };
+    }
+
+    /// <summary>Ouvre la fenêtre d'édition (curseur à la manette actif, clavier à l'écran disponible) puis rafraîchit la fiche.</summary>
+    public void EditMeta()
+    {
+        try
+        {
+            var text = desc.Text ?? "";
+            if (text.StartsWith("Chargement")) text = MetaOverrides.Get(game.Id)?.Description ?? "";
+            main.EnsurePadMouse();
+            var win = new EditMetaWindow(owner, main, game, text, m => { main.SaveMeta(game, m, null, false); Dispatcher.BeginInvoke(new Action(() => Edited?.Invoke())); });
+            win.ShowDialog();
+        }
+        catch (Exception ex) { main.LogAdd("Éditer (Big Picture) : " + ex.Message); }
+    }
+
+    static TextBlock Section(string s) => new() { Text = s, FontSize = 13, FontWeight = FontWeights.Bold, Foreground = Muted, Margin = new Thickness(2, 24, 0, 8) };
+
+    static Border Pill(string text, Color? bg = null) => new()
+    {
+        CornerRadius = new CornerRadius(14), Padding = new Thickness(13, 4, 13, 4), Margin = new Thickness(0, 0, 8, 6),
+        Background = new SolidColorBrush(bg ?? Color.FromArgb(0x45, 255, 255, 255)), BorderBrush = new SolidColorBrush(Color.FromArgb(0x38, 255, 255, 255)), BorderThickness = new Thickness(1),
+        Child = new TextBlock { Text = text, FontSize = 14, FontWeight = FontWeights.SemiBold }
+    };
+
+    // ---------------------------------------------------------------- plateformes PC avec logo et bouton JOUER
+    void BuildLaunchers()
+    {
+        main.ApplyLaunch(game);
+        var list = new List<(string Store, string Name, Action Run)>();
+        if (game.SteamLaunchId > 0) { int id = game.SteamLaunchId; list.Add(("Steam", "Steam", () => MainWindow.LaunchSteamQuiet(id))); }
+        if (!string.IsNullOrEmpty(game.EpicLaunchUri)) { var u = game.EpicLaunchUri; list.Add(("Epic Games", "Epic Games (Legendary)", () => MainWindow.OpenUrl(u))); }
+        foreach (var o in game.ExtraLaunch)
+        {
+            var oo = o;
+            var st = o.Store == "Perso" ? main.PersoStore(game, o.Target) : o.Store;      // cible choisie à la main : logo et nom de la boutique d'où elle vient
+            list.Add((st, st == "Rockstar" ? "Rockstar Games" : st == "Stove" ? "STOVE" : st, () => oo.Launch()));
+        }
+        if (main.Ps3EntryOf(game) != null && main.Rpcs3Ready) list.Add(("RPCS3", "RPCS3", () => { var err = main.LaunchPs3(game); if (err != null) main.SetStatusText("✖ " + err); }));
+        if (main.EmuEntryOf(game) is { } ee) list.Add((ee.Console.ToUpperInvariant(), ee.Console.ToUpperInvariant(), () => { var err = main.LaunchEmu(game); if (err != null) main.SetStatusText("✖ " + err); }));
+        bool install = false;
+        if (list.Count == 0 && game.SteamApp > 0 && !main.CollectionsData.Collections.Any(c => MainWindow.FamilyOf(c.Name) == "PC" && c.Name.Contains("Steam", StringComparison.OrdinalIgnoreCase) && c.Games.Any(x => x.Id == game.Id)))
+        {
+            list.Add(("Steam", "Steam", () => InstallVia("Steam")));          // jeu de ma bibliothèque Steam, même sans collection
+            install = true;
+        }
+        if (list.Count == 0)
+        {
+            // pas installé : un bouton INSTALLER par plateforme PC où tu possèdes le jeu
+            var stores = main.CollectionsData.Collections.Where(c => c.Games.Any(x => x.Id == game.Id)).Select(c => c.Name.Trim())
+                .Where(n => MainWindow.FamilyOf(n) == "PC").Distinct().ToList();
+            foreach (var st in stores)
+            {
+                var sn = st;
+                list.Add((sn, sn, () => InstallVia(sn)));
+            }
+            install = list.Count > 0;
+        }
+        if (list.Count == 0)
+        {
+            launchRow.Children.Add(new TextBlock { Text = "Pas lançable depuis cet ordinateur.\nImporte ce jeu depuis Paramètres si tu l'as installé.", FontSize = 13, Foreground = Muted, TextWrapping = TextWrapping.Wrap });
+            return;
+        }
+        foreach (var (store, name, run) in list)
+        {
+            launchers.Add(install ? run : () => { main.MarkPlayed(game); run(); });
+            var row = new StackPanel { Orientation = Orientation.Horizontal };
+            var logo = PlatformIcons.Create(store, 26, Brushes.White); logo.Margin = new Thickness(0, 0, 12, 0); logo.VerticalAlignment = VerticalAlignment.Center;
+            row.Children.Add(logo);
+            row.Children.Add(new TextBlock { Text = (install ? "INSTALLER via " : "JOUER via ") + name, FontSize = 16, FontWeight = FontWeights.Bold, VerticalAlignment = VerticalAlignment.Center });
+            var b = new Border { CornerRadius = new CornerRadius(26), Padding = new Thickness(20, 10, 20, 10), Margin = new Thickness(0, 0, 0, 10), Cursor = Cursors.Hand, Child = row, HorizontalAlignment = HorizontalAlignment.Left,
+                Background = launchers.Count == 1
+                    ? new LinearGradientBrush(accent, Color.FromRgb((byte)(accent.R * 0.5), (byte)(accent.G * 0.5), (byte)(accent.B * 0.5)), 0)
+                    : new SolidColorBrush(Color.FromArgb(0x50, 255, 255, 255)),
+                BorderBrush = new SolidColorBrush(Color.FromArgb(0x50, 255, 255, 255)), BorderThickness = new Thickness(1) };
+            var r = run;
+            b.MouseLeftButtonUp += (_, _) => r();
+            Register(b);
+            launchRow.Children.Add(b);
+        }
+    }
+
+    /// <summary>Lance l'installation : Steam directement (steam://install), les autres launchers s'ouvrent sur leur bibliothèque.</summary>
+    void InstallVia(string store)
+    {
+        var n = store.ToLowerInvariant();
+        main.EnableExternalPad(180);          // la fenêtre de la plateforme se pilote à la manette
+        try
+        {
+            if (n.Contains("steam")) main.InstallInSteam(game, owner);
+            else if (n.Contains("epic")) { if (!main.LegendaryInstall(game)) MainWindow.OpenUrl("com.epicgames.launcher://store"); }
+            else if (n.Contains("ubisoft")) { var ubi = LauncherLocal.UbisoftId(game.Name, null); MainWindow.OpenUrl(ubi != null ? "uplay://install/" + ubi : "uplay://"); }
+            else if (n.StartsWith("ea")) MainWindow.OpenUrl("origin2://library");
+            else if (n.Contains("gog")) { if (!main.GogInstall(game)) MainWindow.OpenUrl("goggalaxy://"); }
+            else if (n.Contains("rockstar")) main.RockInstall(game);                 // fiche du jeu dans le launcher + « Installer »
+            else if (n.Replace(" ", "").Contains("indiegala")) main.IndieInstall(game);
+            else if (n.Contains("stove")) main.StoveInstall(game);                   // client STOVE : fiche du jeu + « Install Game »
+            else if (n.Contains("amazon")) { if (!main.NileInstall(game)) MainWindow.OpenUrl("amazon-games://"); }
+            else if (n.Contains("microsoft") || n.Contains("xbox")) main.InstallXbox(game);          // Xbox PC : installation lancée par Sanctuary
+        }
+        catch { }
+    }
+
+    // ---------------------------------------------------------------- navigation à la manette / au clavier
+    readonly List<FrameworkElement> nav = new();
+    int cur = -1;
+
+    void Register(FrameworkElement el) { if (!nav.Contains(el)) nav.Add(el); }
+
+    void Unregister(FrameworkElement el)
+    {
+        int i = nav.IndexOf(el);
+        if (i < 0) return;
+        if (i == cur) { Highlight(el, false); cur = -1; } else if (i < cur) cur--;
+        nav.RemoveAt(i);
+    }
+
+    static void Highlight(FrameworkElement el, bool on)
+    {
+        el.RenderTransformOrigin = new Point(0.5, 0.5);
+        el.RenderTransform = on ? new ScaleTransform(1.1, 1.1) : Transform.Identity;
+        el.Effect = on ? new DropShadowEffect { Color = Colors.White, BlurRadius = 20, ShadowDepth = 0, Opacity = 0.95 } : null;
+        Panel.SetZIndex(el, on ? 5 : 0);
+    }
+
+    void SetFocus(int i)
+    {
+        if (i < 0 || i >= nav.Count) return;
+        if (cur >= 0 && cur < nav.Count) Highlight(nav[cur], false);
+        if (cur != i) BigSound.Move();
+        cur = i;
+        var el = nav[i];
+        Highlight(el, true);
+        el.BringIntoView();
+        if (el.Tag is string t) achDetail.Text = t;
+    }
+
+    Point Center(FrameworkElement el)
+    {
+        try { return el.TransformToAncestor(this).Transform(new Point(el.ActualWidth / 2, el.ActualHeight / 2)); }
+        catch { return new Point(double.MaxValue / 4, double.MaxValue / 4); }
+    }
+
+    /// <summary>Déplace la sélection vers l'élément le plus proche dans la direction demandée.</summary>
+    public void Nav(int dx, int dy)
+    {
+        var list = nav.Where(e => e.IsVisible && e.ActualWidth > 0).ToList();
+        if (list.Count == 0) return;
+        if (cur < 0 || cur >= nav.Count || !nav[cur].IsVisible) { SetFocus(nav.IndexOf(list[0])); return; }
+        var from = Center(nav[cur]);
+        FrameworkElement best = null; double bestScore = double.MaxValue;
+        foreach (var e in list)
+        {
+            if (e == nav[cur]) continue;
+            var c = Center(e);
+            double vx = c.X - from.X, vy = c.Y - from.Y;
+            if (dx > 0 && vx <= 6) continue; if (dx < 0 && vx >= -6) continue;
+            if (dy > 0 && vy <= 6) continue; if (dy < 0 && vy >= -6) continue;
+            double score = dx != 0 ? Math.Abs(vx) + 3 * Math.Abs(vy) : Math.Abs(vy) + 3 * Math.Abs(vx);
+            if (score < bestScore) { bestScore = score; best = e; }
+        }
+        if (best != null) SetFocus(nav.IndexOf(best));
+    }
+
+    /// <summary>Valide l'élément sélectionné (équivaut à un clic) ; sans sélection : JOUER.</summary>
+    public void Activate()
+    {
+        if (cur < 0 || cur >= nav.Count) { PlayMain(); return; }
+        var el = nav[cur];
+        el.RaiseEvent(new MouseButtonEventArgs(Mouse.PrimaryDevice, Environment.TickCount, MouseButton.Left) { RoutedEvent = UIElement.MouseLeftButtonUpEvent, Source = el });
+    }
+
+    public void PlayMain() { if (launchers.Count > 0) launchers[0](); }
+    public void ScrollBy(double d) => scroll.ScrollToVerticalOffset(scroll.VerticalOffset + d);
+    static string YtId(string url)
+    {
+        var m = System.Text.RegularExpressions.Regex.Match(url ?? "", @"(?:v=|youtu\.be/|/embed/)([\w-]{11})");
+        return m.Success ? m.Groups[1].Value : null;
+    }
+
+    /// <summary>Lit la vidéo directement dans la fiche (comme sur Steam), sans VLC ni autre fenêtre.</summary>
+    async void PlayInline(IgdbClient.MediaItem m)
+    {
+        videoHost.Visibility = Visibility.Visible;
+        VideoStarted?.Invoke();
+        try
+        {
+            var id = YtId(m.Url);
+            if (id != null)
+            {
+                if (videoMe != null) { videoMe.Stop(); videoMe.Visibility = Visibility.Collapsed; }
+                if (videoWv == null)
+                {
+                    videoWv = new Microsoft.Web.WebView2.Wpf.WebView2 { DefaultBackgroundColor = System.Drawing.Color.Black, IsHitTestVisible = false, Focusable = false };
+                    videoGrid.Children.Add(videoWv);
+                    var folder = System.IO.Path.Combine(Paths.Data, "webview");
+                    System.IO.Directory.CreateDirectory(folder);
+                    var env = await WebEnv.GetAsync();
+                    await videoWv.EnsureCoreWebView2Async(env);
+                }
+                videoWv.Visibility = Visibility.Visible;
+                YoutubePlayer.Play(videoWv.CoreWebView2, id);
+            }
+            else
+            {
+                if (videoWv != null) { videoWv.CoreWebView2?.Navigate("about:blank"); videoWv.Visibility = Visibility.Collapsed; }
+                if (videoMe == null)
+                {
+                    videoMe = new MediaElement { LoadedBehavior = MediaState.Manual, UnloadedBehavior = MediaState.Manual, Stretch = Stretch.Uniform };
+                    videoGrid.Children.Add(videoMe);
+                }
+                videoMe.Visibility = Visibility.Visible;
+                videoMe.Source = new Uri(m.Url);
+                videoMe.Play();
+            }
+        }
+        catch (Exception ex)
+        {
+            main.LogAdd("Vidéo : " + ex.Message);
+            StopInline();
+            MainWindow.OpenUrl(MainWindow.VideoOnlyUrl(m.Url));
+        }
+    }
+
+    /// <summary>Arrête la vidéo de la fiche ; renvoie vrai s'il y en avait une d'affichée (le retour sert alors à la fermer).</summary>
+    public bool StopInline()
+    {
+        bool was = videoHost.Visibility == Visibility.Visible;
+        try { videoWv?.CoreWebView2?.Navigate("about:blank"); } catch { }
+        try { videoMe?.Stop(); } catch { }
+        videoHost.Visibility = Visibility.Collapsed;
+        if (was) VideoStopped?.Invoke();
+        return was;
+    }
+
+    public void PlayVideo()
+    {
+        var v = media.FirstOrDefault(m => m.IsVideo);
+        if (v == null) return;
+        new MediaWindow(owner, game.Name, media, media.IndexOf(v)) { ForceFull = true }.Show();
+    }
+
+    // ---------------------------------------------------------------- infos, description, médias
+    async Task LoadAsync()
+    {
+        JsonNode d = null;
+        var ov = MetaOverrides.Get(game.Id);
+        if (game.Id > 0)
+        {
+            try { d = await main.Igdb.GameAsync(game.Id); } catch { }
+        }
+        var sb = new System.Text.StringBuilder();
+        string Names(JsonNode n) => string.Join(", ", (n as JsonArray ?? new JsonArray()).Select(x => IgdbClient.S(x?["name"])).Where(x => x != null));
+        if (d != null)
+        {
+            var dev = Names(d["developers"]); var pub = Names(d["publishers"]);
+            if (dev.Length > 0) sb.AppendLine("Développeur : " + dev);
+            if (pub.Length > 0) sb.AppendLine("Éditeur : " + pub);
+            if (!string.IsNullOrEmpty(game.Released)) sb.AppendLine("Sortie : " + Fr.Date(game.Released));
+            if (IgdbClient.I(d["metacritic"]) > 0) sb.AppendLine($"Metacritic : {IgdbClient.I(d["metacritic"])}");
+            if (IgdbClient.I(d["playtime"]) > 0) sb.AppendLine($"Durée moyenne : {IgdbClient.I(d["playtime"])} h");
+        }
+        else if (!string.IsNullOrEmpty(game.Released)) sb.AppendLine("Sortie : " + Fr.Date(game.Released));
+        if (game.Genres.Count > 0) sb.AppendLine("Genres : " + string.Join(", ", game.Genres.Select(Fr.Genre)));
+        info.Text = sb.Length > 0 ? sb.ToString().TrimEnd() : "Aucune information disponible pour ce jeu (ajoute une clé IGDB dans Paramètres pour les fiches détaillées).";
+
+        var text = ov?.Description ?? IgdbClient.S(d?["description_raw"]);
+        if (string.IsNullOrWhiteSpace(text)) desc.Text = "Pas de description.";
+        else
+        {
+            desc.Text = text;
+            try
+            {
+                var fr = await main.Translator.TranslateAsync(game.Id, text, cts.Token);
+                if (!string.IsNullOrWhiteSpace(fr)) desc.Text = fr;
+            }
+            catch { }
+        }
+
+        {
+            try
+            {
+                media = await TrailerFinder.FindAsync(main, game);
+                var tv = media.FirstOrDefault(m => m.IsVideo);
+                
+                for (int i = 0; i < media.Count && i < 14; i++)
+                {
+                    int idx = i; var m = media[i];
+                    var g = new Grid { Width = 250, Height = 141, Margin = new Thickness(0, 0, 10, 10), Cursor = Cursors.Hand, Background = Brushes.Black };
+                    var pic = new Image { Stretch = Stretch.UniformToFill };
+                    g.Children.Add(pic);
+                    _ = ThumbAsync(pic, m.Thumb ?? m.Url);
+                    if (m.IsVideo)
+                        g.Children.Add(new Border { Width = 44, Height = 44, CornerRadius = new CornerRadius(22), Background = new SolidColorBrush(Color.FromArgb(190, 0, 0, 0)), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
+                            Child = new TextBlock { Text = "▶", FontSize = 18, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(3, 0, 0, 0) } });
+                    g.MouseLeftButtonUp += (_, _) =>
+                    {
+                        new MediaWindow(owner, game.Name, media, idx) { ForceFull = m.IsVideo }.Show();
+                    };
+                    mediaBox.Children.Add(g); Register(g);        // navigable à la manette
+                }
+                if (media.Count == 0) mediaBox.Children.Add(new TextBlock { Text = "Aucune capture ni vidéo trouvée.", Foreground = Muted });
+            }
+            catch { mediaBox.Children.Add(new TextBlock { Text = "Médias indisponibles.", Foreground = Muted }); }
+        }
+    }
+
+    async Task ThumbAsync(Image pic, string url)
+    {
+        if (string.IsNullOrEmpty(url)) return;
+        try
+        {
+            using var http = new System.Net.Http.HttpClient { Timeout = TimeSpan.FromSeconds(20) };
+            http.DefaultRequestHeaders.UserAgent.ParseAdd("RAWGame/1.0");
+            var bytes = await http.GetByteArrayAsync(url, cts.Token);
+            var bi = new BitmapImage();
+            bi.BeginInit(); bi.StreamSource = new System.IO.MemoryStream(bytes); bi.DecodePixelWidth = 500; bi.CacheOption = BitmapCacheOption.OnLoad; bi.EndInit(); bi.Freeze();
+            pic.Source = bi;
+        }
+        catch { }
+    }
+
+    // ---------------------------------------------------------------- listes d'icônes horizontales : 15 par page, bouton « + »
+    const int PageSize = 12;
+
+    void PagedStrip<T>(Panel host, List<T> items, Func<T, UIElement> make)
+    {
+        var wrap = new WrapPanel { HorizontalAlignment = HorizontalAlignment.Left };
+        host.Children.Add(wrap);
+        int shown = 0;
+        Border plus = null;
+        void More(bool focusNew = false)
+        {
+            if (plus != null) { wrap.Children.Remove(plus); Unregister(plus); }
+            int firstNew = nav.Count;
+            foreach (var it in items.Skip(shown).Take(PageSize)) { var el = make(it); wrap.Children.Add(el); if (el is FrameworkElement fe) Register(fe); }
+            shown = Math.Min(items.Count, shown + PageSize);
+            if (shown < items.Count)
+            {
+                plus = new Border { Width = 56, Height = 56, CornerRadius = new CornerRadius(10), Margin = new Thickness(0, 0, 8, 8), Cursor = Cursors.Hand, VerticalAlignment = VerticalAlignment.Top,
+                    Background = new SolidColorBrush(Color.FromArgb(0x50, 255, 255, 255)), BorderBrush = Brushes.White, BorderThickness = new Thickness(1.5),
+                    ToolTip = $"Afficher {Math.Min(PageSize, items.Count - shown)} de plus ({items.Count - shown} restants)",
+                    Child = new TextBlock { Text = "+", FontSize = 30, FontWeight = FontWeights.Bold, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center } };
+                plus.MouseLeftButtonUp += (_, _) => More(true);
+                wrap.Children.Add(plus); Register(plus);
+            }
+            else plus = null;
+            if (focusNew && firstNew < nav.Count) SetFocus(firstNew);
+        }
+        More();
+    }
+
+    /// <summary>Jeux similaires (IGDB), 10 au maximum ; ceux qui sont dans ma bibliothèque s'ouvrent dans le Big Picture, les autres dans la fiche normale.</summary>
+    async void BuildGames()
+    {
+        try
+        {
+            gamesBox.Children.Add(new TextBlock { Text = "Recherche de jeux similaires…", Foreground = Muted });
+            JsonNode d = null; try { d = await main.Igdb.GameAsync(game.Id); } catch { }
+            var rel = await main.Igdb.RelatedAsync(game.Id, d);
+            gamesBox.Children.Clear();
+            var mine = allGames().ToDictionary(x => x.Id, x => x);
+            var all = rel.Where(x => x.Id != game.Id).GroupBy(x => x.Id).Select(x => x.First()).Take(10).Select(x => mine.TryGetValue(x.Id, out var m) ? m : x).ToList();
+            if (all.Count == 0) { gamesBox.Children.Add(new TextBlock { Text = "Aucun jeu similaire trouvé.", Foreground = Muted }); return; }
+            PagedStrip(gamesBox, all, g =>
+            {
+                main.StartCoverFor(g, CancellationToken.None);
+                var im = new Image { Stretch = Stretch.UniformToFill, Source = g.Cover };
+                var gg = g;
+                gg.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(Game.Cover)) Dispatcher.BeginInvoke(() => im.Source = gg.Cover); };
+                var b = new Border { Width = 64, Height = 96, CornerRadius = new CornerRadius(8), ClipToBounds = true, Margin = new Thickness(0, 0, 8, 8), Cursor = Cursors.Hand, Child = im,
+                    Background = new SolidColorBrush(Color.FromRgb(40, 44, 56)), ToolTip = g.Name, BorderThickness = new Thickness(2),
+                    BorderBrush = g.Id == game.Id ? Brushes.White : Brushes.Transparent };
+                b.MouseLeftButtonUp += (_, _) => goTo(gg);
+                return b;
+            });
+        }
+        catch { }
+    }
+
+    // ---------------------------------------------------------------- succès
+    async void LoadAch()
+    {
+        try
+        {
+            var n = MainWindow.NormName(game.Name);
+            var a = main.AchData.AllGames.FirstOrDefault(x => MainWindow.NormName(x.Name) == n);
+            bool ps3Only = false;
+            if (a == null && main.Rpcs3Ready && main.Ps3EntryOf(game) is { } pe)          // jeu RPCS3 : trophées lus directement dans RPCS3
+            { a = new AchGame { Source = "rpcs3", Name = string.IsNullOrWhiteSpace(pe.Title) ? game.Name : pe.Title, Detail = "PS3" }; ps3Only = true; }
+            if (a == null) { achBox.Children.Add(new TextBlock { Text = "Aucun succès enregistré pour ce jeu (page Succès de Sanctuary).", Foreground = Muted }); return; }
+
+            var headHost = new StackPanel();
+            achBox.Children.Add(headHost);
+            var head = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 8) };
+            var headTxt = new TextBlock { Text = $"🏆  {a.Earned} / {a.Total}  ({Math.Round(a.Percent)} %)", FontSize = 18, FontWeight = FontWeights.Bold, VerticalAlignment = VerticalAlignment.Center };
+            head.Children.Add(headTxt);
+            if (!string.IsNullOrEmpty(a.Badge)) head.Children.Add(Pill(a.Badge, Color.FromArgb(0x80, 234, 179, 8)));
+            achBox.Children.Add(head);
+            var bar = new Grid { Height = 8, Margin = new Thickness(0, 0, 0, 12), MaxWidth = 700, HorizontalAlignment = HorizontalAlignment.Left, Width = 700 };
+            bar.Children.Add(new Border { CornerRadius = new CornerRadius(4), Background = new SolidColorBrush(Color.FromArgb(0x50, 255, 255, 255)) });
+            var barFill = new Border { CornerRadius = new CornerRadius(4), HorizontalAlignment = HorizontalAlignment.Left, Width = 700 * Math.Clamp(a.Percent / 100, 0, 1), Background = new SolidColorBrush(accent) };
+            bar.Children.Add(barFill);
+            headHost.Children.Add(head); headHost.Children.Add(bar);
+
+            var key = MainWindow.NormName(a.Name) + "|" + MainWindow.NormName(a.Detail ?? "");
+            var file = System.IO.Path.Combine(Paths.Data, "ach_items.json");
+            var items = a.Source == "rpcs3" ? null : await Task.Run(() => (Json.Read<Dictionary<string, List<AchItem>>>(file) ?? new()).GetValueOrDefault(key));      // trophées RPCS3 : toujours relus (état à jour)
+            if (items == null || items.Count == 0)
+            {
+                try
+                {
+                    items = await main.LoadAchItemsAsync(a);
+                    if (items != null && items.Count > 0 && a.Source != "rpcs3")
+                        await Task.Run(() => { var c = Json.Read<Dictionary<string, List<AchItem>>>(file) ?? new(); c[key] = items; Json.Write(file, c); });
+                }
+                catch { }
+            }
+            if (items == null || items.Count == 0) { achBox.Children.Add(new TextBlock { Text = "Liste détaillée indisponible.", Foreground = Muted }); return; }
+
+            int nEarned = items.Count(i => i.Earned == true), nTotal = items.Count;
+            if (ps3Only || a.Total == 0) { double pc = 100.0 * nEarned / Math.Max(1, nTotal); headTxt.Text = $"🏆  {nEarned} / {nTotal}  ({Math.Round(pc)} %)"; barFill.Width = 700 * Math.Clamp(pc / 100, 0, 1); }
+            var unlocked = items.Where(i => i.Earned == true).OrderByDescending(i => i.Date).ToList();
+            var locked = items.Where(i => i.Earned != true).ToList();
+            Func<AchItem, FrameworkElement> cell = it =>
+            {
+                // présentation façon Steam : icône, titre, description, et à droite la date de déblocage (ou la rareté)
+                bool ok = it.Earned == true;
+                var ic = new Image { Stretch = Stretch.UniformToFill, Opacity = ok ? 1 : 0.4 };
+                if (!string.IsNullOrWhiteSpace(it.Icon))
+                    try
+                    {
+                        var bi = new BitmapImage(); bi.BeginInit(); bi.UriSource = new Uri(it.Icon); bi.DecodePixelWidth = 112; bi.CacheOption = BitmapCacheOption.OnLoad; bi.EndInit();
+                        ic.Source = ok ? bi : new FormatConvertedBitmap(bi, PixelFormats.Gray8, null, 0);          // verrouillé : en niveaux de gris
+                    }
+                    catch { }
+                var row = new Grid();
+                row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(60) });
+                row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                var icb = new Border { Width = 52, Height = 52, CornerRadius = new CornerRadius(6), ClipToBounds = true, Child = ic, Margin = new Thickness(0, 0, 10, 0), Background = new SolidColorBrush(Color.FromArgb(0x50, 0, 0, 0)), VerticalAlignment = VerticalAlignment.Center };
+                row.Children.Add(icb);
+                var tx = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+                tx.Children.Add(new TextBlock { Text = it.Title, FontSize = 16, FontWeight = FontWeights.Bold, TextTrimming = TextTrimming.CharacterEllipsis, Foreground = ok ? Brushes.White : Muted });
+                if (!string.IsNullOrWhiteSpace(it.Desc)) tx.Children.Add(new TextBlock { Text = it.Desc, FontSize = 13, Foreground = Muted, TextWrapping = TextWrapping.Wrap, MaxHeight = 36, Margin = new Thickness(0, 2, 0, 0) });
+                SetColumn(tx, 1); row.Children.Add(tx);
+                string right = ok ? (it.Date > 0 ? "Débloqué le " + DateTimeOffset.FromUnixTimeSeconds((long)it.Date).LocalDateTime.ToString("d MMM yyyy") : "Débloqué")
+                                  : (it.Rarity is double rr && rr > 0 ? $"{rr:0.#} % des joueurs" : "🔒");
+                var rt = new TextBlock { Text = right, FontSize = 12, Foreground = ok ? new SolidColorBrush(Color.FromRgb(234, 179, 8)) : Muted, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 4, 0), TextAlignment = TextAlignment.Right };
+                SetColumn(rt, 2); row.Children.Add(rt);
+                var b = new Border { Width = 660, MinHeight = 64, CornerRadius = new CornerRadius(8), Margin = new Thickness(0, 0, 0, 6), Padding = new Thickness(8, 6, 8, 6), Cursor = Cursors.Hand, Child = row,
+                    Background = new SolidColorBrush(Color.FromArgb(ok ? (byte)0x50 : (byte)0x30, 255, 255, 255)), BorderThickness = new Thickness(2),
+                    BorderBrush = ok ? new SolidColorBrush(Color.FromArgb(0xA0, 234, 179, 8)) : Brushes.Transparent,
+                    Tag = (ok ? "✔  " : "🔒  ") + it.Title + (string.IsNullOrWhiteSpace(it.Desc) ? "" : "  —  " + it.Desc), ToolTip = (ok ? "✔ " : "🔒 ") + it.Title + (string.IsNullOrWhiteSpace(it.Desc) ? "" : "\n" + it.Desc) };
+                var itRef = it;
+                b.MouseLeftButtonUp += (_, _) => new AchGuideWindow(owner, game.Name, itRef.Title, itRef.Url, MainWindow.AchKind(string.Join(" ", game.Platforms ?? new List<string>()))).Show();
+                return b;
+            };
+            if (unlocked.Count > 0)
+            {
+                achBox.Children.Add(new TextBlock { Text = $"✔  DÉBLOQUÉS  ·  {unlocked.Count}", FontSize = 14, FontWeight = FontWeights.Bold, Foreground = new SolidColorBrush(Color.FromRgb(234, 179, 8)), Margin = new Thickness(0, 6, 0, 8) });
+                PagedStrip(achBox, unlocked, cell);
+            }
+            if (locked.Count > 0)
+            {
+                achBox.Children.Add(new TextBlock { Text = $"🔒  À DÉBLOQUER  ·  {locked.Count}", FontSize = 14, FontWeight = FontWeights.Bold, Foreground = Muted, Margin = new Thickness(0, 14, 0, 8) });
+                PagedStrip(achBox, locked, cell);
+            }
+            achBox.Children.Add(achDetail);
+        }
+        catch { }
+    }
+}
