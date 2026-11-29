@@ -276,6 +276,7 @@ public class Config
     [JsonPropertyName("rom_dirs")] public Dictionary<string, string> RomDirs { get; set; } = new();     // console -> dossier de ROM choisi
     [JsonPropertyName("emu_exes")] public Dictionary<string, string> EmuExes { get; set; } = new();     // console -> émulateur choisi
     [JsonPropertyName("rpcs3_iso_path")] public string Rpcs3IsoPath { get; set; } = "";
+    [JsonPropertyName("emu_menu_keys")] public Dictionary<string, string> EmuMenuKeys { get; set; } = new();          // touche du menu d'un émulateur : { "rpcs3": "f1" }
     [JsonPropertyName("steam_key")] public string SteamKey { get; set; } = "";
     [JsonPropertyName("steam_user")] public string SteamUser { get; set; } = "";
     [JsonPropertyName("openxbl_key")] public string OpenXblKey { get; set; } = "";        // clé OpenXBL (xbl.io, gratuite) : amis Xbox

@@ -58,7 +58,7 @@ Dossier de RPCS3 (celui qui contient `dev_hdd0`) à indiquer dans Paramètres. L
 
 ## Big Picture (manette)
 
-Interface plein écran pensée pour la manette (XInput, DualShock/DualSense, Switch, Wiimote…), **sans curseur de souris** (sauf dans les sous-fenêtres). Bibliothèque par familles (Jeux PC / Émulation, avec le nom de l'émulateur : DuckStation, PCSX2, RPCS3), fiches, lancement, overlay en jeu avec succès (pour les émulateurs, Guide ouvre le menu de l'émulateur : touche Échap envoyée à RPCS3, DuckStation, PCSX2, PPSSPP, Dolphin, SNES), musique d'ambiance et sons.
+Interface plein écran pensée pour la manette (XInput, DualShock/DualSense, Switch, Wiimote…), **sans curseur de souris** (sauf dans les sous-fenêtres). Bibliothèque par familles (Jeux PC / Émulation, avec le nom de l'émulateur : DuckStation, PCSX2, RPCS3), fiches, lancement, overlay en jeu avec succès (Guide l'ouvre aussi par-dessus un émulateur, sans sortir du plein écran), musique d'ambiance et sons.
 
 ## Données
 

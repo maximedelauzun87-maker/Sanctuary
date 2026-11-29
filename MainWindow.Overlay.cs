@@ -84,6 +84,17 @@ public partial class MainWindow
     }
 
     static readonly string[] EmuProcs = { "rpcs3", "duckstation", "pcsx2", "ppsspp", "dolphin", "snes9x", "bsnes", "mesen" };          // seulement les émulateurs de la famille Émulation
+    /// <summary>Touche qui ouvre le menu de l'émulateur : Échap (DuckStation, PCSX2…), aucune touche pour RPCS3 (Échap y quitte le plein écran : RPCS3 lit lui-même le bouton Guide, mappé sur « PS Button »).
+    /// Modifiable dans config.json : "emu_menu_keys": { "rpcs3": "f1" } (esc, backspace, tab, enter, space, p, f1…f12).</summary>
+    byte EmuMenuKey(string proc)
+    {
+        string name = proc != null && proc.Contains("rpcs3") ? "none" : "esc";
+        try { foreach (var kv in cfg.EmuMenuKeys) if (proc != null && proc.Contains(kv.Key.ToLowerInvariant())) name = kv.Value.ToLowerInvariant().Trim(); } catch { }
+        if (name is "none" or "aucune" or "") return 0;
+        if (name.Length >= 2 && name[0] == 'f' && int.TryParse(name.Substring(1), out var fn) && fn >= 1 && fn <= 12) return (byte)(0x6F + fn);
+        return name switch { "backspace" => (byte)0x08, "tab" => (byte)0x09, "enter" => (byte)0x0D, "space" => (byte)0x20, "p" => (byte)0x50, "m" => (byte)0x4D, _ => (byte)0x1B };
+    }
+
     static bool IsEmuProc(string n) => !string.IsNullOrEmpty(n) && EmuProcs.Any(e => n.Contains(e));
 
     /// <summary>Nom du processus de la fenêtre au premier plan (minuscules), « » si inconnu ou si c'est Sanctuary.</summary>
@@ -101,7 +112,6 @@ public partial class MainWindow
 
     bool OvGameForeground()
     {
-        if (OvEmulatorActive(null)) return false;
         if (livePlaying.Count > 0) return true;
         try
         {
@@ -112,7 +122,6 @@ public partial class MainWindow
             if (pid == (uint)Environment.ProcessId) return false;
             string n; using (var p = Process.GetProcessById((int)pid)) n = p.ProcessName.ToLowerInvariant();
             var skip = new[] { "explorer", "chrome", "msedge", "firefox", "brave", "opera", "vlc", "applicationframehost", "shellexperiencehost", "searchhost", "startmenuexperiencehost", "textinputhost", "lockapp" };
-            if (OvEmulatorActive(n)) return false;
             return !skip.Contains(n);
         }
         catch { return false; }
@@ -132,8 +141,10 @@ public partial class MainWindow
                 if (overlayWin != null) { overlayWin.Close(); eaten = true; }
                 else if ((bigWin == null || !bigWin.IsActive) && IsEmuProc(OvForegroundName()))
                 {
-                    // émulateur au premier plan : pas d'overlay Sanctuary, le bouton Guide ouvre le menu de l'émulateur (touche Échap : menu pause de DuckStation / PCSX2 / RPCS3…)
-                    keybd_event(0x1B, 0, 0, UIntPtr.Zero); keybd_event(0x1B, 0, 2, UIntPtr.Zero); eaten = true;
+                    // émulateur au premier plan : ni overlay Sanctuary ni Big Picture ; RPCS3 lit lui-même le bouton Guide (menu Home), les autres reçoivent la touche de leur menu
+                    var vk = EmuMenuKey(OvForegroundName());
+                    if (vk != 0) { keybd_event(vk, 0, 0, UIntPtr.Zero); keybd_event(vk, 0, 2, UIntPtr.Zero); }
+                    eaten = true;
                 }
                 else if ((bigWin == null || !bigWin.IsActive) && OvGameForeground()) { ShowOverlay(); eaten = true; }
             }
