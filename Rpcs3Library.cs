@@ -160,7 +160,9 @@ public static class Rpcs3Library
     public static string IsoFolder(string configured)
     {
         var p = (configured ?? "").Trim().Trim('"');
-        if (p.Length == 0 && Directory.Exists(@"F:\PS3 ISO")) p = @"F:\PS3 ISO";
+        if (p.Length == 0 || !Directory.Exists(p))
+            foreach (var d in new[] { @"F:\Emulation\PS3", @"F:\PS3 ISO" })          // dossiers habituels si rien n'est indiqué
+                if (Directory.Exists(d)) { p = d; break; }
         return Directory.Exists(p) ? p : "";
     }
 
