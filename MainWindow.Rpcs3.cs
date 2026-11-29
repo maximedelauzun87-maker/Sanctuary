@@ -140,14 +140,7 @@ public partial class MainWindow
                 await gate.WaitAsync();
                 try
                 {
-                    var title = System.Text.RegularExpressions.Regex.Replace(entry.Title, @"\s*[\(\[].*?[\)\]]", "").Trim();
-                    var (res, _, _) = await igdb.SearchAsync(title, 1, "-added", "", "16");       // 16 = PlayStation 3
-                    if (res.Count == 0) (res, _, _) = await igdb.SearchAsync(title, 1, "-added", "", "");
-                    var n = Models_Norm(title);
-                    entry.Game = res.FirstOrDefault(g => Models_Norm(g.Name) == n) ?? res.FirstOrDefault(g => SimilarTitle(title, g.Name));      // jamais un jeu au hasard : sinon fiche locale
-                    entry.Searched = true;
-                    if (entry.Game == null) LogAdd($"RPCS3 : aucune fiche IGDB pour « {entry.Title} » ({entry.Serial})" + (res.Count > 0 ? " — refusé : " + string.Join(" | ", res.Take(3).Select(x => x.Name)) : ""));
-                    else LogAdd($"RPCS3 : « {entry.Title} » → « {entry.Game.Name} »");
+                    await LinkPs3EntryAsync(entry);
                 }
                 catch (Exception ex) { LogAdd($"RPCS3 {entry.Title} : {ex.Message}"); }
                 finally
@@ -210,17 +203,33 @@ public partial class MainWindow
         {
             try
             {
-                var title = System.Text.RegularExpressions.Regex.Replace(entry.Title, @"\s*[\(\[].*?[\)\]]", "").Trim();
-                var (res, _, _) = await igdb.SearchAsync(title, 1, "-added", "", "16");
-                if (res.Count == 0) (res, _, _) = await igdb.SearchAsync(title, 1, "-added", "", "");
-                var n = Models_Norm(title);
-                entry.Game = res.FirstOrDefault(g => Models_Norm(g.Name) == n) ?? res.FirstOrDefault(g => SimilarTitle(title, g.Name));
-                entry.Searched = true; changed = true;
-                LogAdd(entry.Game != null ? $"RPCS3 ISO : « {entry.Title} » → « {entry.Game.Name} » ({System.IO.Path.GetFileName(entry.Path)})" : $"RPCS3 ISO : aucune fiche IGDB pour « {entry.Title} »");
+                await LinkPs3EntryAsync(entry); changed = true;
             }
             catch (Exception ex) { LogAdd($"RPCS3 ISO {entry.Title} : {ex.Message}"); }
         }
         if (changed) ps3Cache.Save();
+    }
+
+    /// <summary>Relie une entrée RPCS3 à sa fiche IGDB : d'abord par le titre lu dans le jeu (PARAM.SFO), puis par le nom du fichier ISO / du dossier.</summary>
+    async Task LinkPs3EntryAsync(Rpcs3Entry entry)
+    {
+        static string Clean(string t) => System.Text.RegularExpressions.Regex.Replace(
+            System.Text.RegularExpressions.Regex.Replace(t ?? "", @"\s*[\(\[].*?[\)\]]", ""),
+            @"[\s_\.]*\b(?:B[LC][A-Z]{2}\d{5}|NP[A-Z]{2}\d{5}|PS3|ISO|USA|EUR|PAL|NTSC|MULTI\d*|FR|EN)\b", "", System.Text.RegularExpressions.RegexOptions.IgnoreCase).Replace('_', ' ').Replace('.', ' ').Trim();
+        var file = System.IO.Path.GetFileNameWithoutExtension(entry.Path.TrimEnd('\\', '/'));
+        var queries = new List<string>();
+        foreach (var q in new[] { Clean(entry.Title), Clean(file) }) if (q.Length >= 2 && !queries.Contains(q, StringComparer.OrdinalIgnoreCase)) queries.Add(q);
+        Game best = null; string how = "";
+        foreach (var title in queries)
+        {
+            var (res, _, _) = await igdb.SearchAsync(title, 1, "-added", "", "16");       // 16 = PlayStation 3
+            if (res.Count == 0) (res, _, _) = await igdb.SearchAsync(title, 1, "-added", "", "");
+            var n = Models_Norm(title);
+            best = res.FirstOrDefault(g => Models_Norm(g.Name) == n) ?? res.FirstOrDefault(g => SimilarTitle(title, g.Name));
+            if (best != null) { how = title == queries[0] ? "titre" : "nom du fichier"; break; }
+        }
+        entry.Game = best; entry.Searched = true;
+        LogAdd(best != null ? $"RPCS3 : « {entry.Title} » ({System.IO.Path.GetFileName(entry.Path.TrimEnd('\\', '/'))}) → « {best.Name} » [{how}]" : $"RPCS3 : aucune fiche IGDB pour « {entry.Title} » / fichier « {file} »");
     }
 
     static string Models_Norm(string s) => NormName(s);
