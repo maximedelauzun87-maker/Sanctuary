@@ -54,7 +54,7 @@ Pendant une partie, l'**overlay** liste les succès ; **Ⓐ** sur un succès aff
 
 ## RPCS3
 
-Dossier de RPCS3 (celui qui contient `dev_hdd0`) à indiquer dans Paramètres. Les jeux en **ISO** sont lus dans le dossier ISO des Paramètres ; s'il est vide, `F:\Emulation\PS3` (puis `F:\PS3 ISO`) est utilisé automatiquement. Les jeux installés (et les ISO) sont reliés à IGDB (jamais un jeu au hasard : sinon fiche locale au nom du titre), listés dans **PS3 (RPCS3)** et lancés avec « ▶ Lancer avec RPCS3 ». Les trophées sont lus dans `dev_hdd0/home/<utilisateur>/trophy/<jeu>/` (`TROPUSR.DAT`). Exophase n'est **pas** utilisé pour RPCS3.
+Dossier de RPCS3 (celui qui contient `dev_hdd0`) à indiquer dans Paramètres. Les jeux en **ISO** sont lus dans le dossier ISO des Paramètres ; s'il est vide, `F:\Emulation\PS3` (puis `F:\PS3 ISO`) est utilisé automatiquement. Les jeux installés (et les ISO) sont reliés à IGDB (jamais un jeu au hasard : sinon fiche locale au nom du titre), listés dans **PS3 (RPCS3)** et lancés avec « ▶ Lancer avec RPCS3 ». Chaque jeu est relié à son fichier ISO (le lancement ouvre cet ISO) et à sa fiche IGDB automatiquement à la synchro, sans scan manuel. Les trophées sont lus dans `dev_hdd0/home/<utilisateur>/trophy/<jeu>/` (`TROPUSR.DAT`). Exophase n'est **pas** utilisé pour RPCS3.
 
 ## Big Picture (manette)
 

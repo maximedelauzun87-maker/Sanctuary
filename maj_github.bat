@@ -26,19 +26,21 @@ git config user.name >nul 2>nul
 if errorlevel 1 git config user.name "maximedelauzun87-maker"
 rem securite : jamais de cles ni d'exe dans le depot
 git rm --cached -q --ignore-unmatch secrets.json >nul 2>nul
-git add -A
+git config core.safecrlf false >nul 2>nul
+git config core.autocrlf false >nul 2>nul
+git add -A >nul 2>nul
 git diff --cached --quiet
 if not errorlevel 1 (
   echo [GitHub] Rien de nouveau a envoyer.
   exit /b 0
 )
 for /f "tokens=*" %%d in ('powershell -nologo -command "Get-Date -Format \"yyyy-MM-dd HH:mm\""') do set NOW=%%d
-git commit -q -m "Mise a jour Sanctuary %NOW%"
+git commit -q -m "Mise a jour Sanctuary %NOW%" >nul 2>nul
 if errorlevel 1 (
   echo [GitHub] Echec du commit : rien n'a ete envoye.
   exit /b 0
 )
-git push -u origin main
+git push -q -u origin main 2>nul
 if errorlevel 1 (
   echo [GitHub] Echec de l'envoi. Verifiez votre connexion GitHub ^(git push manuel dans ce dossier pour vous identifier^).
 ) else (

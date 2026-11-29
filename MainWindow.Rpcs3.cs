@@ -204,6 +204,22 @@ public partial class MainWindow
         foreach (var iso in isos)
             if (!ps3Cache.Entries.Any(x => x.Serial == iso.Serial || string.Equals(x.Path, iso.Path, StringComparison.OrdinalIgnoreCase)))
             { ps3Cache.Entries.Add(iso); changed = true; }
+        // chaque ISO est relié à sa fiche IGDB (donc à la jaquette, au bouton Jouer et aux succès) sans attendre un « Scanner RPCS3 »
+        var todo = ps3Cache.Entries.Where(x => !x.Searched && x.Path.EndsWith(".iso", StringComparison.OrdinalIgnoreCase)).ToList();
+        foreach (var entry in todo)
+        {
+            try
+            {
+                var title = System.Text.RegularExpressions.Regex.Replace(entry.Title, @"\s*[\(\[].*?[\)\]]", "").Trim();
+                var (res, _, _) = await igdb.SearchAsync(title, 1, "-added", "", "16");
+                if (res.Count == 0) (res, _, _) = await igdb.SearchAsync(title, 1, "-added", "", "");
+                var n = Models_Norm(title);
+                entry.Game = res.FirstOrDefault(g => Models_Norm(g.Name) == n) ?? res.FirstOrDefault(g => SimilarTitle(title, g.Name));
+                entry.Searched = true; changed = true;
+                LogAdd(entry.Game != null ? $"RPCS3 ISO : « {entry.Title} » → « {entry.Game.Name} » ({System.IO.Path.GetFileName(entry.Path)})" : $"RPCS3 ISO : aucune fiche IGDB pour « {entry.Title} »");
+            }
+            catch (Exception ex) { LogAdd($"RPCS3 ISO {entry.Title} : {ex.Message}"); }
+        }
         if (changed) ps3Cache.Save();
     }
 
@@ -308,7 +324,10 @@ public partial class MainWindow
         if (n.Length < 3) return null;
         return ps3Cache.Entries.FirstOrDefault(x => NormName(x.Title) == n || (x.Game != null && NormName(x.Game.Name) == n))
             ?? ps3Cache.Entries.FirstOrDefault(x => { var t = NormName(x.Title); return AchSources.ContainsSameGame(n, t) || AchSources.ContainsSameGame(t, n); })
-            ?? ps3Cache.Entries.FirstOrDefault(x => SameWords(g.Name, x.Title) || (x.Game != null && SameWords(g.Name, x.Game.Name)));
+            ?? ps3Cache.Entries.FirstOrDefault(x => SameWords(g.Name, x.Title) || (x.Game != null && SameWords(g.Name, x.Game.Name)))
+            ?? (colStore.Collections.Any(c => PlatformIcons.KeyOf(c.Name) == "rpcs3" && c.Games.Any(cg => cg.Id == g.Id))          // le jeu est dans la collection RPCS3 : un titre qui contient l'autre suffit (« 007 Blood Stone » / « James Bond 007: Blood Stone »)
+                ? ps3Cache.Entries.FirstOrDefault(x => { var t = NormName(x.Title); return t.Length >= 6 && (n.Contains(t) || t.Contains(n)); })
+                : null);
     }
 
     static readonly HashSet<string> NameNoise = new() { "the", "a", "an", "of", "and", "le", "la", "les", "de", "du", "des", "et", "edition", "game", "ps3", "playstation", "3", "hd", "remastered", "digital" };
