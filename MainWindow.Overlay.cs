@@ -70,8 +70,38 @@ public partial class MainWindow
     }
 
     /// <summary>Un jeu tourne : détecté par Sanctuary, ou application plein écran au premier plan (hors navigateur / bureau).</summary>
+    /// <summary>Pas d'overlay pour les émulateurs (RPCS3, DuckStation, PCSX2, PPSSPP, Dolphin…) : jeu émulé en cours, ou émulateur au premier plan.</summary>
+    bool OvEmulatorActive(string fgName)
+    {
+        try
+        {
+            if (livePlaying.Count > 0)
+                lock (lib.Lock) if (lib.Games.Values.Any(x => livePlaying.Contains(x.Id) && Game.IsEmulated?.Invoke(x) == true)) return true;
+        }
+        catch { }
+        if (string.IsNullOrEmpty(fgName)) return false;
+        return IsEmuProc(fgName);
+    }
+
+    static readonly string[] EmuProcs = { "rpcs3", "duckstation", "pcsx2", "ppsspp", "dolphin", "snes9x", "bsnes", "mesen" };          // seulement les émulateurs de la famille Émulation
+    static bool IsEmuProc(string n) => !string.IsNullOrEmpty(n) && EmuProcs.Any(e => n.Contains(e));
+
+    /// <summary>Nom du processus de la fenêtre au premier plan (minuscules), « » si inconnu ou si c'est Sanctuary.</summary>
+    static string OvForegroundName()
+    {
+        try
+        {
+            var fg = GetForegroundWindow(); if (fg == IntPtr.Zero) return "";
+            GetWindowThreadProcessId(fg, out var pid);
+            if (pid == (uint)Environment.ProcessId) return "";
+            using var p = Process.GetProcessById((int)pid); return p.ProcessName.ToLowerInvariant();
+        }
+        catch { return ""; }
+    }
+
     bool OvGameForeground()
     {
+        if (OvEmulatorActive(null)) return false;
         if (livePlaying.Count > 0) return true;
         try
         {
@@ -82,6 +112,7 @@ public partial class MainWindow
             if (pid == (uint)Environment.ProcessId) return false;
             string n; using (var p = Process.GetProcessById((int)pid)) n = p.ProcessName.ToLowerInvariant();
             var skip = new[] { "explorer", "chrome", "msedge", "firefox", "brave", "opera", "vlc", "applicationframehost", "shellexperiencehost", "searchhost", "startmenuexperiencehost", "textinputhost", "lockapp" };
+            if (OvEmulatorActive(n)) return false;
             return !skip.Contains(n);
         }
         catch { return false; }
@@ -99,6 +130,11 @@ public partial class MainWindow
             if (down && !ovGuideWas)
             {
                 if (overlayWin != null) { overlayWin.Close(); eaten = true; }
+                else if ((bigWin == null || !bigWin.IsActive) && IsEmuProc(OvForegroundName()))
+                {
+                    // émulateur au premier plan : pas d'overlay Sanctuary, le bouton Guide ouvre le menu de l'émulateur (touche Échap : menu pause de DuckStation / PCSX2 / RPCS3…)
+                    keybd_event(0x1B, 0, 0, UIntPtr.Zero); keybd_event(0x1B, 0, 2, UIntPtr.Zero); eaten = true;
+                }
                 else if ((bigWin == null || !bigWin.IsActive) && OvGameForeground()) { ShowOverlay(); eaten = true; }
             }
             ovGuideEaten = eaten;          // le bouton a servi à l'overlay : le Big Picture ne doit pas s'ouvrir en même temps

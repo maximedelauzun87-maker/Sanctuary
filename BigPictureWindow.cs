@@ -826,7 +826,7 @@ public partial class BigPictureWindow : Window
         if (!hasEmu && bgGroup == "emu") bgGroup = "all";
         groupChips.Clear();
         int pos = 0;
-        foreach (var (gk, gl) in new[] { ("all", "Tous"), ("pc", "🖥  Jeux PC"), ("emu", "🕹  Jeux Émulation") })
+        foreach (var (gk, gl) in new[] { ("all", "Tous"), ("pc", "🖥  Jeux PC"), ("emu", "🕹  Émulation") })
         {
             if (gk == "emu" && !hasEmu) continue;
             var key = gk;
@@ -866,7 +866,7 @@ public partial class BigPictureWindow : Window
         var tb = new TextBlock { Text = name, FontSize = 18, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center };
         if (!PcStores.Contains(name) && !EmuTabNames.Contains(name)) return tb;
         // plateformes : le logo seul (le nom reste en infobulle) ; l'onglet PS3 montre le logo RPCS3
-        var logo = PlatformIcons.Create(name == "PS3" ? "RPCS3" : name, 28, Brushes.White); logo.Margin = new Thickness(4, 0, 4, 0); logo.VerticalAlignment = VerticalAlignment.Center; logo.ToolTip = name;
+        var logo = PlatformIcons.Create(name == "PS3" ? "RPCS3" : name == "PS1" ? "DuckStation" : name == "PS2" ? "PCSX2" : name, 28, Brushes.White); logo.Margin = new Thickness(4, 0, 4, 0); logo.VerticalAlignment = VerticalAlignment.Center; logo.ToolTip = name;
         if (EmuTabNames.Contains(name))          // émulation : le nom de l'émulateur (pas celui de la console)
         {
             var emu = name == "PS1" ? "DuckStation" : name == "PS2" ? "PCSX2" : "RPCS3";

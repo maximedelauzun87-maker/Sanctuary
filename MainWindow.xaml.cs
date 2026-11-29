@@ -1195,7 +1195,7 @@ public partial class MainWindow : Window
         var pcN = counted.Count(IsPcG);
         foreach (var (key, chip) in groupChips)
         {
-            var label = key == "pc" ? $"🖥  Jeux PC · {pcN}" : key == "sub" ? $"⭐  Abonnements · {counted.Count(g => inSub.Contains(g.Id)) + subExtra.Count}" : key == "console" ? $"🎮  Jeux Consoles · {counted.Count(g => IsConG(g) && !IsEmuG(g))}" : key == "emu" ? $"🕹  Jeux Émulation · {counted.Count(IsEmuG) + emuExtra.Count}" : $"Tous · {counted.Count}";
+            var label = key == "pc" ? $"🖥  Jeux PC · {pcN}" : key == "sub" ? $"⭐  Abonnements · {counted.Count(g => inSub.Contains(g.Id)) + subExtra.Count}" : key == "console" ? $"🎮  Jeux Consoles · {counted.Count(g => IsConG(g) && !IsEmuG(g))}" : key == "emu" ? $"🕹  Émulation · {counted.Count(IsEmuG) + emuExtra.Count}" : $"Tous · {counted.Count}";
             ((TextBlock)chip.Child).Text = label;
             chip.Background = key == libGroup ? Res("AccentBrush") : Res("CardBrush");
             chip.BorderBrush = key == libGroup ? Brushes.White : Brushes.Transparent;

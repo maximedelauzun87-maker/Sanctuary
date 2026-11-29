@@ -59,6 +59,8 @@ public static class PlatformIcons
         bool R(string rx) => System.Text.RegularExpressions.Regex.IsMatch(n, rx);
         if (R(@"retroachievements|retro\s?achiev|^retro$")) return "ra";
         if (R(@"rpcs3")) return "rpcs3";
+        if (R(@"duckstation")) return "duckstation";
+        if (R(@"pcsx2")) return "pcsx2";
         if (R(@"playstation\s?(vita|portable)|\bps\s?vita\b|\bvita\b")) return "vita";
         if (R(@"\bpsp\b|playstation\s?portable")) return "psp";
         if (R(@"playstation\s?5|\bps\s?5\b")) return "ps5";
@@ -123,6 +125,8 @@ public static class PlatformIcons
         if (key == "xboxpc") return Create("Xbox", size, fill);          // Xbox PC : le logo Xbox
         if (key == "ra") return RaLogo(size, fill);
         if (key == "rpcs3") return Rpcs3Logo(size, fill);
+        if (key == "duckstation") return WebLogo("duckstation_logo.ico", "DS", size, fill, "https://raw.githubusercontent.com/stenzek/duckstation/master/scripts/packaging/org.duckstation.DuckStation.png", "https://www.duckstation.org/favicon.ico");
+        if (key == "pcsx2") return WebLogo("pcsx2_logo.ico", "PCSX2", size, fill, "https://raw.githubusercontent.com/PCSX2/pcsx2/master/pcsx2-qt/resources/icons/AppIcon64.png", "https://pcsx2.net/favicon.ico");
         if (key is "ps1" or "ps2" or "ps3" or "ps4" or "ps5" or "psp")
         {
             try

@@ -21,7 +21,7 @@ Tout est automatique : aucune manipulation de fichiers n'est demandée en dehors
 
 ## Bibliothèque
 
-- **Trois grandes familles** en haut : **🖥 Jeux PC**, **🎮 Jeux Consoles**, **🕹 Jeux Émulation**, chacune avec son compteur. Sous chaque famille, les plateformes en onglets (Steam, Epic, GOG… / PlayStation, Switch… / RPCS3, DuckStation, PCSX2…).
+- **Trois grandes familles** en haut : **🖥 Jeux PC**, **🎮 Jeux Consoles**, **🕹 Émulation**, chacune avec son compteur. Sous chaque famille, les plateformes en onglets (Steam, Epic, GOG… / PlayStation, Switch… / RPCS3, DuckStation, PCSX2…).
 - **Émulation** : RPCS3 (PS3), **DuckStation** (PS1), **PCSX2** (PS2), PSP, SNES, Wii… ; les jeux sont détectés dans vos dossiers de ROM/ISO et portent le nom de l'émulateur. Un jeu n'est classé « Émulation » que si le nom **et** la plateforme correspondent (pas de doublon avec la version PS4, par exemple).
 - Tri (nom, ajout, sortie, statut, ma note, note IGDB), barre de lettres #, A-Z, filtres enregistrables (« Mes filtres »), statuts (Pas joué, Liste de souhaits, Joué, Terminé, En cours…), classement avec numéros sur les jaquettes.
 - **Collections** par plateforme/boutique, créées et tenues à jour automatiquement (la collection « RPCS3 » reflète exactement les jeux de l'émulateur).
@@ -58,7 +58,7 @@ Dossier de RPCS3 (celui qui contient `dev_hdd0`) à indiquer dans Paramètres. L
 
 ## Big Picture (manette)
 
-Interface plein écran pensée pour la manette (XInput, DualShock/DualSense, Switch, Wiimote…), **sans curseur de souris** (sauf dans les sous-fenêtres). Bibliothèque par familles (Jeux PC / Jeux Émulation, avec le nom de l'émulateur : DuckStation, PCSX2, RPCS3), fiches, lancement, overlay en jeu avec succès, musique d'ambiance et sons.
+Interface plein écran pensée pour la manette (XInput, DualShock/DualSense, Switch, Wiimote…), **sans curseur de souris** (sauf dans les sous-fenêtres). Bibliothèque par familles (Jeux PC / Émulation, avec le nom de l'émulateur : DuckStation, PCSX2, RPCS3), fiches, lancement, overlay en jeu avec succès (pour les émulateurs, Guide ouvre le menu de l'émulateur : touche Échap envoyée à RPCS3, DuckStation, PCSX2, PPSSPP, Dolphin, SNES), musique d'ambiance et sons.
 
 ## Données
 
