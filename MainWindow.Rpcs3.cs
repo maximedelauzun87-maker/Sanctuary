@@ -193,18 +193,18 @@ public partial class MainWindow
             var before = ps3Cache.Entries.Count;
             await MergeIsoEntriesAsync();
             await Dispatcher.InvokeAsync(() => { SyncRpcs3Collection(); BuildPs3List(); RefreshLibrary(); });
-            LogAdd($"RPCS3 : détection au démarrage — {ps3Cache.Entries.Count} jeu(x) (avant : {before})");
+            LogAdd($"RPCS3 : détection au démarrage — {ps3Cache.Entries.Count} jeu(x) (avant : {before}) ; dossier « {Rpcs3Library.IsoFolder(cfg.Rpcs3IsoPath)} » ; rpcs3.exe : {(Rpcs3Library.ExePath(cfg.Rpcs3Path) != null ? "trouvé" : "introuvable")}");
         }
         catch (Exception ex) { LogAdd("RPCS3 démarrage : " + ex.Message); }
     }
 
     internal async Task MergeIsoEntriesAsync()
     {
-        EnsureRpcs3Exe();
-        if (Rpcs3Library.ExePath(cfg.Rpcs3Path) == null) return;
+        EnsureRpcs3Exe();          // rpcs3.exe sert à lancer les jeux, pas à les détecter : la détection se fait même sans lui
         var folder = Rpcs3Library.IsoFolder(cfg.Rpcs3IsoPath);
-        if (folder.Length == 0) return;
+        if (folder.Length == 0) { LogAdd("RPCS3 : dossier des ISO introuvable (Paramètres > RPCS3, ou F:\\Emulation\\PS3)"); return; }
         var isos = (await Task.Run(() => Rpcs3Library.ScanIsos(folder))).Where(i => !IsJunkName(i.Title ?? "")).ToList();   // « PS3 ISO » = nom du dossier, pas un jeu
+        LogAdd($"RPCS3 : {isos.Count} ISO / dossier(s) de jeu trouvé(s) dans « {folder} »");
         bool changed = false;
         var keep = ps3Cache.Entries.Where(x => !x.Path.StartsWith(folder, StringComparison.OrdinalIgnoreCase) || isos.Any(i => string.Equals(i.Path, x.Path, StringComparison.OrdinalIgnoreCase))).ToList();
         if (keep.Count != ps3Cache.Entries.Count) { ps3Cache.Entries = keep; changed = true; }
