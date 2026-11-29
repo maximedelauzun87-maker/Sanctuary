@@ -184,6 +184,20 @@ public partial class MainWindow
         _ = MergeIsoEntriesAsync().ContinueWith(_ => Dispatcher.BeginInvoke(() => { SyncRpcs3Collection(); BuildPs3List(); }));
     }
 
+    /// <summary>Au démarrage : cherche les ISO / jeux PS3 du dossier, les relie à IGDB et met à jour la collection RPCS3.</summary>
+    async Task StartupIsoScanAsync()
+    {
+        try
+        {
+            if (ps3Busy) return;
+            var before = ps3Cache.Entries.Count;
+            await MergeIsoEntriesAsync();
+            await Dispatcher.InvokeAsync(() => { SyncRpcs3Collection(); BuildPs3List(); RefreshLibrary(); });
+            LogAdd($"RPCS3 : détection au démarrage — {ps3Cache.Entries.Count} jeu(x) (avant : {before})");
+        }
+        catch (Exception ex) { LogAdd("RPCS3 démarrage : " + ex.Message); }
+    }
+
     internal async Task MergeIsoEntriesAsync()
     {
         EnsureRpcs3Exe();
