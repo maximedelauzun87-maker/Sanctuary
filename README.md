@@ -1,6 +1,6 @@
 ﻿# Sanctuary
 
-Gestionnaire de bibliothèque de jeux vidéo en français pour Windows (WPF, .NET 8) : tous vos jeux au même endroit (PC, consoles, émulation, abonnements), avec jaquettes, métadonnées IGDB, succès, temps de jeu, installation et lancement en un clic, mode **Big Picture** à la manette.
+Gestionnaire de bibliothèque de jeux vidéo en français pour Windows (WPF, .NET 8) : tous vos jeux au même endroit (PC, consoles, émulation), avec jaquettes, métadonnées IGDB, succès, temps de jeu, installation et lancement en un clic, mode **Big Picture** à la manette.
 
 ## Créer le .exe
 
@@ -21,7 +21,7 @@ Tout est automatique : aucune manipulation de fichiers n'est demandée en dehors
 
 ## Bibliothèque
 
-- **Trois grandes familles** en haut : **🖥 Jeux PC**, **🎮 Jeux Consoles**, **🕹 Jeux Émulation** (plus **⭐ Abonnements**), chacune avec son compteur. Sous chaque famille, les plateformes en onglets (Steam, Epic, GOG… / PlayStation, Switch… / RPCS3, DuckStation, PCSX2…).
+- **Trois grandes familles** en haut : **🖥 Jeux PC**, **🎮 Jeux Consoles**, **🕹 Jeux Émulation**, chacune avec son compteur. Sous chaque famille, les plateformes en onglets (Steam, Epic, GOG… / PlayStation, Switch… / RPCS3, DuckStation, PCSX2…).
 - **Émulation** : RPCS3 (PS3), **DuckStation** (PS1), **PCSX2** (PS2), PSP, SNES, Wii… ; les jeux sont détectés dans vos dossiers de ROM/ISO et portent le nom de l'émulateur. Un jeu n'est classé « Émulation » que si le nom **et** la plateforme correspondent (pas de doublon avec la version PS4, par exemple).
 - Tri (nom, ajout, sortie, statut, ma note, note IGDB), barre de lettres #, A-Z, filtres enregistrables (« Mes filtres »), statuts (Pas joué, Liste de souhaits, Joué, Terminé, En cours…), classement avec numéros sur les jaquettes.
 - **Collections** par plateforme/boutique, créées et tenues à jour automatiquement (la collection « RPCS3 » reflète exactement les jeux de l'émulateur).
