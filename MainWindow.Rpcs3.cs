@@ -120,6 +120,7 @@ public partial class MainWindow
             SetStatus("Lecture de la liste des jeux RPCS3…");
             var found = await Task.Run(() => { try { return Rpcs3Library.Scan(cfg.Rpcs3Path); } catch when (Rpcs3Library.IsoFolder(cfg.Rpcs3IsoPath).Length > 0) { return new List<Rpcs3Entry>(); } });
             var isos = await Task.Run(() => Rpcs3Library.ScanIsos(Rpcs3Library.IsoFolder(cfg.Rpcs3IsoPath)));
+            LogAdd($"RPCS3 : {found.Count} jeu(x) installé(s), {isos.Count} ISO dans « {Rpcs3Library.IsoFolder(cfg.Rpcs3IsoPath)} »");
             foreach (var iso in isos)
                 if (!found.Any(x => x.Serial == iso.Serial || string.Equals(x.Path, iso.Path, StringComparison.OrdinalIgnoreCase))) found.Add(iso);
             found = found.Where(x => !IsJunkName(x.Title) && !IsJunkName(x.Game?.Name ?? "") && !Ps3Ignored(x.Title)).OrderBy(x => x.Title, StringComparer.CurrentCultureIgnoreCase).ToList();
@@ -145,7 +146,8 @@ public partial class MainWindow
                     var n = Models_Norm(title);
                     entry.Game = res.FirstOrDefault(g => Models_Norm(g.Name) == n) ?? res.FirstOrDefault(g => SimilarTitle(title, g.Name));      // jamais un jeu au hasard : sinon fiche locale
                     entry.Searched = true;
-                    if (entry.Game == null) LogAdd($"RPCS3 : aucune fiche IGDB pour « {entry.Title} » ({entry.Serial})");
+                    if (entry.Game == null) LogAdd($"RPCS3 : aucune fiche IGDB pour « {entry.Title} » ({entry.Serial})" + (res.Count > 0 ? " — refusé : " + string.Join(" | ", res.Take(3).Select(x => x.Name)) : ""));
+                    else LogAdd($"RPCS3 : « {entry.Title} » → « {entry.Game.Name} »");
                 }
                 catch (Exception ex) { LogAdd($"RPCS3 {entry.Title} : {ex.Message}"); }
                 finally
