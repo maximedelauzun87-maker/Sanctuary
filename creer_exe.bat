@@ -28,4 +28,5 @@ if errorlevel 1 (
 )
 echo.
 echo Termine : publish\Sanctuary.exe  ^(leger : utilise le .NET 8 Desktop Runtime deja installe avec le SDK^)
+call maj_github.bat
 pause

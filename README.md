@@ -1,136 +1,99 @@
-@ -0,0 +1,135 @@
 ﻿# Sanctuary
 
-Gestionnaire de jeux vidéo en français, basé sur RAWG : jaquettes, bibliothèque synchronisée avec votre compte, filtres personnalisés, jeux similaires, descriptions traduites.
+Gestionnaire de bibliothèque de jeux vidéo en français pour Windows (WPF, .NET 8) : tous vos jeux au même endroit (PC, consoles, émulation, abonnements), avec jaquettes, métadonnées IGDB, succès, temps de jeu, installation et lancement en un clic, mode **Big Picture** à la manette.
 
 ## Créer le .exe
 
 1. Installez le **SDK .NET 8** (pas seulement le runtime) : https://dotnet.microsoft.com/download/dotnet/8.0
-2. Double-cliquez sur `creer_exe.bat`.
-3. Votre programme est dans `publish\Sanctuary.exe` (un seul fichier, aucune installation requise pour l'utiliser).
+2. **Fermez complètement Sanctuary** (Gestionnaire des tâches : Ctrl+Maj+Échap), sinon `publish\Sanctuary.exe` est verrouillé.
+3. Double-cliquez sur `creer_exe.bat` → `publish\Sanctuary.exe` (un seul fichier). `creer_installateur.bat` (Inno Setup, `installateur.iss`) produit un installateur.
 
-Si la compilation échoue, copiez le message d'erreur affiché et envoyez-le pour correction.
+Si la compilation échoue, copiez le message d'erreur affiché.
 
 ## Premier lancement
 
-1. **Paramètres** : collez votre clé API RAWG (gratuite sur rawg.io/apidocs).
-2. Facultatif : une clé SteamGridDB (jaquettes verticales pour les jeux hors Steam) et une clé DeepL (traduction de meilleure qualité).
-3. Facultatif : connectez votre compte RAWG pour synchroniser votre bibliothèque.
+Tout se règle dans **Paramètres** :
+1. **Clés IGDB** (Client ID / Secret Twitch, gratuits : https://dev.twitch.tv/console/apps) : seule source des métadonnées (descriptions, genres, notes, dates, captures). Sans elles, rien n'est récupéré.
+2. Facultatif : clé SteamGridDB (jaquettes verticales), clé DeepL (meilleure traduction), clé Steam, RetroAchievements, OpenXBL (Xbox).
+3. Connectez vos boutiques (Steam, Epic, GOG, Ubisoft, EA, Xbox, Amazon, Rockstar, STOVE, IndieGala…) : les jeux sont détectés et importés automatiquement.
 
-Vos données de la version « Mes Jeux » sont reprises automatiquement au premier lancement.
+Tout est automatique : aucune manipulation de fichiers n'est demandée en dehors de ces réglages.
 
-## Plein écran
+## Bibliothèque
 
-RAWGame démarre toujours en plein écran. **Échap** passe en fenêtre agrandie ; le bouton « ⏻ Quitter » du menu de gauche ferme le logiciel (Alt+F4 fonctionne aussi).
+- **Trois grandes familles** en haut : **🖥 Jeux PC**, **🎮 Jeux Consoles**, **🕹 Jeux Émulation** (plus **⭐ Abonnements**), chacune avec son compteur. Sous chaque famille, les plateformes en onglets (Steam, Epic, GOG… / PlayStation, Switch… / RPCS3, DuckStation, PCSX2…).
+- **Émulation** : RPCS3 (PS3), **DuckStation** (PS1), **PCSX2** (PS2), PSP, SNES, Wii… ; les jeux sont détectés dans vos dossiers de ROM/ISO et portent le nom de l'émulateur. Un jeu n'est classé « Émulation » que si le nom **et** la plateforme correspondent (pas de doublon avec la version PS4, par exemple).
+- Tri (nom, ajout, sortie, statut, ma note, note IGDB), barre de lettres #, A-Z, filtres enregistrables (« Mes filtres »), statuts (Pas joué, Liste de souhaits, Joué, Terminé, En cours…), classement avec numéros sur les jaquettes.
+- **Collections** par plateforme/boutique, créées et tenues à jour automatiquement (la collection « RPCS3 » reflète exactement les jeux de l'émulateur).
+- Page **Découvrir**, **Sorties** (calendrier Jour / Mois / Année), **Statistiques**, **Captures et vidéos** (visionneuse, bandes-annonces).
 
-## Synchronisation
+## Fiche d'un jeu
 
-RAWG fait foi. À chaque synchro :
-- les jeux de votre compte sont repris (statuts compris) ;
-- seules les modifications faites dans RAWGame sont envoyées à RAWG ;
-- un jeu présent en local mais absent de RAWG, et jamais modifié dans RAWGame, est retiré de la bibliothèque locale (uniquement si la lecture du compte est complète) ;
-- le message de la barre d'état indique le total lu sur RAWG, celui annoncé par votre profil, et le nombre de jeux retirés. Le « Journal de synchro » détaille le nombre de jeux par statut.
+Description traduite en français, jeux similaires, captures et vidéos, temps de jeu (Steam, Epic, GOG, Xbox, lancements locaux), succès, notes. Boutons **JOUER / INSTALLER** selon la plateforme, et liens vers chaque boutique où le jeu est possédé.
 
-## Statuts (mêmes noms que RAWG)
+## Installation et téléchargements
 
-Pas joué (Not played) · Liste de souhaits (Wishlist) · Joué (Played) · Terminé (Completed) · En cours (Currently playing) · Non classé (Uncategorized).
-Le total affiché par RAWG sur votre profil (2009) inclut la liste de souhaits. « Ma collection » (par défaut) l'exclut ; « Tous (comme RAWG) » la compte.
+Le bouton INSTALLER passe par l'outil de la boutique, avec une **barre de progression et les boutons ⏸ Pause / ▶ Reprendre / ⏹ Arrêter** sur toutes les installations :
 
-## Classement de la bibliothèque
+| Boutique | Outil |
+|---|---|
+| Steam | client Steam (progression estimée par le réseau si Steam ne la met pas à jour ; Arrêter annule le téléchargement) |
+| Epic | **Legendary** |
+| GOG | **gogdl** (Heroic) + **Comet** (communication GOG Galaxy : succès, temps de jeu) |
+| Amazon | Nile |
+| STOVE | installation par identifiant uniquement |
+| IndieGala, Ubisoft, EA, Xbox PC, Rockstar | clients et liens dédiés |
 
-La liste de tri de **Ma bibliothèque** propose : nom (A→Z / Z→A), ajout récent / ancien, sortie récente / ancienne, statut, et deux classements : **ma note** et **note RAWG** (meilleurs d'abord). Dans ces deux classements, un numéro #1, #2… s'affiche sur chaque jaquette (seuls les jeux notés sont numérotés). Le filtre **🏆 Classement** (dans « Mes filtres ») va plus loin : « Selon ma note » ou « Selon la note RAWG », avec « Afficher » Top 10 / 25 / 50 / 100 ou Tous ; il prime sur le tri et s'enregistre avec vos filtres nommés. Les filtres de « Mes filtres » et les pastilles de statut s'appliquent avant le classement : on peut ainsi classer seulement les jeux « Terminé », par exemple.
+Les outils sont dans le dossier `outils` (à côté de l'exe ou `C:\Sanctuary\outils`) : `legendary_windows_x64.exe`, `gogdl_windows_x86_64.exe`, `comet.exe` (Paramètres > GOG : « Choisir comet.exe »).
 
-## Ordre alphabétique et lettres
+## Succès
 
-Le bouton **A → Z / Z → A** à côté du tri inverse l'ordre alphabétique d'un clic. Sous les pastilles de statut, une barre de lettres **# A B C …** filtre les jeux par initiale (les lettres sans jeu sont grisées) ; recliquer sur la lettre retire le filtre.
+Page **🏆 Succès** : progression de tous vos jeux (Steam, PlayStation, Xbox, Epic via Legendary, GOG, RetroAchievements, trophées PS3 de RPCS3…), filtres par plateforme, tris, badge ⭐ 100 %.
 
-## Mes filtres
+Pendant une partie, l'**overlay** liste les succès ; **Ⓐ** sur un succès affiche son **astuce en français** (guide PSTHC pour PlayStation, TrueAchievements pour Xbox, TrueSteamAchievements pour Steam…), uniquement pour le succès choisi ; **Ⓑ** ferme l'astuce. Les pages sont lues par un navigateur intégré (WebView2) caché.
 
-Dans **Ma bibliothèque**, bouton « Mes filtres » : genre, plateforme, années de sortie, ma note, note RAWG. « Enregistrer ce filtre » le garde sous un nom (⭐ en haut de la liste) ; la croix le supprime.
+## RPCS3
 
-## Collections
+Dossier de RPCS3 (celui qui contient `dev_hdd0`) à indiquer dans Paramètres. Les jeux installés (et les ISO) sont reliés à IGDB (jamais un jeu au hasard : sinon fiche locale au nom du titre), listés dans **PS3 (RPCS3)** et lancés avec « ▶ Lancer avec RPCS3 ». Les trophées sont lus dans `dev_hdd0/home/<utilisateur>/trophy/<jeu>/` (`TROPUSR.DAT`). Exophase n'est **pas** utilisé pour RPCS3.
 
-Page **Collections** : vos collections RAWG sont importées avec « Actualiser depuis RAWG » (compte connecté requis), puis consultables hors ligne.
+## Big Picture (manette)
 
-## Ranger un jeu dans une collection
-
-Dans la fiche d'un jeu, la section « Collections RAWG » liste vos collections : cochez pour ajouter le jeu (envoyé à votre compte RAWG), décochez pour le retirer. Si RAWG refuse, la case revient à son état réel et le « Journal de synchro » indique le code HTTP.
-
-## Ajouter un jeu
-
-Dans **Ma bibliothèque**, bouton « ➕ Ajouter un jeu » : moteur de recherche sur toute la base RAWG (résultats au fil de la frappe, « Afficher plus » ou défilement pour la suite). Pour chaque jeu, la liste « Ajouter comme… » choisit le statut (le jeu est ajouté et envoyé à votre compte RAWG) ; « Voir la fiche » ouvre les détails.
-
-## Découvrir
-
-Par défaut, la case « Masquer les jeux que j'ai déjà » cache les jeux de votre bibliothèque (ceux de la liste de souhaits restent visibles) : vous ne voyez que des jeux que vous n'avez pas. Décochez-la pour tout voir.
-
-## Jaquettes (SteamGridDB)
-
-La capture RAWG s'affiche aussitôt ; la jaquette verticale la remplace ensuite. Avec une clé SteamGridDB (Paramètres : « Obtenir une clé gratuite », puis « Tester la clé »), SteamGridDB est utilisé en priorité (par identifiant Steam, sinon par nom), puis Steam ; la case « SteamGridDB en priorité » inverse l'ordre. Les jaquettes déjà enregistrées sont conservées : pour tout refaire avec SteamGridDB, Paramètres > vider le cache des jaquettes. Les erreurs éventuelles sont dans le « Journal de synchro ».
-
-## Page Succès
-
-La page **🏆 Succès** affiche, depuis Exophase, le résumé de votre profil et la progression de chaque jeu (barre, succès obtenus / total, dernière activité, badge ⭐ 100 %). Filtre par plateforme (Steam, PlayStation, Xbox, Nintendo, Epic, Ubisoft, EA, GOG…), masquage des jeux à 0 %, tris (progression, presque terminés, terminés d'abord, activité récente, nom). Un clic sur un jeu ouvre sa fiche s'il est dans votre bibliothèque RAWG. Le bouton « Actualiser Exophase » relit votre profil ; les résultats sont gardés dans `achievements.json`.
-
-
-
-
-
-## Jeux RPCS3 dans la bibliothèque
-La page **🎮 PS3 (RPCS3)** liste les jeux installés dans RPCS3 (`config/games.yml`, `dev_hdd0/game`) reliés à leur fiche RAWG (« Scanner RPCS3 »). Ils apparaissent aussi dans **Ma bibliothèque**, filtre « 🎮 PS3 (RPCS3) », **sans être ajoutés à votre compte RAWG** ; « Tout ajouter à mon compte RAWG » (confirmation demandée) les passe en « Pas joué ». Fiche d'un jeu PS3 : bouton « ▶ Lancer avec RPCS3 ». Pour le 4K, réglez « Resolution Scale » à 300 % dans RPCS3.
-
-## RPCS3 / RPCN (trophées PS3)
-RPCN est le réseau en ligne de RPCS3 ; les trophées sont enregistrés localement par RPCS3 (`dev_hdd0/home/<utilisateur>/trophy/<jeu>/`), qu'on joue en ligne ou non. Dans Paramètres, indiquez le dossier de RPCS3 (celui qui contient `dev_hdd0`) puis « Actualiser RPCS3 » dans la page Succès : les jeux PS3 apparaissent avec leur progression (filtre « PS3 (RPCS3) »), dans les statistiques et sur la fiche du jeu. Un jeu présent aussi dans Exophase (PlayStation) n'apparaît qu'une fois (meilleure progression des deux). Aucun jeu n'est ajouté à la bibliothèque RAWG. Le fichier `TROPUSR.DAT` est lu d'après la documentation de RPCS3 : en cas d'écart avec RPCS3, envoyez-moi le journal.
-
-## Exophase
-Exophase n'a pas d'API publique : RAWGame lit le **résumé** de votre profil public (pseudo préremplis : Maxi87) — total et détail par plateforme (PlayStation, Xbox, Nintendo, Epic, Ubisoft, EA, GOG…) — via « Actualiser Exophase » dans la page Succès. La **liste des jeux** (succès obtenus / total, par plateforme) est lue par le navigateur intégré via l'API interne d'Exophase ; elle apparaît dans la page Succès avec le filtre « Exophase seulement » (la source « Toutes » peut donc montrer en double des jeux déjà lus via Steam/PlayStation). Exophase refuse parfois les requêtes directes (HTTP 403) : une petite fenêtre de navigateur intégré (WebView2, déjà présent sur Windows 10/11) s'ouvre alors pour lire la page ; si Exophase demande de prouver que vous êtes humain, cochez simplement la case dans cette fenêtre. Si la lecture échoue, le début du texte reçu est écrit dans le journal.
-
-
-
-## Sorties (calendrier)
-
-Page **Sorties**, trois vues (boutons Jour / Mois / Année) :
-- **Mois** : grille mensuelle ; les jours passés sont estompés, aujourd'hui est entouré, le nombre de sorties est affiché sur chaque jour. Clic = voir les jeux du jour ; double-clic = vue Jour.
-- **Jour** : tous les jeux sortis (ou à sortir) ce jour-là, avec « hier / aujourd'hui / demain / dans N jours / il y a N jours ».
-- **Année** : 12 tuiles (une par mois) avec le nombre de sorties et les jeux les plus attendus ; clic sur un tuile = détail du mois.
-
-◀ ▶ avance ou recule d'un jour, d'un mois ou d'un an selon la vue ; « Aujourd'hui » revient à la date du jour. Filtre par plateforme. ★ = jeu déjà dans votre bibliothèque. Les jeux les plus attendus (les plus ajoutés sur RAWG) passent en premier.
-
-## Captures et vidéos
-
-Dans la fiche d'un jeu : bande de miniatures (captures d'écran, et vidéos marquées ▶ quand RAWG en possède). Un clic ouvre la visionneuse (flèches ← → du clavier, Espace = lecture/pause, Échap = fermer, « Ouvrir dans le navigateur »). Les médias sont ceux de RAWG : clip de la fiche, vidéos RAWG, vidéos YouTube référencées par RAWG (ouvertes dans le navigateur) et captures d'écran. Sans vidéo RAWG, un bouton lance la recherche de la bande-annonce sur YouTube.
+Interface plein écran pensée pour la manette (XInput, DualShock/DualSense, Switch, Wiimote…), **sans curseur de souris** (sauf dans les sous-fenêtres). Bibliothèque par familles, fiches, lancement, overlay en jeu avec succès, musique d'ambiance et sons.
 
 ## Données
 
-`%APPDATA%\RAWGame` : config.json, bibliotheque.json, collections.json, traductions.json et le dossier jaquettes.
+`%APPDATA%\Sanctuary` : `config.json`, bibliothèque, collections, caches (jaquettes, descriptions, traductions, RPCS3, émulateurs), `achievements.json`, journal. Rien n'est envoyé à un serveur autre que les services utilisés (IGDB, boutiques, SteamGridDB, DeepL, Exophase pour le profil de succès).
 
-## Fichiers
+Les listes personnelles sont réservées à l'utilisateur Windows concerné.
 
-| Fichier | Rôle |
+## Journal
+
+Paramètres > **Journal** : toutes les opérations (installations, synchros, succès, erreurs) y sont écrites. En cas de problème, copiez les lignes concernées.
+
+## Fichiers (organisation du code)
+
+L'application est une classe partielle `MainWindow` répartie en `MainWindow.<Sujet>.cs`.
+
+| Fichier(s) | Rôle |
 |---|---|
-| `MainWindow.xaml(.cs)` | Fenêtre principale : Découvrir, Sorties, Bibliothèque, Collections, Statistiques, Paramètres |
-| `DetailWindow.xaml(.cs)` | Fiche d'un jeu : statut, note, description traduite, jeux similaires |
-| `App.xaml` | Thème sombre et modèle de jaquette |
-| `RawgClient.cs` | Appels à RAWG (recherche, compte, jeux similaires) |
-| `SyncService.cs` | Synchronisation |
-| `MainWindow.Ach.cs`, `Achievements.cs` | Page Succès (progression de tous les jeux) |
-| `Rpcs3Library.cs`, `MainWindow.Rpcs3.cs` | Liste des jeux RPCS3 et lancement |
-| `Rpcs3Client.cs` | Trophées PS3 locaux de RPCS3 |
-| `ExophaseClient.cs` | Résumé du profil Exophase |
-| `CoverService.cs` | Jaquettes : Steam, SteamGridDB, sinon capture RAWG |
-| `Translator.cs` | Traduction des descriptions (DeepL ou Google Traduction) |
-| `MainWindow.Pages.cs`, `Collections.cs` | Pages Collections et Sorties |
-| `AddGameWindow.xaml(.cs)` | Recherche RAWG pour ajouter des jeux |
-| `MediaWindow.xaml(.cs)` | Visionneuse de captures et vidéos |
-| `Models.cs`, `Paths.cs` | Données et dossiers |
-
-Données de jeux fournies par RAWG (rawg.io).
+| `MainWindow.xaml(.cs)`, `MainWindow.Pages.cs`, `Collections.cs` | Fenêtre principale, bibliothèque, familles, collections |
+| `DetailWindow.xaml(.cs)` | Fiche d'un jeu, boutons de plateformes, progression d'installation |
+| `BigPictureWindow.cs`, `BigSheet.cs`, `BigSound.cs` | Mode Big Picture |
+| `MainWindow.Overlay.cs`, `MainWindow.AchGuide.cs`, `AchGuideWindow.cs`, `GuideBrowser.cs` | Overlay en jeu et astuces de succès |
+| `MainWindow.Ach.cs`, `Achievements.cs`, `AchSources.cs`, `MainWindow.EpicAch.cs` | Succès (toutes sources) |
+| `MainWindow.Downloads.cs`, `SteamLocal.cs`, `ProcTree.cs`, `MainWindow.SteamInstall.cs` | Steam : installation, pause, arrêt |
+| `MainWindow.Gog.cs`, `MainWindow.GogComet.cs`, `MainWindow.Nile.cs`, `MainWindow.Legendary.cs`, `StoveClientInstall.cs`, `IndieGala\` | Autres boutiques |
+| `LauncherLocal.cs`, `EpicLocal.cs`, `UbiLibrary.cs`, `RockstarScan.cs` | Détection et lancement locaux |
+| `MainWindow.Emu.cs`, `Emulators.cs`, `MainWindow.Rpcs3.cs`, `Rpcs3Library.cs`, `Rpcs3Client.cs` | Émulation (RPCS3, DuckStation, PCSX2…) |
+| `IgdbClient.cs`, `MetaSources.cs`, `MetaOverrides.cs`, `CoverService.cs`, `Translator.cs` | Métadonnées, jaquettes, traduction |
+| `RawPad.cs`, `MainWindow.Pad*.cs`, `WiimotePad.cs`, `PadIsolation.cs` | Manettes |
+| `Models.cs`, `Paths.cs`, `PlatformIcons.cs` | Données, dossiers, icônes de plateformes |
 
 ## Travailler à plusieurs (développement)
 
 1. Installez le **SDK .NET 8** et clonez le dépôt.
-2. Copiez `secrets.example.json` en `secrets.json` et mettez-y VOS identifiants IGDB (gratuits : https://dev.twitch.tv/console/apps). Ce fichier est ignoré par git et intégré à l'exe à la compilation ; sans lui, l'utilisateur saisit ses clés dans Paramètres.
-3. Lancez `creer_exe.bat` : l'exe est dans `publish\Sanctuary.exe`.
-4. Une branche par fonctionnalité, puis une « pull request ». Ne commitez jamais `secrets.json`, ni de clés (Steam, RetroAchievements, OpenXBL…).
+2. Copiez `secrets.example.json` en `secrets.json` avec VOS identifiants IGDB. Ce fichier est ignoré par git et intégré à l'exe à la compilation ; sans lui, l'utilisateur saisit ses clés dans Paramètres. **Ne mettez jamais de clé personnelle (Steam, RetroAchievements, IGDB, OpenXBL…) dans le dépôt** ; en cas de fuite, régénérez-la.
+3. Lancez `creer_exe.bat`.
+4. Une branche par fonctionnalité, puis une « pull request ».
 
-Organisation : l'application est une classe partielle `MainWindow` répartie en fichiers `MainWindow.<Sujet>.cs` (Big Picture : `BigPictureWindow.cs`, fiche jeu : `DetailWindow.*`, launchers : `LauncherLocal.cs`, métadonnées : `IgdbClient.cs`/`MetaSources.cs`). Les données de l'utilisateur sont dans `%APPDATA%\RAWGame`.
+Métadonnées fournies par IGDB (igdb.com).
