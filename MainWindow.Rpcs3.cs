@@ -199,13 +199,13 @@ public partial class MainWindow
         if (folder.Length == 0) return;
         var isos = (await Task.Run(() => Rpcs3Library.ScanIsos(folder))).Where(i => !IsJunkName(i.Title ?? "")).ToList();   // « PS3 ISO » = nom du dossier, pas un jeu
         bool changed = false;
-        var keep = ps3Cache.Entries.Where(x => !x.Path.EndsWith(".iso", StringComparison.OrdinalIgnoreCase) || isos.Any(i => string.Equals(i.Path, x.Path, StringComparison.OrdinalIgnoreCase))).ToList();
+        var keep = ps3Cache.Entries.Where(x => !x.Path.StartsWith(folder, StringComparison.OrdinalIgnoreCase) || isos.Any(i => string.Equals(i.Path, x.Path, StringComparison.OrdinalIgnoreCase))).ToList();
         if (keep.Count != ps3Cache.Entries.Count) { ps3Cache.Entries = keep; changed = true; }
         foreach (var iso in isos)
             if (!ps3Cache.Entries.Any(x => x.Serial == iso.Serial || string.Equals(x.Path, iso.Path, StringComparison.OrdinalIgnoreCase)))
             { ps3Cache.Entries.Add(iso); changed = true; }
         // chaque ISO est relié à sa fiche IGDB (donc à la jaquette, au bouton Jouer et aux succès) sans attendre un « Scanner RPCS3 »
-        var todo = ps3Cache.Entries.Where(x => !x.Searched && x.Path.EndsWith(".iso", StringComparison.OrdinalIgnoreCase)).ToList();
+        var todo = ps3Cache.Entries.Where(x => !x.Searched && x.Path.StartsWith(folder, StringComparison.OrdinalIgnoreCase)).ToList();
         foreach (var entry in todo)
         {
             try

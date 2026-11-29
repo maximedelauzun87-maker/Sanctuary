@@ -237,6 +237,29 @@ public static class Rpcs3Library
         IEnumerable<string> files;
         try { files = Directory.EnumerateFiles(folder, "*.iso", new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true, MaxRecursionDepth = 3 }).ToList(); }
         catch { return list; }
+        // jeux « dossier » (PS3_GAME\PARAM.SFO, format JB) rangés dans le même dossier : détectés aussi, sans descendre dans un jeu déjà trouvé
+        void WalkDirs(string dir, int depth)
+        {
+            IEnumerable<string> subs;
+            try { subs = Directory.EnumerateDirectories(dir).ToList(); } catch { return; }
+            foreach (var d in subs)
+            {
+                var sfoPath = System.IO.Path.Combine(d, "PS3_GAME", "PARAM.SFO");
+                if (File.Exists(sfoPath))
+                {
+                    try
+                    {
+                        var b = File.ReadAllBytes(sfoPath);
+                        var t = SfoValue(b, "TITLE"); var sid = SfoValue(b, "TITLE_ID");
+                        if (string.IsNullOrWhiteSpace(t)) t = System.IO.Path.GetFileName(d).Replace('_', ' ').Trim();
+                        list.Add(new Rpcs3Entry { Serial = string.IsNullOrWhiteSpace(sid) ? "DIR_" + System.IO.Path.GetFileName(d) : sid, Title = t, Path = d });
+                    }
+                    catch { }
+                }
+                else if (depth < 3) WalkDirs(d, depth + 1);
+            }
+        }
+        WalkDirs(folder, 1);
         foreach (var f in files)
         {
             string title = null, serial = null;
