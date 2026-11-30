@@ -483,10 +483,55 @@ public class BigSheet : Grid
     }
 
     // ---------------------------------------------------------------- succès
+    /// <summary>Jeu PS3 : la même carte que dans la liste (trophées RPCS3, barre et icônes des trophées gagnés), dans la fiche.</summary>
+    async Task<bool> LoadPs3Card()
+    {
+        try
+        {
+            if (!main.Rpcs3Ready || main.Ps3EntryOf(game) is not { } pe) return false;
+            var title = string.IsNullOrWhiteSpace(pe.Title) ? game.Name : pe.Title;
+            var items = await main.LoadAchItemsAsync(new AchGame { Source = "rpcs3", Name = title, Detail = "PS3" });
+            main.LogAdd($"Fiche Big Picture, trophées RPCS3 : « {title} » → {items?.Count ?? 0} trophée(s)");
+            if (items == null || items.Count == 0) return false;
+            int e = items.Count(x => x.Earned == true); double pc = 100.0 * e / items.Count;
+            var accentBrush = new SolidColorBrush(accent);
+            var box = new StackPanel();
+            var head = new DockPanel();
+            var pct = new TextBlock { Text = $"{Math.Round(pc)} %", FontSize = 18, FontWeight = FontWeights.Black, Foreground = accentBrush };
+            DockPanel.SetDock(pct, Dock.Right); head.Children.Add(pct);
+            head.Children.Add(new TextBlock { Text = $"🏆  TROPHÉES PS3   {e} / {items.Count}", FontSize = 14, FontWeight = FontWeights.Bold, Foreground = Brushes.White });
+            box.Children.Add(head);
+            var bar = new Grid { Height = 7, Margin = new Thickness(0, 8, 0, 8) };
+            bar.Children.Add(new Border { CornerRadius = new CornerRadius(4), Background = new SolidColorBrush(Color.FromArgb(0x50, 255, 255, 255)) });
+            var fill = new Border { CornerRadius = new CornerRadius(4), HorizontalAlignment = HorizontalAlignment.Left, Background = accentBrush };
+            bar.Children.Add(fill);
+            bar.SizeChanged += (_, ev) => fill.Width = ev.NewSize.Width * Math.Clamp(pc / 100, 0, 1);
+            box.Children.Add(bar);
+            var icons = new WrapPanel { Margin = new Thickness(0, 2, 0, 0) };
+            foreach (var it in items.Where(x => x.Earned == true).OrderByDescending(x => x.Date).Concat(items.Where(x => x.Earned != true)))
+            {
+                try
+                {
+                    var bi = new BitmapImage(); bi.BeginInit(); bi.CacheOption = BitmapCacheOption.OnLoad; bi.DecodePixelWidth = 80;
+                    bi.UriSource = new Uri(it.Icon, UriKind.RelativeOrAbsolute); bi.EndInit();
+                    icons.Children.Add(new Image { Source = bi, Width = 38, Height = 38, Margin = new Thickness(0, 0, 6, 6), Opacity = it.Earned == true ? 1 : 0.35, ToolTip = it.Title + (string.IsNullOrWhiteSpace(it.Desc) ? "" : "\n" + it.Desc) });
+                }
+                catch { }
+            }
+            box.Children.Add(icons);
+            achBox.Children.Clear();
+            achBox.Children.Add(new Border { Child = box, CornerRadius = new CornerRadius(16), Padding = new Thickness(18, 14, 18, 12), HorizontalAlignment = HorizontalAlignment.Left, MinWidth = 520, MaxWidth = 900,
+                Background = new SolidColorBrush(Color.FromArgb(0x70, 10, 12, 20)), BorderBrush = new SolidColorBrush(Color.FromArgb(0x38, 255, 255, 255)), BorderThickness = new Thickness(1) });
+            return true;
+        }
+        catch (Exception ex) { try { main.LogAdd("Fiche Big Picture, trophées RPCS3 : " + ex.Message); } catch { } return false; }
+    }
+
     async void LoadAch()
     {
         try
         {
+            if (await LoadPs3Card()) return;
             var n = MainWindow.NormName(game.Name);
             var a = main.AchData.AllGames.FirstOrDefault(x => MainWindow.NormName(x.Name) == n);
             bool ps3Only = false;
