@@ -158,6 +158,7 @@ public partial class MainWindow
             { cfg.PadIsolation = false; cfg.Save(); try { PadIsolation.DisableAsync().Wait(70000); } catch { } }
         }
         try { PadIsolation.Stop(); } catch { }
+        try { DismountDiscs(); } catch { }
         exiting = true;
         try { tray?.Dispose(); } catch { }
         try { bigWin?.Close(); } catch { }

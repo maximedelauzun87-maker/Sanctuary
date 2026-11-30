@@ -524,6 +524,7 @@ public partial class MainWindow : Window
         if (g.ExtraLaunch.Count > 0)
         {
             var o = g.ExtraLaunch[0];
+            if (o.Store == "Perso") MountDiscFor(g);          // jeu qui demande son disque : image .iso montée avant le lancement
             bool ok = o.Launch();
             if (ok && o.Store == "Perso" && IsAbanGame(g)) StartAbanPad(o);          // jeu abandonware : la manette simule clavier et souris
             SetStatus(ok ? $"▶ Lancement de « {g.Name} » ({o.Style.Label})…" : $"✖ Lancement impossible : {o.Target}");
