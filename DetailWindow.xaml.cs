@@ -769,9 +769,9 @@ public partial class DetailWindow : Window
         TextBox search = null;
         if (cols.Count > 6)
         {
-            search = new TextBox { Margin = new Thickness(0, 0, 0, 4), Padding = new Thickness(8, 6, 8, 6), FontSize = 12.5, ToolTip = "Chercher une collection" };
+            search = new TextBox { Margin = new Thickness(0, 0, 0, 4), Padding = new Thickness(8, 6, 8, 6), FontSize = 12.5, ToolTip = "Chercher une plateforme" };
             flow.Children.Add(search);
-            flow.Children.Add(new TextBlock { Text = "🔎  Tape pour filtrer les collections", FontSize = 10.5, Foreground = muted, Margin = new Thickness(2, 0, 0, 2) });
+            flow.Children.Add(new TextBlock { Text = "🔎  Tape pour filtrer les plateformes", FontSize = 10.5, Foreground = muted, Margin = new Thickness(2, 0, 0, 2) });
         }
         // chaque famille a son titre ; les collections qui contiennent déjà ce jeu passent en premier
         void Section(string emoji, string title, IEnumerable<(CollectionData C, string Fam)> items)
@@ -800,15 +800,6 @@ public partial class DetailWindow : Window
                 foreach (var s2 in sections) s2.Head.Visibility = s2.Panel.Children.Cast<UIElement>().Any(e => e.Visibility == Visibility.Visible) ? Visibility.Visible : Visibility.Collapsed;
             };
 
-        var add = new Button { Content = "➕  Nouvelle collection", Margin = new Thickness(0, 8, 0, 0), Padding = new Thickness(8, 7, 8, 7), FontSize = 12 };
-        add.Click += async (_, _) =>
-        {
-            var c = main.NewCollection();
-            if (c == null) return;
-            if (!c.Games.Any(x => x.Id == game.Id)) await main.SetInCollectionAsync(c, game, true);
-            await LoadCollectionsAsync();
-        };
-        flow.Children.Add(add);
         CollBox.Visibility = Visibility.Visible;
         UpdateCollSummary();
     }
@@ -821,7 +812,7 @@ public partial class DetailWindow : Window
             CollSummary.Children.Clear();
             var text = (Brush)FindResource("TextBrush"); var muted = (Brush)FindResource("MutedBrush");
             var mine = main.CollectionsData.Collections.Where(c => c.Games.Any(x => x.Id == game.Id)).OrderBy(c => c.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
-            if (mine.Count == 0) { CollSummary.Children.Add(new TextBlock { Text = "Dans aucune collection pour l'instant.", Foreground = muted, FontSize = 13 }); return; }
+            if (mine.Count == 0) { CollSummary.Children.Add(new TextBlock { Text = "Aucune plateforme choisie : clique sur « Modifier » pour dire où est ce jeu.", Foreground = muted, FontSize = 13 }); return; }
             foreach (var c in mine)
             {
                 var fam = MainWindow.FamilyOf(c.Name);

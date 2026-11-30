@@ -323,7 +323,7 @@
 <StackPanel x:Name="CollBox" Margin="0,12,0,0" Visibility="Collapsed">
           <DockPanel Margin="0,0,0,6">
             <TextBlock x:Name="CollToggle" DockPanel.Dock="Right" Text="Modifier ▾" Cursor="Hand" Foreground="{StaticResource AccentBrush}" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center" MouseLeftButtonUp="CollToggle_Click"/>
-            <TextBlock Text="COLLECTIONS" FontSize="11" FontWeight="Bold" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center"/>
+            <TextBlock Text="PLATEFORME DU JEU · SUR QUELLE PLATEFORME ?" FontSize="11" FontWeight="Bold" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center"/>
           </DockPanel>
           <WrapPanel x:Name="CollSummary" VerticalAlignment="Center"/>
           <Popup x:Name="CollPop" PlacementTarget="{Binding ElementName=CollToggle}" Placement="Bottom" HorizontalOffset="-240" StaysOpen="False" AllowsTransparency="True" PopupAnimation="Fade">

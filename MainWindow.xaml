@@ -159,7 +159,7 @@
           <Button x:Name="NavCal" Tag="cal" Style="{StaticResource NavButton}" Content="📅  Sorties" Click="Nav_Click"/>
           <Button x:Name="NavBib" Tag="bib" Style="{StaticResource NavButton}" Content="📚  Ma bibliothèque" Click="Nav_Click"/>
           <Button x:Name="NavPs3" Visibility="Collapsed" Tag="ps3" Style="{StaticResource NavButton}" Content="🎮  PS3 (RPCS3)" Click="Nav_Click"/>
-          <Button x:Name="NavCol" Tag="col" Style="{StaticResource NavButton}" Content="🗂  Collections" Click="Nav_Click"/>
+          <Button x:Name="NavCol" Tag="col" Style="{StaticResource NavButton}" Content="🗂  Collections" Click="Nav_Click" Visibility="Collapsed"/>
           <Button x:Name="NavAch" Tag="ach" Style="{StaticResource NavButton}" Content="🏆  Succès" Click="Nav_Click"/>
           <Button x:Name="NavSta" Tag="sta" Style="{StaticResource NavButton}" Content="📊  Statistiques" Click="Nav_Click"/>
           <Button x:Name="NavPar" Tag="par" Style="{StaticResource NavButton}" Content="⚙  Paramètres" Click="Nav_Click"/>
@@ -253,7 +253,7 @@
                 <WrapPanel x:Name="LibChips" Grid.Column="0"/>
                 <StackPanel x:Name="LibWish" Grid.Column="1" VerticalAlignment="Top"/>
             </Grid>
-            <TextBlock x:Name="LibColsLabel" Text="🗂  MES COLLECTIONS" FontSize="11" FontWeight="Bold" Foreground="{StaticResource MutedBrush}" Margin="18,6,16,6" Visibility="Collapsed"/>
+            <TextBlock x:Name="LibColsLabel" Text="🗂  MES PLATEFORMES" FontSize="11" FontWeight="Bold" Foreground="{StaticResource MutedBrush}" Margin="18,6,16,6" Visibility="Collapsed"/>
             <WrapPanel x:Name="LibCols" Margin="16,0,16,2"/>
             <WrapPanel x:Name="LetterBar" Margin="16,2,16,6"/>
           </StackPanel>
@@ -768,7 +768,7 @@
             <Border x:Name="ParC3" Style="{StaticResource Card}" Visibility="Collapsed">
               <StackPanel>
                 <TextBlock Text="🕹  Émulation" Style="{StaticResource CardTitle}"/>
-                <TextBlock Style="{StaticResource Hint}" Text="Tes jeux d'émulateur vont dans la section « Émulation » de Collections, se lancent depuis Sanctuary et affichent leurs trophées."/>
+                <TextBlock Style="{StaticResource Hint}" Text="Tes jeux d'émulateur vont dans la section « Émulation » de ta bibliothèque, se lancent depuis Sanctuary et affichent leurs trophées."/>
                 <TextBlock Text="RPCS3 (trophées PS3)" Style="{StaticResource SubTitle}" Margin="0,12,0,2"/>
                 <TextBlock Style="{StaticResource Hint}" Text="Indique le dossier de RPCS3 (celui qui contient « dev_hdd0 », par exemple C:\RPCS3) : Sanctuary y lit les trophées enregistrés par l'émulateur."/>
                 <TextBox x:Name="Rpcs3Box" ToolTip="Dossier de RPCS3 (contenant dev_hdd0)" Margin="0,4,0,0"/>
