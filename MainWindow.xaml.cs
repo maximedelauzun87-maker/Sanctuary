@@ -1210,6 +1210,7 @@ public partial class MainWindow : Window
             for (int i = 0; i < order.Length; i++) if (n0.Contains(order[i])) return i;
             return 99;
         }
+        libGroup = "any"; LibGroups.Visibility = Visibility.Collapsed;          // plus de pastilles PC / Consoles / Émulation : mes plateformes sont en dessous, à l'horizontale
         var curPlatName = FPlat.SelectedIndex > 0 ? FPlat.SelectedItem as string : null;
         foreach (var c in colStore.Collections.Where(c => PlatformIcons.KeyOf(c.Name) != "pad")
                      .Where(c => { var f = FamilyOf(c.Name); return libGroup == "any" || (libGroup == "pc" ? f == "PC" : libGroup == "sub" ? f == "Abonnement" : libGroup == "emu" ? f == "Émulation" : f != "PC" && f != "Abonnement" && f != "Émulation"); })
@@ -1237,25 +1238,16 @@ public partial class MainWindow : Window
         // familles repliables : une pastille par famille (▸ / ▾), un clic déplie ses plateformes en dessous
         void BuildFamUI()
         {
+            // mes plateformes (collections) à l'horizontale, à la place des pastilles PC / Consoles / Émulation
             LibGroupCols.Children.Clear();
-            var tabs = new WrapPanel { Margin = new Thickness(0, 0, 0, 2) };
-            foreach (var fam in famChips.Keys)
-            {
-                bool open = libFamOpen == fam; string f3 = fam;
-                var label = fam switch { "PC" => "🖥  Boutiques PC", "PlayStation" => "🎮  PlayStation", "Xbox" => "🎮  Xbox", "Nintendo" => "🎮  Nintendo", "Rétro" => "🕹  Rétro", "Émulation" => "🕹  Émulation", "Abonnement" => "⭐  Abonnements", _ => "Autres" };
-                var tb = new Border { CornerRadius = new CornerRadius(8), Padding = new Thickness(12, 5, 12, 5), Margin = new Thickness(0, 0, 8, 6), Cursor = Cursors.Hand,
-                    Background = open ? Res("AccentBrush") : Res("CardBrush"),
-                    Child = new TextBlock { Text = (open ? "▾  " : "▸  ") + label + "  ·  " + famChips[fam].Count, FontSize = 12.5, FontWeight = FontWeights.SemiBold, Foreground = open ? Res("TextBrush") : Res("MutedBrush") } };
-                tb.MouseLeftButtonUp += (_, _) => { libFamOpen = libFamOpen == f3 ? "" : f3; BuildFamUI(); };
-                tabs.Children.Add(tb);
-            }
-            LibGroupCols.Children.Add(tabs);
-            if (famChips.TryGetValue(libFamOpen ?? "", out var oc))
-            {
-                var wp = new WrapPanel { Margin = new Thickness(0, 2, 0, 0) };
-                foreach (var ch in oc) { if (ch.Parent is Panel pp) pp.Children.Remove(ch); wp.Children.Add(ch); }
-                LibGroupCols.Children.Add(wp);
-            }
+            var wp = new WrapPanel { Margin = new Thickness(0, 0, 0, 2) };
+            var tous = new Border { CornerRadius = new CornerRadius(8), Padding = new Thickness(12, 4, 12, 4), Margin = new Thickness(0, 0, 8, 6), Cursor = Cursors.Hand,
+                Background = curPlatName == null ? Res("AccentBrush") : Res("CardBrush"),
+                Child = new TextBlock { Text = $"Tous  {counted.Count}", FontSize = 12, FontWeight = FontWeights.SemiBold, Foreground = Res("TextBrush"), VerticalAlignment = VerticalAlignment.Center } };
+            tous.MouseLeftButtonUp += (_, _) => { var pv = suppress; suppress = true; try { FPlat.SelectedIndex = 0; } finally { suppress = pv; } RefreshLibrary(); };
+            wp.Children.Add(tous);
+            foreach (var ch in famChips.Values.SelectMany(x => x).ToList()) { if (ch.Parent is Panel pp) pp.Children.Remove(ch); wp.Children.Add(ch); }
+            LibGroupCols.Children.Add(wp);
         }
         BuildFamUI();
         var filter = CurrentFilter();

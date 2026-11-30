@@ -77,6 +77,12 @@ public partial class MainWindow
     /// <summary>Seul RPCS3 gère de l'émulation dans Sanctuary : les ROM PS1 / PS2 / PSP / SNES / Wii ne sont plus lues.</summary>
     const bool OtherEmulators = true;
     /// <summary>Consoles dont l'émulateur est géré par Sanctuary (en plus de RPCS3).</summary>
+    /// <summary>La plateforme « Xenia Canary (Xbox 360) » existe toujours, pour pouvoir la choisir dans la fiche d'un jeu même sans ROM détectée.</summary>
+    internal void EnsureXeniaCollection()
+    {
+        if (!colStore.Collections.Any(k => System.Text.RegularExpressions.Regex.IsMatch(k.Name ?? "", "xenia", System.Text.RegularExpressions.RegexOptions.IgnoreCase))) NewCollection("Xenia");
+    }
+
     internal static readonly HashSet<string> EmuEnabled = new() { "ps1", "ps2", "x360" };      // Wii : plus d'émulateur ni de détection, la collection garde sa liste
 
     internal EmuEntry EmuEntryOf(Game g)
@@ -328,12 +334,13 @@ public partial class MainWindow
                 bool scanned = Emulators.RomRoot(cfg.RomRoot).Length > 0 || (cfg.RomDirs.TryGetValue(def.Key, out var rdir) && Directory.Exists(rdir));
                 if (!scanned) continue;
                 games = games.GroupBy(g => g.Id).Select(x => x.First()).ToList();
-                var c = colStore.Collections.FirstOrDefault(k => PlatformIcons.KeyOf(k.Name) == def.Key);
+                var c = colStore.Collections.FirstOrDefault(k => def.Key == "x360" ? System.Text.RegularExpressions.Regex.IsMatch(k.Name ?? "", "xenia", System.Text.RegularExpressions.RegexOptions.IgnoreCase) : PlatformIcons.KeyOf(k.Name) == def.Key);          // x360 : seulement la collection « Xenia » (jamais ma collection « Xbox 360 » normale)
                 if (c == null) { if (games.Count == 0) continue; c = NewCollection(def.Collection); }
                 if (c != null)
                 {
                     var keep = games.Select(g => g.Id).ToHashSet(); var names = games.Select(g => NormName(g.Name)).ToHashSet();
                     if (!backedUp) { BackupUserData(); backedUp = true; }
+                    if (def.Key != "x360")          // Xenia : les jeux que j'ai choisis à la main restent
                     c.Games.RemoveAll(x => !keep.Contains(x.Id) && !names.Contains(NormName(x.Name)) || (!keep.Contains(x.Id) && names.Contains(NormName(x.Name))));      // la collection = les ROM détectées de cette console
                     BulkAddToCollection(c, games);
                 }

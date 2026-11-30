@@ -716,6 +716,7 @@ public partial class DetailWindow : Window
         await Task.CompletedTask;
         // (pas de test « IsLoaded » : la fiche appelle ceci depuis son constructeur, avant le chargement, et les collections n'apparaissaient plus)
         CollPanel.Children.Clear();
+        try { main.EnsureXeniaCollection(); } catch { }
         var cols = main.CollectionsData.Collections.OrderBy(c => c.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
         var text = (Brush)FindResource("TextBrush"); var muted = (Brush)FindResource("MutedBrush");
         var accent = (Brush)FindResource("AccentBrush"); var card = (Brush)FindResource("CardBrush");

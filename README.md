@@ -21,7 +21,7 @@ Tout est automatique : aucune manipulation de fichiers n'est demandée en dehors
 
 ## Bibliothèque
 
-- **Trois grandes familles** en haut : **🖥 Jeux PC**, **🎮 Jeux Consoles**, **🕹 Émulation**, chacune avec son compteur. Sous chaque famille, les plateformes en onglets (Steam, Epic, GOG… / PlayStation, Switch… / RPCS3, DuckStation, PCSX2…).
+- **Mes plateformes à l'horizontale** en haut : « Tous » puis une pastille par plateforme avec son compteur (Steam, Epic, GOG… / PlayStation, Switch… / RPCS3, DuckStation, PCSX2, Xenia…). Un clic filtre la bibliothèque, un second clic retire le filtre.
 - **Émulation** : RPCS3 (PS3), **DuckStation** (PS1), **PCSX2** (PS2), **Xenia Canary** (Xbox 360), PSP, SNES, Wii… ; les jeux sont détectés dans vos dossiers de ROM/ISO et portent le nom de l'émulateur. Un jeu n'est classé « Émulation » que si le nom **et** la plateforme correspondent (pas de doublon avec la version PS4, par exemple).
 - Tri (nom, ajout, sortie, statut, ma note, note IGDB), barre de lettres #, A-Z, filtres enregistrables (« Mes filtres »), statuts (Pas joué, Liste de souhaits, Joué, Terminé, En cours…), classement avec numéros sur les jaquettes.
 - **Plateformes** : plus de page « Collections » ; chaque plateforme/boutique est un onglet de la bibliothèque, tenu à jour automatiquement. Dans la fiche d'un jeu, le bloc **Plateforme du jeu** permet de choisir sur quelle(s) plateforme(s) il est (la collection « RPCS3 » reflète exactement les jeux de l'émulateur).

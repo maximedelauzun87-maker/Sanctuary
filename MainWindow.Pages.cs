@@ -208,6 +208,7 @@ public partial class MainWindow
     internal static string EmuChipName(string shown)
     {
         var n = (shown ?? "").ToLowerInvariant();
+        if (n.StartsWith("xenia") && !n.Contains("canary")) return "Xenia Canary (Xbox 360)";
         if (System.Text.RegularExpressions.Regex.IsMatch(n, @"\bps\s?1\b|playstation\s?1\b|^playstation$") && !n.Contains("duckstation")) return "DuckStation";
         if (System.Text.RegularExpressions.Regex.IsMatch(n, @"\bps\s?2\b|playstation\s?2\b") && !n.Contains("pcsx2")) return "PCSX2";
         return shown;
