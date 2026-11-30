@@ -1217,7 +1217,7 @@ public partial class BigPictureWindow : Window
             }
         }
         catch { }
-        try { if (achCard.Visibility != Visibility.Visible && main.Rpcs3Ready && main.Ps3EntryOf(g) != null) _ = LoadPs3TrophiesAsync(g, v); } catch { }
+        // trophées PS3 : plus de carte dans le panneau de la liste (ils sont dans la fiche du jeu)
 
         _ = LoadTrailerAsync(g, v);      // vidéos IGDB (puis Steam / recherche par nom à défaut)
     }
