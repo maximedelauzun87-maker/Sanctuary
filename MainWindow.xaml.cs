@@ -851,9 +851,9 @@ public partial class MainWindow : Window
         {
             var chip = new Border
             {
-                CornerRadius = new CornerRadius(10), Padding = new Thickness(18, 8, 18, 8), Margin = new Thickness(0, 0, 10, 6), Cursor = Cursors.Hand, Tag = key,
-                Background = Res("CardBrush"), BorderThickness = new Thickness(0, 0, 0, 3), BorderBrush = Brushes.Transparent,
-                Child = new TextBlock { Foreground = Res("TextBrush"), FontSize = 14, FontWeight = FontWeights.SemiBold },
+                CornerRadius = new CornerRadius(16), Padding = new Thickness(14, 5, 14, 5), Margin = new Thickness(0, 0, 6, 4), Cursor = Cursors.Hand, Tag = key,
+                Background = Res("CardBrush"), BorderThickness = new Thickness(0), BorderBrush = Brushes.Transparent,
+                Child = new TextBlock { Foreground = Res("TextBrush"), FontSize = 13, FontWeight = FontWeights.SemiBold },
             };
             chip.MouseLeftButtonUp += (s, _) => { libGroup = (string)((Border)s).Tag; var pv = suppress; suppress = true; try { FPlat.SelectedIndex = 0; } finally { suppress = pv; } RefreshLibrary(); };
             groupChips[key] = chip;
@@ -1195,10 +1195,10 @@ public partial class MainWindow : Window
         var pcN = counted.Count(IsPcG);
         foreach (var (key, chip) in groupChips)
         {
-            var label = key == "pc" ? $"🖥  Jeux PC · {pcN}" : key == "sub" ? $"⭐  Abonnements · {counted.Count(g => inSub.Contains(g.Id)) + subExtra.Count}" : key == "console" ? $"🎮  Jeux Consoles · {counted.Count(g => IsConG(g) && !IsEmuG(g))}" : key == "emu" ? $"🕹  Émulation · {counted.Count(IsEmuG) + emuExtra.Count}" : $"Tous · {counted.Count}";
+            var label = key == "pc" ? $"Jeux PC · {pcN}" : key == "sub" ? $"⭐  Abonnements · {counted.Count(g => inSub.Contains(g.Id)) + subExtra.Count}" : key == "console" ? $"Jeux Consoles · {counted.Count(g => IsConG(g) && !IsEmuG(g))}" : key == "emu" ? $"Émulation · {counted.Count(IsEmuG) + emuExtra.Count}" : $"Tous · {counted.Count}";
             ((TextBlock)chip.Child).Text = label;
             chip.Background = key == libGroup ? Res("AccentBrush") : Res("CardBrush");
-            chip.BorderBrush = key == libGroup ? Brushes.White : Brushes.Transparent;
+            chip.BorderBrush = Brushes.Transparent;
         }
         // plateformes du groupe choisi = mes collections (Steam, Epic… / PlayStation 5, Switch… / RPCS3)
         LibGroupCols.Children.Clear();
@@ -1210,7 +1210,7 @@ public partial class MainWindow : Window
             for (int i = 0; i < order.Length; i++) if (n0.Contains(order[i])) return i;
             return 99;
         }
-        libGroup = "any"; LibGroups.Visibility = Visibility.Collapsed;          // plus de pastilles PC / Consoles / Émulation : mes plateformes sont en dessous, à l'horizontale
+        LibGroups.Visibility = Visibility.Visible;
         var curPlatName = FPlat.SelectedIndex > 0 ? FPlat.SelectedItem as string : null;
         foreach (var c in colStore.Collections.Where(c => PlatformIcons.KeyOf(c.Name) != "pad")
                      .Where(c => { var f = FamilyOf(c.Name); return libGroup == "any" || (libGroup == "pc" ? f == "PC" : libGroup == "sub" ? f == "Abonnement" : libGroup == "emu" ? f == "Émulation" : f != "PC" && f != "Abonnement" && f != "Émulation"); })
@@ -1238,14 +1238,10 @@ public partial class MainWindow : Window
         // familles repliables : une pastille par famille (▸ / ▾), un clic déplie ses plateformes en dessous
         void BuildFamUI()
         {
-            // mes plateformes (collections) à l'horizontale, à la place des pastilles PC / Consoles / Émulation
+            // épuré : les plateformes du groupe choisi directement en dessous, rien quand « Tous »
             LibGroupCols.Children.Clear();
+            if (libGroup == "any") return;
             var wp = new WrapPanel { Margin = new Thickness(0, 0, 0, 2) };
-            var tous = new Border { CornerRadius = new CornerRadius(8), Padding = new Thickness(12, 4, 12, 4), Margin = new Thickness(0, 0, 8, 6), Cursor = Cursors.Hand,
-                Background = curPlatName == null ? Res("AccentBrush") : Res("CardBrush"),
-                Child = new TextBlock { Text = $"Tous  {counted.Count}", FontSize = 12, FontWeight = FontWeights.SemiBold, Foreground = Res("TextBrush"), VerticalAlignment = VerticalAlignment.Center } };
-            tous.MouseLeftButtonUp += (_, _) => { var pv = suppress; suppress = true; try { FPlat.SelectedIndex = 0; } finally { suppress = pv; } RefreshLibrary(); };
-            wp.Children.Add(tous);
             foreach (var ch in famChips.Values.SelectMany(x => x).ToList()) { if (ch.Parent is Panel pp) pp.Children.Remove(ch); wp.Children.Add(ch); }
             LibGroupCols.Children.Add(wp);
         }
