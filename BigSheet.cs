@@ -99,8 +99,9 @@ public class BigSheet : Grid
         var hint = new TextBlock { Text = "↵ / A  valider    ·    ◀ ▶ ▲ ▼ / stick  se déplacer    ·    stick droit  défiler    ·    V / X  vidéo    ·    Y  éditer les métadonnées    ·    Échap / B  retour", FontSize = 12, Foreground = Muted, VerticalAlignment = VerticalAlignment.Bottom, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(70, 0, 0, 22) };
         SetColumnSpan(hint, 2); Children.Add(hint);
 
-        Loaded += (_, _) => { _ = LoadAsync(); LoadAch(); BuildGames(); };
-        Unloaded += (_, _) => { cts.Cancel(); StopInline(); };
+        Action onPs3Exit = () => { try { achBox.Children.Clear(); LoadAch(); } catch { } };          // jeu RPCS3 fermé : trophées relus
+        Loaded += (_, _) => { _ = LoadAsync(); LoadAch(); BuildGames(); main.Ps3Exited += onPs3Exit; };
+        Unloaded += (_, _) => { cts.Cancel(); StopInline(); main.Ps3Exited -= onPs3Exit; };
     }
 
     /// <summary>Ouvre la fenêtre d'édition (curseur à la manette actif, clavier à l'écran disponible) puis rafraîchit la fiche.</summary>
@@ -489,7 +490,7 @@ public class BigSheet : Grid
             var n = MainWindow.NormName(game.Name);
             var a = main.AchData.AllGames.FirstOrDefault(x => MainWindow.NormName(x.Name) == n);
             bool ps3Only = false;
-            if (a == null && main.Rpcs3Ready && main.Ps3EntryOf(game) is { } pe)          // jeu RPCS3 : trophées lus directement dans RPCS3
+            if (main.Rpcs3Ready && main.Ps3EntryOf(game) is { } pe)          // jeu PS3 : toujours les trophées lus dans RPCS3 (même si une fiche « 0 / 0 » existe ailleurs)          // jeu RPCS3 : trophées lus directement dans RPCS3
             { a = new AchGame { Source = "rpcs3", Name = string.IsNullOrWhiteSpace(pe.Title) ? game.Name : pe.Title, Detail = "PS3" }; ps3Only = true; }
             if (a == null) { achBox.Children.Add(new TextBlock { Text = "Aucun succès enregistré pour ce jeu (page Succès de Sanctuary).", Foreground = Muted }); return; }
 

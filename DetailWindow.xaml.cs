@@ -966,7 +966,6 @@ public partial class DetailWindow : Window
             AchSub.Text = "";
             AchBox.Visibility = Visibility.Visible;
             AchListBox.Visibility = Visibility.Visible;
-            AchLinkBtn.Visibility = Visibility.Visible;
             _ = LoadAchListAsync(new AchGame { Source = "rpcs3", Name = main.Ps3EntryOf(game)?.Title is { Length: > 0 } t ? t : game.Name, Detail = "PS3" });
             return;
         }

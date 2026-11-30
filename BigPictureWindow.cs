@@ -266,6 +266,7 @@ public partial class BigPictureWindow : Window
         Activated += (_, _) => SteamDialogPad.BigPictureCursor(true);      // curseur système invisible tant que le Big Picture est au premier plan
         Deactivated += (_, _) => { if (!SteamDialogPad.Active || XboxDialogPad.Running || SteamDialogPad.DialogOpen) SteamDialogPad.BigPictureCursor(false); };      // pendant l'ouverture de la boîte Steam, le pointeur reste caché jusqu'à son apparition
         Closed += (_, _) => SteamDialogPad.BigPictureCursor(false);
+        { Action onPs3Exit = () => { try { if (Selected != null) LoadSide(Selected); } catch { } }; main.Ps3Exited += onPs3Exit; Closed += (_, _) => main.Ps3Exited -= onPs3Exit; }          // jeu RPCS3 fermé : trophées du panneau latéral relus
         // le curseur de la souris se cache après quelques secondes d'inactivité (et pendant l'usage manette / clavier)
         ForceCursor = true; Cursor = Cursors.None;
         cursorTimer.Tick += (_, _) => { cursorTimer.Stop(); Cursor = Cursors.None; ForceCursor = true; };
