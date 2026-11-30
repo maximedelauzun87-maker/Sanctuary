@@ -58,7 +58,7 @@ Dossier de RPCS3 (celui qui contient `dev_hdd0`) à indiquer dans Paramètres. L
 
 ## Jeux recompilés
 
-La page **🧩 Recompilés** (menu de gauche) liste des portages PC faits par des fans à partir de jeux Nintendo 64 (Zelda: Majora's Mask, Banjo-Kazooie, Dinosaur Planet, Star Fox 64, Mario Kart 64…). **Installer** télécharge la dernière version Windows depuis la page GitHub du projet dans `C:\Users\<nom>\Recompiles`, puis ajoute le jeu à la plateforme « Recompilés » de ta bibliothèque. **Je l'ai déjà** associe un portage déjà installé. Chaque portage te demande **ta propre copie du jeu (ROM)** à son premier lancement : Sanctuary ne la fournit pas.
+La plateforme **Recompilés** de ta bibliothèque (🖥 Jeux PC) regroupe tes portages PC faits par des fans à partir de jeux console. Range-les dans **`F:\Recompilés`** (un sous-dossier par jeu, avec son `.exe`) : Sanctuary les détecte au démarrage et les ajoute avec leur jaquette IGDB. Un autre dossier peut être indiqué avec `recomp_dir` dans `config.json`.
 
 ## Big Picture (manette)
 

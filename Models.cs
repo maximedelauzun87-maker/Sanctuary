@@ -251,6 +251,7 @@ public class Config
     [JsonPropertyName("play_count")] public Dictionary<string, int> PlayCount { get; set; } = new();       // nombre de lancements
     [JsonPropertyName("backup_dir")] public string BackupDir { get; set; } = "";
     [JsonPropertyName("ps3_trophy_links")] public Dictionary<string, string> Ps3TrophyLinks { get; set; } = new();     // nom du jeu (normalisé) -> dossier de trophées RPCS3 choisi à la main
+    [JsonPropertyName("recomp_dir")] public string RecompDir { get; set; } = "";     // dossier de mes jeux recompilés (vide = F:\\Recompilés)
     [JsonPropertyName("recomp_exes")] public Dictionary<string, string> RecompExes { get; set; } = new();     // portage recompilé (clé) -> son .exe
     [JsonPropertyName("ds4_auto")] public bool Ds4Auto { get; set; }          // lancer DS4Windows avec Sanctuary
     [JsonPropertyName("backup_auto")] public bool BackupAuto { get; set; } = true;

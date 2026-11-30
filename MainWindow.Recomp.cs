@@ -26,10 +26,110 @@ public partial class MainWindow
         new("dnzh", "Duke Nukem: Zero Hour", "sonicdcer/DNZHRecomp", "Nintendo 64", "Duke Nukem Zero Hour: Recompiled."),
     };
 
-    static string RecompRoot => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Recompiles");
+    /// <summary>Dossier de mes jeux recompilés : F:\Recompilés (ou celui de recomp_dir dans config.json) ; à défaut C:\Users\nom\Recompiles.</summary>
+    string RecompRoot
+    {
+        get
+        {
+            foreach (var c in new[] { cfg.RecompDir, @"F:\Recompilés", @"F:\Recompiles", @"F:\Recompilés" })
+                if (!string.IsNullOrWhiteSpace(c) && Directory.Exists(c.Trim())) return c.Trim();
+            return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Recompiles");
+        }
+    }
+
+    static RecompDef RecompByFolder(string folder)
+    {
+        var f = NormName(folder);
+        var d = RecompCatalog.FirstOrDefault(x => f == NormName(x.Key) || f.Contains(NormName(x.Title)));
+        if (d != null) return d;
+        string key = f.Contains("zelda") ? "zelda-mm" : f.Contains("banjo") ? "banjo" : f.Contains("dino") ? "dino" : f.Contains("starship") || f.Contains("starfox") ? "starfox"
+            : f.Contains("mariokart") || f.Contains("mk64") ? "mk64" : f.Contains("goemon") ? "goemon" : f.Contains("megaman") ? "megaman64" : f.Contains("duke") || f.Contains("dnzh") ? "dnzh" : null;
+        return key == null ? null : RecompCatalog.First(x => x.Key == key);
+    }
+
+    /// <summary>Parcourt mon dossier de jeux recompilés : chaque sous-dossier est un jeu, son .exe est détecté et le jeu rangé dans la plateforme « Recompilés ».</summary>
+    internal async Task<int> RecompScanAsync()
+    {
+        int added = 0;
+        try
+        {
+            // les anciens portages du catalogue (jamais installés, sans .exe) sont retirés de la plateforme et de la bibliothèque
+            var catCol = colStore.Collections.FirstOrDefault(c => c.Name.Trim().Equals("Recompilés", StringComparison.OrdinalIgnoreCase));
+            if (catCol != null)
+            {
+                var gone = catCol.Games.Where(x => RecompCatalog.Any(d => NormName(d.Title) == NormName(x.Name)) && string.IsNullOrEmpty(MetaOverrides.Get(x.Id)?.Target)).ToList();
+                if (gone.Count > 0)
+                {
+                    foreach (var x in gone) catCol.Games.RemoveAll(y => y.Id == x.Id);
+                    lock (lib.Lock) foreach (var x in gone) lib.Games.Remove(x.Id.ToString());
+                    colStore.Save(); lib.Save();
+                    await Dispatcher.InvokeAsync(() => { BuildColList(); BuildLibPlats(); RefreshLibrary(); });
+                    LogAdd($"Recompilés : {gone.Count} portage(s) du catalogue retiré(s).");
+                }
+            }
+            var root = RecompRoot;
+            if (!Directory.Exists(root) || root.StartsWith(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), StringComparison.OrdinalIgnoreCase) && !Directory.EnumerateDirectories(root).Any()) return 0;
+            var known = new List<string>();
+            lock (lib.Lock) foreach (var g in lib.Games.Values) { var t = MetaOverrides.Get(g.Id)?.Target; if (!string.IsNullOrEmpty(t)) known.Add(t); }
+            foreach (var d in Directory.GetDirectories(root))
+            {
+                if (IsSanctuaryPath(d)) continue;
+                if (known.Any(t => t.StartsWith(d.TrimEnd('\\') + "\\", StringComparison.OrdinalIgnoreCase))) continue;          // déjà dans la bibliothèque
+                var exe = await Task.Run(() => AbanPickExe(d));
+                if (exe == null) continue;
+                var def = RecompByFolder(Path.GetFileName(d));
+                var name = def?.Title ?? AbanCleanName(System.Text.RegularExpressions.Regex.Replace(Path.GetFileName(d), @"[\s._\-]*(recompiled|recomp)\b", "", System.Text.RegularExpressions.RegexOptions.IgnoreCase) + ".x");
+                if (def != null) { cfg.RecompExes ??= new(); cfg.RecompExes[def.Key] = exe; cfg.Save(); }
+                if (await AbanRegisterAsync(name, exe, false, Path.GetFileName(d), "Recompilés")) added++;
+            }
+            if (added > 0) { LogAdd($"Recompilés : {added} jeu(x) détecté(s) dans {root}."); SetStatus($"🧩 Recompilés : {added} jeu(x) détecté(s) dans {root} et ajouté(s) à la bibliothèque."); }
+        }
+        catch (Exception ex) { LogAdd("Recompilés (détection) : " + ex.Message); }
+        return added;
+    }
     readonly HashSet<string> recompBusy = new();
 
     string RecompExe(string key) => cfg.RecompExes != null && cfg.RecompExes.TryGetValue(key, out var p) && File.Exists(p) ? p : null;
+
+    /// <summary>Le jeu est un portage recompilé du catalogue (rangé dans la plateforme « Recompilés ») ?</summary>
+    RecompDef RecompOf(Game g)
+    {
+        if (g == null) return null;
+        var n = NormName(g.Name);
+        var def = RecompCatalog.FirstOrDefault(d => NormName(d.Title) == n);
+        if (def == null) return null;
+        return colStore.Collections.Any(c => c.Name.Trim().Equals("Recompilés", StringComparison.OrdinalIgnoreCase) && c.Games.Any(x => x.Id == g.Id)) ? def : null;
+    }
+
+    /// <summary>La plateforme « Recompilés » de la bibliothèque contient les jeux du catalogue (jaquettes IGDB) : Jouer sur un jeu pas encore installé le télécharge.</summary>
+    async Task SeedRecompAsync()
+    {
+        try
+        {
+            var col = NewCollection("Recompilés"); if (col == null) return;
+            var add = new List<Game>();
+            foreach (var d in RecompCatalog)
+            {
+                if (col.Games.Any(x => NormName(x.Name) == NormName(d.Title))) continue;
+                Game g = null;
+                try { g = await AbanMatchAsync(d.Title, null, null); } catch { }
+                lock (lib.Lock)
+                {
+                    if (g == null) { var id = LocalId(d.Title); g = new Game { Id = id, Name = d.Title, Slug = "loc-" + Math.Abs(id) }; }
+                    if (!lib.Games.TryGetValue(g.Id.ToString(), out var have)) lib.Games[g.Id.ToString()] = g; else g = have;
+                    if (g.Platforms == null) g.Platforms = new();
+                    if (!g.Platforms.Contains("PC")) g.Platforms.Add("PC");
+                    if (string.IsNullOrEmpty(g.Status)) g.Status = "toplay";
+                    if (g.Added <= 0) g.Added = Fr.Now;
+                }
+                add.Add(g);
+            }
+            if (add.Count == 0) return;
+            lib.Save();
+            await Dispatcher.InvokeAsync(() => { BulkAddToCollection(col, add); BuildColList(); BuildLibPlats(); RefreshLibrary(); });
+        }
+        catch (Exception ex) { LogAdd("Recompilés : " + ex.Message); }
+    }
 
     void OpenRecompPage()
     {

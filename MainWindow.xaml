@@ -155,7 +155,7 @@
           <Button x:Name="NavHome" Tag="home" Style="{StaticResource NavButton}" Content="🏠  Accueil" Click="Nav_Click"/>
           <Button x:Name="NavDec" Tag="dec" Style="{StaticResource NavButton}" Content="🔎  Découvrir" Click="Nav_Click"/>
           <Button x:Name="NavAban" Tag="aban" Style="{StaticResource NavButton}" Content="🕹  Abandonware" Click="Nav_Click"/>
-          <Button x:Name="NavRecomp" Tag="recomp" Style="{StaticResource NavButton}" Content="🧩  Recompilés" Click="Nav_Click"/>
+          <Button x:Name="NavRecomp" Tag="recomp" Visibility="Collapsed" Style="{StaticResource NavButton}" Content="🧩  Recompilés" Click="Nav_Click"/>
           <Button x:Name="NavFree" Tag="free" Style="{StaticResource NavButton}" Content="🎁  Jeux gratuits" Click="Nav_Click"/>
           <Button x:Name="NavCal" Tag="cal" Style="{StaticResource NavButton}" Content="📅  Sorties" Click="Nav_Click"/>
           <Button x:Name="NavBib" Tag="bib" Style="{StaticResource NavButton}" Content="📚  Ma bibliothèque" Click="Nav_Click"/>
