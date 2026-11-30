@@ -73,7 +73,7 @@ public static class PlatformIcons
         if (R(@"stove")) return "stove";
         if (R(@"xbox\s?pc|microsoft\s?store")) return "xboxpc";
         if (R(@"xbox\s?cloud")) return "cloud";
-        if (R(@"xbox\s?360|\bx360\b|\bxenia\b")) return "x360";
+        if (R(@"xbox\s?360|\bx360\b")) return "x360";
         if (R(@"xbox\s?one")) return "xone";
         if (R(@"xbox\s?series|\bseries\s?[xs]\b")) return "xseries";
         if (R(@"playstation|\bps\s?[1-5]\b|\bpsp\b|vita|rpcs3")) return "ps";
@@ -122,7 +122,6 @@ public static class PlatformIcons
     public static FrameworkElement Create(string platformName, double size, Brush fill)
     {
         var key = KeyOf(platformName);
-        if (System.Text.RegularExpressions.Regex.IsMatch((platformName ?? "").ToLowerInvariant(), @"\bxenia\b")) return XeniaLogo(size, fill);          // Xenia : son propre logo (pas celui de Xbox 360)
         if (key == "xboxpc") return Create("Xbox", size, fill);          // Xbox PC : le logo Xbox
         if (key == "ra") return RaLogo(size, fill);
         if (key == "rpcs3") return Rpcs3Logo(size, fill);
@@ -194,9 +193,6 @@ public static class PlatformIcons
     }
 
     static FrameworkElement RaLogo(double size, Brush fill) => WebLogo("ra_logo.ico", "RA", size, fill, "https://retroachievements.org/favicon.ico");
-
-    static FrameworkElement XeniaLogo(double size, Brush fill) => WebLogo("xenia_logo.ico", "XENIA", size, fill,
-        "https://raw.githubusercontent.com/xenia-canary/xenia-canary/canary_experimental/assets/icon/128.png", "https://raw.githubusercontent.com/xenia-project/xenia/master/assets/icon/128.png", "https://xenia.jp/favicon.ico");
 
     static FrameworkElement Rpcs3Logo(double size, Brush fill) => WebLogo("rpcs3_logo.ico", "RPCS3", size, fill,
         "https://raw.githubusercontent.com/RPCS3/rpcs3/master/rpcs3/rpcs3.ico", "https://rpcs3.net/favicon.ico");

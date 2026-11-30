@@ -32,11 +32,6 @@ public partial class MainWindow
         {
             case "ps1": return await GitHubAssetAsync(http, "stenzek/duckstation", n => Zip(n) && n.Contains("windows", StringComparison.OrdinalIgnoreCase) && n.Contains("x64", StringComparison.OrdinalIgnoreCase) && !n.Contains("arm", StringComparison.OrdinalIgnoreCase) && !n.Contains("symbols", StringComparison.OrdinalIgnoreCase) && !n.Contains("debug", StringComparison.OrdinalIgnoreCase));
             case "ps2": return await GitHubAssetAsync(http, "PCSX2/pcsx2", n => (SevenZ(n) || Zip(n)) && n.Contains("windows-x64", StringComparison.OrdinalIgnoreCase) && n.Contains("Qt", StringComparison.OrdinalIgnoreCase) && !n.Contains("symbols", StringComparison.OrdinalIgnoreCase));
-            case "x360":
-            {
-                var u = await GitHubAssetAsync(http, "xenia-canary/xenia-canary-releases", n => Zip(n) && n.Contains("windows", StringComparison.OrdinalIgnoreCase) && !n.Contains("debug", StringComparison.OrdinalIgnoreCase));
-                return u ?? "https://github.com/xenia-canary/xenia-canary-releases/releases/latest/download/xenia_canary_windows.zip";
-            }
             case "snes": return await GitHubAssetAsync(http, "snes9xgit/snes9x", n => Zip(n) && n.Contains("win32-x64", StringComparison.OrdinalIgnoreCase));
             case "psp":
             {
@@ -96,9 +91,9 @@ public partial class MainWindow
             // mode portable : les réglages restent dans le dossier de l'émulateur
             string exe = null;
             foreach (var name in def.Exes) { exe = Directory.EnumerateFiles(dir, name, SearchOption.AllDirectories).FirstOrDefault(); if (exe != null) break; }
-            exe ??= Directory.EnumerateFiles(dir, "*.exe", SearchOption.AllDirectories).FirstOrDefault(f => Regex.IsMatch(Path.GetFileName(f), key switch { "ps1" => "duckstation", "ps2" => "pcsx2", "psp" => "ppsspp", "snes" => "snes9x", "x360" => "xenia", _ => "dolphin" }, RegexOptions.IgnoreCase));
+            exe ??= Directory.EnumerateFiles(dir, "*.exe", SearchOption.AllDirectories).FirstOrDefault(f => Regex.IsMatch(Path.GetFileName(f), key switch { "ps1" => "duckstation", "ps2" => "pcsx2", "psp" => "ppsspp", "snes" => "snes9x", _ => "dolphin" }, RegexOptions.IgnoreCase));
             if (exe == null) return $"{def.Label} téléchargé, mais son programme est introuvable dans l'archive.";
-            if (key is "ps1" or "ps2" or "wii" or "x360") { try { File.WriteAllText(Path.Combine(Path.GetDirectoryName(exe), "portable.txt"), ""); } catch { } }
+            if (key is "ps1" or "ps2" or "wii") { try { File.WriteAllText(Path.Combine(Path.GetDirectoryName(exe), "portable.txt"), ""); } catch { } }
             if (key == "psp") { try { Directory.CreateDirectory(Path.Combine(Path.GetDirectoryName(exe), "memstick")); } catch { } }
             cfg.EmuExes[key] = exe; cfg.Save();
             await Dispatcher.InvokeAsync(() => SetStatus($"✔ {def.Label} installé."));

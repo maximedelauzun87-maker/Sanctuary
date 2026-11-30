@@ -39,8 +39,6 @@ public static class Emulators
             new[] { ".sfc", ".smc", ".fig", ".swc", ".zip" }, p => new[] { p }),
         new("wii", "Wii", "Wii (Dolphin)", "5", new[] { "Dolphin.exe" },
             new[] { ".wbfs", ".rvz", ".wad", ".wia", ".gcz", ".iso" }, p => new[] { "-b", "-e", p }),
-        new("x360", "Xenia", "Xbox 360 (Xenia Canary)", "12", new[] { "xenia_canary.exe", "xenia_canary_netplay.exe", "xenia.exe" },
-            new[] { ".xex", ".iso", ".zar" }, p => new[] { "--fullscreen=true", p }),
     };
 
     public static EmuDef Of(string key) => All.FirstOrDefault(d => d.Key == key);
@@ -53,8 +51,6 @@ public static class Emulators
         var low = path.ToLowerInvariant().Replace('/', '\\');
         var ext = System.IO.Path.GetExtension(low);
         if (Ps3Hint.IsMatch(low)) return null;
-        if (ext == ".xex") return "x360";          // jeu Xbox 360 (Xenia)
-        if (ext is ".iso" or ".zar" && Regex.IsMatch(System.IO.Path.GetDirectoryName(low) ?? "", @"(^|[\\ _\-\.])(xbox ?360|x360|xenia)([\\ _\-\.]|$)")) return "x360";
         if (ext is ".sfc" or ".smc" or ".fig" or ".swc") return "snes";
         if (ext is ".wbfs" or ".rvz" or ".wad" or ".wia" or ".gcz") return "wii";
         if (ext == ".pbp" || ext == ".cso") return Regex.IsMatch(low, @"ps2|playstation ?2") ? "ps2" : (Regex.IsMatch(low, @"ps1|psx|psone|playstation ?1") ? "ps1" : "psp");
