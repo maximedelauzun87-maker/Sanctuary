@@ -155,6 +155,7 @@
           <Button x:Name="NavHome" Tag="home" Style="{StaticResource NavButton}" Content="🏠  Accueil" Click="Nav_Click"/>
           <Button x:Name="NavDec" Tag="dec" Style="{StaticResource NavButton}" Content="🔎  Découvrir" Click="Nav_Click"/>
           <Button x:Name="NavAban" Tag="aban" Style="{StaticResource NavButton}" Content="🕹  Abandonware" Click="Nav_Click"/>
+          <Button x:Name="NavRecomp" Tag="recomp" Style="{StaticResource NavButton}" Content="🧩  Recompilés" Click="Nav_Click"/>
           <Button x:Name="NavFree" Tag="free" Style="{StaticResource NavButton}" Content="🎁  Jeux gratuits" Click="Nav_Click"/>
           <Button x:Name="NavCal" Tag="cal" Style="{StaticResource NavButton}" Content="📅  Sorties" Click="Nav_Click"/>
           <Button x:Name="NavBib" Tag="bib" Style="{StaticResource NavButton}" Content="📚  Ma bibliothèque" Click="Nav_Click"/>
@@ -384,6 +385,15 @@
 
         <!-- Abandonware : catalogue des vieux jeux (sites de référence dans le navigateur intégré) -->
         <Grid x:Name="PageAban" Visibility="Collapsed"/>
+
+        <!-- Jeux recompilés : portages PC faits par des fans -->
+        <ScrollViewer x:Name="PageRecomp" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
+          <StackPanel Margin="20,16,20,20" MaxWidth="1000">
+            <TextBlock Text="🧩  Jeux recompilés" FontSize="22" FontWeight="Bold" HorizontalAlignment="Center"/>
+            <TextBlock x:Name="RecompStatus" Foreground="{StaticResource MutedBrush}" Margin="0,8,0,16" TextWrapping="Wrap" TextAlignment="Center"/>
+            <StackPanel x:Name="RecompList"/>
+          </StackPanel>
+        </ScrollViewer>
 
         <!-- Jeux gratuits trouvés sur internet -->
         <ScrollViewer x:Name="PageFree" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">

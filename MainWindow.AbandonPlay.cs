@@ -158,7 +158,7 @@ public partial class MainWindow
     }
 
     /// <summary>Crée (ou retrouve) la fiche du jeu, mémorise son exécutable et le range dans la collection Abandonware ; false si le jeu y était déjà.</summary>
-    async Task<bool> AbanRegisterAsync(string name, string exe, bool say, string raw = null)
+    async Task<bool> AbanRegisterAsync(string name, string exe, bool say, string raw = null, string coll = "Abandonware")
     {
         if (IsSanctuaryPath(exe) || name.Trim().Equals("Sanctuary", StringComparison.OrdinalIgnoreCase)) return false;
         // fiche du jeu : IGDB si on le retrouve, sinon une fiche locale
@@ -178,7 +178,7 @@ public partial class MainWindow
             me.Target = exe; MetaOverrides.Set(g.Id, me);
             await Dispatcher.InvokeAsync(() =>
             {
-                var col = NewCollection("Abandonware"); if (col != null) BulkAddToCollection(col, new[] { g });
+                var col = NewCollection(coll); if (col != null) BulkAddToCollection(col, new[] { g });
                 ApplyLaunch(g); BuildColList(); BuildLibPlats(); RefreshLibrary();
                 bool dos = IsDosProgram(exe);
                 if (say) SetStatus(dos && FindDosBox() == null

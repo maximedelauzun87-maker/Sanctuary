@@ -112,7 +112,7 @@ public partial class MainWindow : Window
         Game.IsEmulated = g => Ps3EntryOf(g) != null || EmuEntryOf(g) != null;
         navButtons["dec"] = NavDec; navButtons["bib"] = NavBib;
         navButtons["home"] = NavHome; navButtons["sta"] = NavSta; navButtons["par"] = NavPar;
-        navButtons["ps3"] = NavPs3; navButtons["ach"] = NavAch; navButtons["friends"] = NavFriends; navButtons["col"] = NavCol; navButtons["cal"] = NavCal; navButtons["free"] = NavFree; navButtons["aban"] = NavAban;
+        navButtons["ps3"] = NavPs3; navButtons["ach"] = NavAch; navButtons["friends"] = NavFriends; navButtons["col"] = NavCol; navButtons["cal"] = NavCal; navButtons["recomp"] = NavRecomp; navButtons["free"] = NavFree; navButtons["aban"] = NavAban;
         InitDownloads();
         // agrandir / restaurer / redimensionner : redessin forcé et différé (évite l'affichage noir)
         var redrawT = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(180) };
@@ -524,7 +524,6 @@ public partial class MainWindow : Window
         if (g.ExtraLaunch.Count > 0)
         {
             var o = g.ExtraLaunch[0];
-            if (o.Store == "Perso") MountDiscFor(g);          // jeu qui demande son disque : image .iso montée avant le lancement
             bool ok = o.Launch();
             if (ok && o.Store == "Perso" && IsAbanGame(g)) StartAbanPad(o);          // jeu abandonware : la manette simule clavier et souris
             SetStatus(ok ? $"▶ Lancement de « {g.Name} » ({o.Style.Label})…" : $"✖ Lancement impossible : {o.Target}");
@@ -627,6 +626,7 @@ public partial class MainWindow : Window
         PageCon.Visibility = name == "con" ? Visibility.Visible : Visibility.Collapsed;
         PageCol.Visibility = name == "col" ? Visibility.Visible : Visibility.Collapsed;
         PageCal.Visibility = name == "cal" ? Visibility.Visible : Visibility.Collapsed;
+        PageRecomp.Visibility = name == "recomp" ? Visibility.Visible : Visibility.Collapsed;
         PageFree.Visibility = name == "free" ? Visibility.Visible : Visibility.Collapsed;
         PageAban.Visibility = name == "aban" ? Visibility.Visible : Visibility.Collapsed;
         PagePs3.Visibility = name == "ps3" ? Visibility.Visible : Visibility.Collapsed;
@@ -646,6 +646,7 @@ public partial class MainWindow : Window
         else if (name == "con") BuildConsoles();
         else if (name == "cal") OpenCalendarPage();
         else if (name == "free") OpenFreePage();
+        else if (name == "recomp") OpenRecompPage();
         else if (name == "aban") OpenAbandonPage();
         else if (name == "ach") OpenAchPage();
         else if (name == "friends") OpenFriendsPage();
