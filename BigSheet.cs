@@ -492,6 +492,7 @@ public class BigSheet : Grid
             bool ps3Only = false;
             if (main.Rpcs3Ready && main.Ps3EntryOf(game) is { } pe)          // jeu PS3 : toujours les trophées lus dans RPCS3 (même si une fiche « 0 / 0 » existe ailleurs)          // jeu RPCS3 : trophées lus directement dans RPCS3
             { a = new AchGame { Source = "rpcs3", Name = string.IsNullOrWhiteSpace(pe.Title) ? game.Name : pe.Title, Detail = "PS3" }; ps3Only = true; }
+            main.LogAdd($"Fiche Big Picture, succès : « {game.Name} » → " + (ps3Only ? "RPCS3 (« " + a?.Name + " »)" : a == null ? "rien" : "fiche « " + a.Name + " » (" + a.Source + ")") + $" · Rpcs3Ready={main.Rpcs3Ready}");
             if (a == null) { achBox.Children.Add(new TextBlock { Text = "Aucun succès enregistré pour ce jeu (page Succès de Sanctuary).", Foreground = Muted }); return; }
 
             var headHost = new StackPanel();
@@ -515,10 +516,11 @@ public class BigSheet : Grid
                 try
                 {
                     items = await main.LoadAchItemsAsync(a);
+                    main.LogAdd($"Fiche Big Picture, succès : {items?.Count ?? 0} élément(s) lus (" + main.Sources.LastSource + ")");
                     if (items != null && items.Count > 0 && a.Source != "rpcs3")
                         await Task.Run(() => { var c = Json.Read<Dictionary<string, List<AchItem>>>(file) ?? new(); c[key] = items; Json.Write(file, c); });
                 }
-                catch { }
+                catch (Exception ex) { main.LogAdd("Fiche Big Picture, succès : " + ex.Message); }
             }
             if (items == null || items.Count == 0) { achBox.Children.Add(new TextBlock { Text = "Liste détaillée indisponible.", Foreground = Muted }); return; }
 
@@ -572,6 +574,6 @@ public class BigSheet : Grid
             }
             achBox.Children.Add(achDetail);
         }
-        catch { }
+        catch (Exception ex) { try { main.LogAdd("Fiche Big Picture, succès : " + ex.Message); } catch { } }
     }
 }

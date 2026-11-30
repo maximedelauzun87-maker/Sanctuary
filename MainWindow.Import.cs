@@ -202,6 +202,10 @@ public partial class MainWindow
         return n is "ps3iso" or "ps3isos" or "iso" or "isos" or "installdata" or "installer" or "installers" or "redist" or "redistributable" or "redistributables" or "directx" or "vcredist" or "commonredist" or "support" or "temp" or "launcher";
     }
 
+    /// <summary>Jeux de ma collection Abandonware que j'ai demandé de supprimer (patch, redistribuables, installeurs…).</summary>
+    static readonly string[] userRemoved = { "007 blood stone patch en de", "build a lot", "setup savior", "vcredist x86", "windowsinstaller kb893803 x86" };
+    internal static bool IsUserRemoved(string name) { var n = NormName(name); return n.Length > 0 && userRemoved.Any(x => n == NormName(x)); }
+
     /// <summary>Retire tout de suite (sans attendre la synchro) les faux jeux : dates, chiffres, dossiers techniques ; dans la bibliothèque, les collections et les listes Exophase.</summary>
     internal void PurgeJunk()
     {
@@ -210,13 +214,13 @@ public partial class MainWindow
             bool changed = false;
             lock (lib.Lock)
             {
-                foreach (var k in lib.Games.Where(kv => IsJunkName(kv.Value.Name)).Select(kv => kv.Key).ToList()) { lib.Games.Remove(k); changed = true; }
+                foreach (var k in lib.Games.Where(kv => IsJunkName(kv.Value.Name) || IsUserRemoved(kv.Value.Name)).Select(kv => kv.Key).ToList()) { lib.Games.Remove(k); changed = true; }
             }
             if (changed) lib.Save();
             int ps3Junk = ps3Cache.Entries.RemoveAll(x => IsJunkName(x.Title ?? "") || IsJunkName(x.Game?.Name ?? ""));
             if (ps3Junk > 0) { ps3Cache.Save(); changed = true; }
             int inCols = 0;
-            foreach (var c in colStore.Collections) inCols += c.Games.RemoveAll(x => IsJunkName(x.Name));
+            foreach (var c in colStore.Collections) inCols += c.Games.RemoveAll(x => IsJunkName(x.Name) || IsUserRemoved(x.Name));
             if (inCols > 0) colStore.Save();
             achStore.Exo?.RemoveAll(a => IsJunkName(a.Name)); achStore.Ra?.RemoveAll(a => IsJunkName(a.Name)); achStore.Combine();
             if (changed || inCols > 0) { BuildColList(); RefreshLibrary(); if (page == "home") OpenHomePage(); }
@@ -244,7 +248,7 @@ public partial class MainWindow
             }
             if (renamed) { colStore.Save(); await Dispatcher.InvokeAsync(() => { BuildColList(); RefreshLibrary(); }); }
             // « InstallData » & co ne sont pas des jeux : on les retire de la bibliothèque et on les exclut
-            List<Game> junk; lock (lib.Lock) junk = lib.Games.Values.Where(g => IsJunkName(g.Name)).ToList();
+            List<Game> junk; lock (lib.Lock) junk = lib.Games.Values.Where(g => IsJunkName(g.Name) || IsUserRemoved(g.Name)).ToList();
             foreach (var j in junk)
             {
                 if (!cfg.Excluded.Any(x => NormName(x) == NormName(j.Name))) cfg.Excluded.Add(j.Name);
@@ -252,7 +256,7 @@ public partial class MainWindow
             }
             // et des collections (Amazon Games, Steam…) où il a pu être rangé
             int inCols = 0;
-            foreach (var c in colStore.Collections) inCols += c.Games.RemoveAll(x => IsJunkName(x.Name));
+            foreach (var c in colStore.Collections) inCols += c.Games.RemoveAll(x => IsJunkName(x.Name) || IsUserRemoved(x.Name));
             if (inCols > 0) colStore.Save();
             if (junk.Count > 0 || inCols > 0) { cfg.Save(); await Dispatcher.InvokeAsync(() => { BuildColList(); RefreshLibrary(); }); }
             // au démarrage : seulement les launchers (Exophase / RetroAchievements arrivent avec la page Succès, en arrière-plan)
