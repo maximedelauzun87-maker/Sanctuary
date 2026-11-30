@@ -477,7 +477,7 @@ public partial class MainWindow
                     // l'émulateur peut ouvrir sa fenêtre dans un autre processus (Dolphin, DuckStation…) : on cherche par nom
                     foreach (var p in Process.GetProcesses())
                     {
-                        try { var n = p.ProcessName.ToLowerInvariant(); if ((n.StartsWith("rpcs3") || n.StartsWith("duckstation") || n.StartsWith("pcsx2") || n.StartsWith("ppsspp") || n.StartsWith("snes9x") || n.StartsWith("dolphin")) && p.MainWindowHandle != IntPtr.Zero) { h = p.MainWindowHandle; break; } } catch { }
+                        try { var n = p.ProcessName.ToLowerInvariant(); if ((n.StartsWith("rpcs3") || n.StartsWith("duckstation") || n.StartsWith("pcsx2") || n.StartsWith("ppsspp") || n.StartsWith("snes9x") || n.StartsWith("xenia") || n.StartsWith("dolphin")) && p.MainWindowHandle != IntPtr.Zero) { h = p.MainWindowHandle; break; } } catch { }
                         finally { p.Dispose(); }
                     }
                 }

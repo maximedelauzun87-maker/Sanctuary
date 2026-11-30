@@ -56,7 +56,7 @@ public partial class MainWindow
             {
                 foreach (var p in Process.GetProcesses())
                 {
-                    try { var n = p.ProcessName.ToLowerInvariant(); if (n.StartsWith("rpcs3") || n.StartsWith("duckstation") || n.StartsWith("pcsx2") || n.StartsWith("ppsspp") || n.StartsWith("snes9x") || n.StartsWith("bsnes") || n.StartsWith("mesen") || n.StartsWith("dolphin")) emuRun = true; } catch { }
+                    try { var n = p.ProcessName.ToLowerInvariant(); if (n.StartsWith("rpcs3") || n.StartsWith("duckstation") || n.StartsWith("pcsx2") || n.StartsWith("ppsspp") || n.StartsWith("snes9x") || n.StartsWith("xenia") || n.StartsWith("bsnes") || n.StartsWith("mesen") || n.StartsWith("dolphin")) emuRun = true; } catch { }
                     finally { p.Dispose(); }
                     if (emuRun) break;
                 }

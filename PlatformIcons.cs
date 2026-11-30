@@ -73,7 +73,7 @@ public static class PlatformIcons
         if (R(@"stove")) return "stove";
         if (R(@"xbox\s?pc|microsoft\s?store")) return "xboxpc";
         if (R(@"xbox\s?cloud")) return "cloud";
-        if (R(@"xbox\s?360|\bx360\b")) return "x360";
+        if (R(@"xbox\s?360|\bx360\b|\bxenia\b")) return "x360";
         if (R(@"xbox\s?one")) return "xone";
         if (R(@"xbox\s?series|\bseries\s?[xs]\b")) return "xseries";
         if (R(@"playstation|\bps\s?[1-5]\b|\bpsp\b|vita|rpcs3")) return "ps";

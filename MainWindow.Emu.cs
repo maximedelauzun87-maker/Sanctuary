@@ -36,7 +36,7 @@ public partial class MainWindow
                     if (pid != 0 && pid != (uint)Environment.ProcessId)
                     {
                         var n = Process.GetProcessById((int)pid).ProcessName.ToLowerInvariant();
-                        want = n.StartsWith("rpcs3") || n.StartsWith("duckstation") || n.StartsWith("pcsx2") || n.StartsWith("ppsspp") || n.StartsWith("snes9x") || n.StartsWith("bsnes") || n.StartsWith("mesen") || n.StartsWith("dolphin");
+                        want = n.StartsWith("rpcs3") || n.StartsWith("duckstation") || n.StartsWith("pcsx2") || n.StartsWith("ppsspp") || n.StartsWith("snes9x") || n.StartsWith("xenia") || n.StartsWith("bsnes") || n.StartsWith("mesen") || n.StartsWith("dolphin");
                         // seulement quand le jeu est en plein écran : dans une fenêtre normale (menus de l'émulateur) le pointeur reste visible
                         if (want) want = GetWindowRect(h, out var rc) && rc.Right - rc.Left >= GetSystemMetrics(0) - 2 && rc.Bottom - rc.Top >= GetSystemMetrics(1) - 2;
                     }
@@ -77,7 +77,7 @@ public partial class MainWindow
     /// <summary>Seul RPCS3 gère de l'émulation dans Sanctuary : les ROM PS1 / PS2 / PSP / SNES / Wii ne sont plus lues.</summary>
     const bool OtherEmulators = true;
     /// <summary>Consoles dont l'émulateur est géré par Sanctuary (en plus de RPCS3).</summary>
-    internal static readonly HashSet<string> EmuEnabled = new() { "ps1", "ps2" };      // Wii : plus d'émulateur ni de détection, la collection garde sa liste
+    internal static readonly HashSet<string> EmuEnabled = new() { "ps1", "ps2", "x360" };      // Wii : plus d'émulateur ni de détection, la collection garde sa liste
 
     internal EmuEntry EmuEntryOf(Game g)
     {
@@ -174,7 +174,7 @@ public partial class MainWindow
         {
             if (e.Game != null) { Add(e.Game); continue; }
             var id = LocalId(e.Title + "|" + e.Console);
-            Add(new Game { Id = id, Name = e.Title, Slug = "loc-" + Math.Abs(id), Platforms = new List<string> { e.Console switch { "ps1" => "PlayStation", "ps2" => "PlayStation 2", "psp" => "PlayStation Portable", "snes" => "Super Nintendo", _ => "Wii" } } });
+            Add(new Game { Id = id, Name = e.Title, Slug = "loc-" + Math.Abs(id), Platforms = new List<string> { e.Console switch { "ps1" => "PlayStation", "ps2" => "PlayStation 2", "psp" => "PlayStation Portable", "snes" => "Super Nintendo", "x360" => "Xbox 360", _ => "Wii" } } });
         }
         return res;
     }
@@ -322,7 +322,7 @@ public partial class MainWindow
                 {
                     if (e.Game != null) { games.Add(e.Game); continue; }
                     var id = LocalId(e.Title + "|" + def.Key);
-                    games.Add(new Game { Id = id, Name = e.Title, Slug = "loc-" + Math.Abs(id), Platforms = new List<string> { def.Key switch { "ps1" => "PlayStation", "ps2" => "PlayStation 2", "psp" => "PlayStation Portable", "snes" => "Super Nintendo", _ => "Wii" } } });
+                    games.Add(new Game { Id = id, Name = e.Title, Slug = "loc-" + Math.Abs(id), Platforms = new List<string> { def.Key switch { "ps1" => "PlayStation", "ps2" => "PlayStation 2", "psp" => "PlayStation Portable", "snes" => "Super Nintendo", "x360" => "Xbox 360", _ => "Wii" } } });
                 }
                 // dossier de ROM introuvable (disque débranché…) : on ne touche à rien
                 bool scanned = Emulators.RomRoot(cfg.RomRoot).Length > 0 || (cfg.RomDirs.TryGetValue(def.Key, out var rdir) && Directory.Exists(rdir));

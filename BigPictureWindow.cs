@@ -841,7 +841,7 @@ public partial class BigPictureWindow : Window
     readonly List<string> tabGroup = new();
     readonly List<(string Key, Border Chip)> groupChips = new();
     string bgGroup = "all";
-    static readonly HashSet<string> EmuTabNames = new() { "PS1", "PS2", "PS3" };
+    static readonly HashSet<string> EmuTabNames = new() { "PS1", "PS2", "PS3", "Xenia" };
 
     void RefreshGroupUi()
     {
@@ -869,7 +869,7 @@ public partial class BigPictureWindow : Window
         var logo = PlatformIcons.Create(name == "PS3" ? "RPCS3" : name == "PS2" ? "PCSX2" : name, 28, Brushes.White); logo.Margin = new Thickness(4, 0, 4, 0); logo.VerticalAlignment = VerticalAlignment.Center; logo.ToolTip = name;          // DuckStation : le logo PS1 devant le nom
         if (EmuTabNames.Contains(name))          // émulation : le nom de l'émulateur (pas celui de la console)
         {
-            var emu = name == "PS1" ? "DuckStation" : name == "PS2" ? "PCSX2" : "RPCS3";
+            var emu = name == "PS1" ? "DuckStation" : name == "PS2" ? "PCSX2" : name == "Xenia" ? "Xenia" : "RPCS3";
             var sp = new StackPanel { Orientation = Orientation.Horizontal, ToolTip = emu };
             sp.Children.Add(logo);
             sp.Children.Add(new TextBlock { Text = emu, FontSize = 18, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(2, 0, 4, 0) });

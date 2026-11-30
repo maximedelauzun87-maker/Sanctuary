@@ -22,7 +22,7 @@ Tout est automatique : aucune manipulation de fichiers n'est demandée en dehors
 ## Bibliothèque
 
 - **Trois grandes familles** en haut : **🖥 Jeux PC**, **🎮 Jeux Consoles**, **🕹 Émulation**, chacune avec son compteur. Sous chaque famille, les plateformes en onglets (Steam, Epic, GOG… / PlayStation, Switch… / RPCS3, DuckStation, PCSX2…).
-- **Émulation** : RPCS3 (PS3), **DuckStation** (PS1), **PCSX2** (PS2), PSP, SNES, Wii… ; les jeux sont détectés dans vos dossiers de ROM/ISO et portent le nom de l'émulateur. Un jeu n'est classé « Émulation » que si le nom **et** la plateforme correspondent (pas de doublon avec la version PS4, par exemple).
+- **Émulation** : RPCS3 (PS3), **DuckStation** (PS1), **PCSX2** (PS2), **Xenia Canary** (Xbox 360), PSP, SNES, Wii… ; les jeux sont détectés dans vos dossiers de ROM/ISO et portent le nom de l'émulateur. Un jeu n'est classé « Émulation » que si le nom **et** la plateforme correspondent (pas de doublon avec la version PS4, par exemple).
 - Tri (nom, ajout, sortie, statut, ma note, note IGDB), barre de lettres #, A-Z, filtres enregistrables (« Mes filtres »), statuts (Pas joué, Liste de souhaits, Joué, Terminé, En cours…), classement avec numéros sur les jaquettes.
 - **Collections** par plateforme/boutique, créées et tenues à jour automatiquement (la collection « RPCS3 » reflète exactement les jeux de l'émulateur).
 - Page **Découvrir**, **Sorties** (calendrier Jour / Mois / Année), **Statistiques**, **Captures et vidéos** (visionneuse, bandes-annonces).
@@ -51,6 +51,10 @@ Les outils sont dans le dossier `outils` (à côté de l'exe ou `C:\Sanctuary\ou
 Page **🏆 Succès** : progression de tous vos jeux (Steam, PlayStation, Xbox, Epic via Legendary, GOG, RetroAchievements, trophées PS3 de RPCS3…), filtres par plateforme, tris, badge ⭐ 100 %.
 
 Pendant une partie, l'**overlay** liste les succès ; **Ⓐ** sur un succès affiche son **astuce en français** (guide PSTHC pour PlayStation, TrueAchievements pour Xbox, TrueSteamAchievements pour Steam…), uniquement pour le succès choisi ; **Ⓑ** ferme l'astuce. Les pages sont lues par un navigateur intégré (WebView2) caché.
+
+## Xenia Canary (Xbox 360)
+
+Les jeux Xbox 360 (`.xex`, ou `.iso` / `.zar` rangés dans un dossier nommé « Xbox 360 », « X360 » ou « Xenia ») sont détectés dans votre dossier de ROM, reliés à IGDB et rangés dans **Émulation > Xenia**. Xenia Canary est téléchargé et installé automatiquement (mode portable, dossier `Emulateurs\x360`) ; le jeu se lance en plein écran avec « Jouer ». Pas d'overlay Sanctuary pendant Xenia (Guide ouvre le menu de l'émulateur).
 
 ## RPCS3
 
