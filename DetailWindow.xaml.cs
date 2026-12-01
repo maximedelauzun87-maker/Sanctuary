@@ -790,7 +790,7 @@ public partial class DetailWindow : Window
         string[] pcOrder = { "steam", "epic", "gog", "ubisoft", "ea", "origin", "xbox", "battle", "stove", "amazon", "itch", "rockstar" };
         int PcRank(string n) { var l = n.ToLowerInvariant(); for (int i = 0; i < pcOrder.Length; i++) if (l.Contains(pcOrder[i])) return i; return pcOrder.Length; }
         Section("🖥", "PC", withFam.Where(x => x.Fam == "PC").OrderBy(x => PcRank(x.C.Name)).ThenBy(x => x.C.Name, StringComparer.CurrentCultureIgnoreCase));
-        Section("🎮", "CONSOLES", withFam.Where(x => x.Fam != "PC" && x.Fam != "Abonnement" && x.Fam != "Émulation" && x.Fam != "Recompilation").OrderBy(x => Array.IndexOf(new[] { "PlayStation", "Xbox", "Nintendo", "Rétro", "Autres" }, x.Fam)).ThenBy(x => x.C.Name, StringComparer.CurrentCultureIgnoreCase));
+        Section("🎮", "CONSOLES", withFam.Where(x => x.Fam != "PC" && x.Fam != "Abonnement" && x.Fam != "Émulation").OrderBy(x => Array.IndexOf(new[] { "PlayStation", "Xbox", "Nintendo", "Rétro", "Autres" }, x.Fam)).ThenBy(x => x.C.Name, StringComparer.CurrentCultureIgnoreCase));
         Section("🕹", "ÉMULATION", withFam.Where(x => x.Fam == "Émulation").OrderBy(x => x.C.Name, StringComparer.CurrentCultureIgnoreCase));
         if (search != null)
             search.TextChanged += (_, _) =>

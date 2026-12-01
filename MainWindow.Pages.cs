@@ -153,18 +153,12 @@ public partial class MainWindow
         var withFam = colStore.Collections.Select(c => (C: c, Fam: FamilyOf(c.Name))).ToList();
         var pcCols = withFam.Where(x => x.Fam == "PC").ToList();
         var subCols = withFam.Where(x => x.Fam == "Abonnement").ToList();
-        var conCols = withFam.Where(x => x.Fam != "PC" && x.Fam != "Abonnement" && x.Fam != "Émulation" && x.Fam != "Recompilation").ToList();
+        var conCols = withFam.Where(x => x.Fam != "PC" && x.Fam != "Abonnement" && x.Fam != "Émulation").ToList();
         var emuCols = withFam.Where(x => x.Fam == "Émulation").ToList();          // ÉMULATION : sa propre section, écrite comme PC et CONSOLES          // l'émulation (RPCS3, PS1, PS2, PSP, SNES, Wii) est rangée dans CONSOLES
         if (pcCols.Count > 0)
         {
             ColList.Children.Add(SectionHeader("🖥", "PC", pcCols.Sum(x => x.C.Games.Count), pcCols.Count));
             foreach (var x in pcCols.OrderBy(x => x.C.Name, StringComparer.CurrentCultureIgnoreCase))
-                ColList.Children.Add(ColEntry("c:" + x.C.Slug, x.C.Shown, x.C.Games.Count, x.C.Name));
-        }
-        var recCols = withFam.Where(x => x.Fam == "Recompilation").ToList();
-        if (recCols.Count > 0)
-        {
-            foreach (var x in recCols.OrderBy(x => x.C.Name, StringComparer.CurrentCultureIgnoreCase))
                 ColList.Children.Add(ColEntry("c:" + x.C.Slug, x.C.Shown, x.C.Games.Count, x.C.Name));
         }
         if (conCols.Count > 0)
@@ -205,7 +199,7 @@ public partial class MainWindow
             Background = Res("CardBrush"), BorderThickness = new Thickness(0, 0, 0, 2), BorderBrush = Res("AccentBrush") };
     }
 
-    static readonly string[] Families = { "PC", "Abonnement", "PlayStation", "Xbox", "Nintendo", "Rétro", "Autres", "Émulation", "Recompilation" };
+    static readonly string[] Families = { "PC", "Abonnement", "PlayStation", "Xbox", "Nintendo", "Rétro", "Autres", "Émulation" };
     static int FamilyOrder(string f) => Array.IndexOf(Families, f);
     /// <summary>Collection d'émulation (RPCS3, PS1, PS2, PSP) : rangée avec PlayStation, mais ses jeux restent ceux de l'émulation détectée.</summary>
     internal static bool IsEmuName(string name) => System.Text.RegularExpressions.Regex.IsMatch((name ?? "").ToLowerInvariant(), @"\brpcs3\b|émulat|emulat|\bps\s?[12]\b|playstation\s?[12]\b|^playstation$");
@@ -224,8 +218,7 @@ public partial class MainWindow
         var n = (name ?? "").ToLowerInvariant();
         bool R(string rx) => System.Text.RegularExpressions.Regex.IsMatch(n, rx);
         if (R(@"game\s?pass|\bea play\b|ubisoft\+|ubisoft plus|abonnement")) return "Abonnement";          // abonnements (Xbox Game Pass…) : leur propre rubrique
-        if (R(@"recompil")) return "Recompilation";          // jeux recompilés (ports de fans) : leur propre groupe
-        if (R(@"abandonware|indie\s?gala|stove|microsoft store|xbox\s?pc")) return "PC";          // « Abandonware » : vieux jeux PC téléchargés dans Sanctuary          // « Xbox PC » : mes jeux Xbox installés sur ce PC
+        if (R(@"abandonware|recompil|indie\s?gala|stove|microsoft store|xbox\s?pc")) return "PC";          // « Abandonware » : vieux jeux PC téléchargés dans Sanctuary          // « Xbox PC » : mes jeux Xbox installés sur ce PC
         if (IsEmuName(name)) return "Émulation";          // RPCS3, PS1, PS2 : rangés ensemble dans « Émulation »
         if (R(@"playstation|\bps\s?[1-5]\b|\bpsp\b|\bps\s?vita\b|\bpsn\b|\brpcs3\b")) return "PlayStation";
         if (R(@"xbox")) return "Xbox";

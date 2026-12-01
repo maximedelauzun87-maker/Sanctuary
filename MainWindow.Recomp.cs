@@ -4,11 +4,11 @@ using System.IO;
 
 namespace RAWGame;
 
-/// <summary>Jeux « recompilés » : portages PC faits par des fans, installés par RecompLauncher dans F:\Recompilation (un sous-dossier par jeu, avec son .exe).
+/// <summary>Jeux « recompilation » : portages PC faits par des fans, installés par RecompLauncher dans F:\Recompilation (un sous-dossier par jeu, avec son .exe).
 /// Ils sont détectés au démarrage et ajoutés à la plateforme « Recompilation » de la bibliothèque. RecompLauncher (leur catalogue) peut être lancé avec Sanctuary.</summary>
 public partial class MainWindow
 {
-    /// <summary>Dossier de mes jeux recompilés : celui des Paramètres, sinon F:\Recompilation, sinon C:\Users\nom\Recompiles.</summary>
+    /// <summary>Dossier de mes jeux recompilation : celui des Paramètres, sinon F:\Recompilation, sinon C:\Users\nom\Recompiles.</summary>
     string RecompRoot
     {
         get
@@ -25,7 +25,7 @@ public partial class MainWindow
     static string RecompCleanName(string raw) =>
         System.Text.RegularExpressions.Regex.Replace(raw, @"[\s._\-]*(recompiled|recomp)\b", "", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
 
-    /// <summary>RecompLauncher.exe : celui des Paramètres (recomp_launcher_exe), sinon cherché dans le dossier des recompilés.</summary>
+    /// <summary>RecompLauncher.exe : celui des Paramètres (recomp_launcher_exe), sinon cherché dans le dossier des recompilation.</summary>
     string FindRecompLauncher()
     {
         try
@@ -47,7 +47,7 @@ public partial class MainWindow
             if (!force && !cfg.RecompLauncherAuto) return;
             if (Process.GetProcessesByName("RecompLauncher").Length > 0) { if (force) SetStatus("RecompLauncher est déjà ouvert."); return; }
             var exe = FindRecompLauncher();
-            if (exe == null) { if (force) SetStatus("⚠ RecompLauncher.exe introuvable : mets-le dans le dossier des recompilés, ou indique son chemin dans Paramètres."); return; }
+            if (exe == null) { if (force) SetStatus("⚠ RecompLauncher.exe introuvable : mets-le dans le dossier des recompilation, ou indique son chemin dans Paramètres."); return; }
             Process.Start(new ProcessStartInfo(exe) { WorkingDirectory = Path.GetDirectoryName(exe), UseShellExecute = true, WindowStyle = force ? ProcessWindowStyle.Normal : ProcessWindowStyle.Minimized });
             LogAdd("RecompLauncher lancé : " + exe);
         }
@@ -66,22 +66,24 @@ public partial class MainWindow
         cfg.RecompLauncherAuto = RecompLauncherAutoCheck.IsChecked == true; cfg.Save();
     }
 
-    void RecompBrowse_Click(object sender, RoutedEventArgs e) { var d = PickFolder(this, "Dossier des jeux recompilés"); if (d != null) RecompDirBox.Text = d; }
+    void RecompBrowse_Click(object sender, RoutedEventArgs e) { var d = PickFolder(this, "Dossier des jeux recompilation"); if (d != null) RecompDirBox.Text = d; }
     void RecompLauncher_Click(object sender, RoutedEventArgs e) => StartRecompLauncher(true);
 
     async void RecompScan_Click(object sender, RoutedEventArgs e)
     {
         var root = RecompRoot;
-        if (!Directory.Exists(root)) { SetStatus($"⚠ Recompilés : dossier introuvable ({root}). Choisis-le dans Paramètres."); return; }
+        if (!Directory.Exists(root)) { SetStatus($"⚠ Recompilation : dossier introuvable ({root}). Choisis-le dans Paramètres."); return; }
         int n = await RecompScanAsync();
-        if (n == 0) SetStatus($"🧩 Recompilés : aucun nouveau jeu dans {root} (un sous-dossier par jeu, avec son .exe).");
+        if (n == 0) SetStatus($"🧩 Recompilation : aucun nouveau jeu dans {root} (un sous-dossier par jeu, avec son .exe).");
     }
 
-    /// <summary>Parcourt le dossier des recompilés : chaque sous-dossier est un jeu, son .exe est détecté et le jeu rangé dans la plateforme « Recompilation ».</summary>
+    /// <summary>Parcourt le dossier des recompilation : chaque sous-dossier est un jeu, son .exe est détecté et le jeu rangé dans la plateforme « Recompilation ».</summary>
     internal async Task<int> RecompScanAsync()
     {
         int total = 0;
-        foreach (var r in RecompRoots()) total += await RecompScanRootAsync(r);
+        var roots = RecompRoots();
+        LogAdd("Recompilation : dossier(s) parcouru(s) : " + (roots.Count == 0 ? "aucun (dossier introuvable : " + RecompRoot + ")" : string.Join(" ; ", roots)));
+        foreach (var r in roots) total += await RecompScanRootAsync(r);
         // jeux déjà dans la bibliothèque dont l'exe est dans un dossier « recomp… » (ex. F:\RecompLauncher\Black) : rangés dans Recompilation
         try
         {
@@ -101,7 +103,7 @@ public partial class MainWindow
         return total;
     }
 
-    /// <summary>Dossiers à parcourir : celui des recompilés, F:\Recompilation (et son dossier « Games »), et le dossier de RecompLauncher.exe.</summary>
+    /// <summary>Dossiers à parcourir : celui des recompilation, F:\Recompilation (et son dossier « Games »), et le dossier de RecompLauncher.exe.</summary>
     List<string> RecompRoots()
     {
         var res = new List<string>();
@@ -127,8 +129,8 @@ public partial class MainWindow
         try
         {
             if (!Directory.Exists(root)) return 0;
-            // ancienne plateforme « Recompilés » : renommée « Recompilation »
-            var oldCol = colStore.Collections.FirstOrDefault(c => c.Name.Trim().Equals("Recompilés", StringComparison.OrdinalIgnoreCase));
+            // ancienne plateforme « Recompilation » : renommée « Recompilation »
+            var oldCol = colStore.Collections.FirstOrDefault(c => c.Name.Trim().Equals("Recompilation", StringComparison.OrdinalIgnoreCase));
             if (oldCol != null)
             {
                 var newCol = colStore.Collections.FirstOrDefault(c => c.Name.Trim().Equals("Recompilation", StringComparison.OrdinalIgnoreCase));
@@ -139,14 +141,14 @@ public partial class MainWindow
             var known = new List<string>();
             lock (lib.Lock) foreach (var g in lib.Games.Values) { var t = MetaOverrides.Get(g.Id)?.Target; if (!string.IsNullOrEmpty(t)) known.Add(t); }
             var subDirs = Directory.GetDirectories(root).Where(d => !System.Text.RegularExpressions.Regex.IsMatch(Path.GetFileName(d), @"^(games|jeux|recomps|apps|logs?|config|cache|data|runtimes?|resources|temp|tmp|updates?|assets|libs?|plugins?|\.[^\\]*)$", System.Text.RegularExpressions.RegexOptions.IgnoreCase)).ToArray();
-            LogAdd($"Recompilés : {subDirs.Length} sous-dossier(s) et {Directory.GetFiles(root, "*.exe").Length} .exe dans {root}.");
+            LogAdd($"Recompilation : {subDirs.Length} sous-dossier(s) et {Directory.GetFiles(root, "*.exe").Length} .exe dans {root}.");
             // des .exe posés directement dans le dossier : chacun est un jeu
             foreach (var f in Directory.EnumerateFiles(root, "*.exe").Where(f => !RecompNotAGame(f)))
             {
                 if (known.Any(t => t.Equals(f, StringComparison.OrdinalIgnoreCase))) continue;
                 var fname = AbanCleanName(RecompCleanName(Path.GetFileNameWithoutExtension(f)) + ".x");
                 var okf = await AbanRegisterAsync(fname, f, false, Path.GetFileNameWithoutExtension(f), "Recompilation");
-                LogAdd($"Recompilés : {Path.GetFileName(f)} → « {fname} » : " + (okf ? "ajouté" : "non ajouté"));
+                LogAdd($"Recompilation : {Path.GetFileName(f)} → « {fname} » : " + (okf ? "ajouté" : "non ajouté"));
                 if (okf) added++;
             }
             foreach (var d in subDirs)
@@ -155,7 +157,7 @@ public partial class MainWindow
                 var dd = d.TrimEnd('\\') + "\\";
                 if (known.Any(t => t.StartsWith(dd, StringComparison.OrdinalIgnoreCase)))
                 {
-                    // déjà dans la bibliothèque (ajouté avant, ailleurs, ex. Abandonware) : on le range dans « Recompilés »
+                    // déjà dans la bibliothèque (ajouté avant, ailleurs, ex. Abandonware) : on le range dans « Recompilation »
                     List<Game> have; lock (lib.Lock) have = lib.Games.Values.Where(g => MetaOverrides.Get(g.Id)?.Target is { Length: > 0 } t && t.StartsWith(dd, StringComparison.OrdinalIgnoreCase)).ToList();
                     int moved = 0;
                     await Dispatcher.InvokeAsync(() =>
@@ -166,19 +168,19 @@ public partial class MainWindow
                         foreach (var ac in colStore.Collections.Where(c => c.Name.Trim().Equals("Abandonware", StringComparison.OrdinalIgnoreCase))) ac.Games.RemoveAll(x => toAdd.Any(g => g.Id == x.Id));
                         BulkAddToCollection(rcol, toAdd); colStore.Save(); BuildColList(); BuildLibPlats(); RefreshLibrary(); moved = toAdd.Count;
                     });
-                    LogAdd($"Recompilés : « {Path.GetFileName(d)} » est déjà dans la bibliothèque ({have.Count} jeu(x))" + (moved > 0 ? ", rangé dans « Recompilation »." : "."));
+                    LogAdd($"Recompilation : « {Path.GetFileName(d)} » est déjà dans la bibliothèque ({have.Count} jeu(x))" + (moved > 0 ? ", rangé dans « Recompilation »." : "."));
                     added += moved; continue;
                 }
                 var exe = await Task.Run(() => AbanPickExe(d));
-                if (exe == null || RecompNotAGame(exe)) { LogAdd($"Recompilés : aucun jeu (.exe) dans « {Path.GetFileName(d)} »."); continue; }
+                if (exe == null || RecompNotAGame(exe)) { LogAdd($"Recompilation : aucun jeu (.exe) dans « {Path.GetFileName(d)} »."); continue; }
                 var name = AbanCleanName(RecompCleanName(Path.GetFileName(d)) + ".x");
                 var okd = await AbanRegisterAsync(name, exe, false, Path.GetFileName(d), "Recompilation");
-                LogAdd($"Recompilés : « {Path.GetFileName(d)} » → {Path.GetFileName(exe)} → « {name} » : " + (okd ? "ajouté" : "non ajouté (déjà présent ou refusé)"));
+                LogAdd($"Recompilation : « {Path.GetFileName(d)} » → {Path.GetFileName(exe)} → « {name} » : " + (okd ? "ajouté" : "non ajouté (déjà présent ou refusé)"));
                 if (okd) added++;
             }
-            if (added > 0) { LogAdd($"Recompilés : {added} jeu(x) détecté(s) dans {root}."); SetStatus($"🧩 Recompilés : {added} jeu(x) détecté(s) dans {root} et ajouté(s) à la bibliothèque."); }
+            if (added > 0) { LogAdd($"Recompilation : {added} jeu(x) détecté(s) dans {root}."); SetStatus($"🧩 Recompilation : {added} jeu(x) détecté(s) dans {root} et ajouté(s) à la bibliothèque."); }
         }
-        catch (Exception ex) { LogAdd("Recompilés (détection) : " + ex.Message); }
+        catch (Exception ex) { LogAdd("Recompilation (détection) : " + ex.Message); }
         return added;
     }
 }
