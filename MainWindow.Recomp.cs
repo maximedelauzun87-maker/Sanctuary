@@ -106,16 +106,30 @@ public partial class MainWindow
             if (!Directory.Exists(root) || root.StartsWith(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), StringComparison.OrdinalIgnoreCase) && !Directory.EnumerateDirectories(root).Any()) return 0;
             var known = new List<string>();
             lock (lib.Lock) foreach (var g in lib.Games.Values) { var t = MetaOverrides.Get(g.Id)?.Target; if (!string.IsNullOrEmpty(t)) known.Add(t); }
-            foreach (var d in Directory.GetDirectories(root))
+            var subDirs = Directory.GetDirectories(root);
+            LogAdd($"Recompilés : {subDirs.Length} sous-dossier(s) et {Directory.GetFiles(root, "*.exe").Length} .exe dans {root}.");
+            // des .exe posés directement dans le dossier : chacun est un jeu (sauf RecompLauncher, installeurs, etc.)
+            foreach (var f in Directory.EnumerateFiles(root, "*.exe").Where(f => !System.Text.RegularExpressions.Regex.IsMatch(Path.GetFileName(f), @"unins|setup|install|crash|redist|updater|Sanctuary|RecompLauncher", System.Text.RegularExpressions.RegexOptions.IgnoreCase)))
+            {
+                if (known.Any(t => t.Equals(f, StringComparison.OrdinalIgnoreCase))) continue;
+                var fdef = RecompByFolder(Path.GetFileNameWithoutExtension(f));
+                var fname = fdef?.Title ?? AbanCleanName(System.Text.RegularExpressions.Regex.Replace(Path.GetFileNameWithoutExtension(f), @"[\s._\-]*(recompiled|recomp)\b", "", System.Text.RegularExpressions.RegexOptions.IgnoreCase) + ".x");
+                var okf = await AbanRegisterAsync(fname, f, false, Path.GetFileNameWithoutExtension(f), "Recompilés");
+                LogAdd($"Recompilés : {Path.GetFileName(f)} → « {fname} » : " + (okf ? "ajouté" : "non ajouté"));
+                if (okf) added++;
+            }
+            foreach (var d in subDirs)
             {
                 if (IsSanctuaryPath(d)) continue;
-                if (known.Any(t => t.StartsWith(d.TrimEnd('\\') + "\\", StringComparison.OrdinalIgnoreCase))) continue;          // déjà dans la bibliothèque
+                if (known.Any(t => t.StartsWith(d.TrimEnd('\\') + "\\", StringComparison.OrdinalIgnoreCase))) { LogAdd($"Recompilés : « {Path.GetFileName(d)} » est déjà dans la bibliothèque."); continue; }          // déjà dans la bibliothèque
                 var exe = await Task.Run(() => AbanPickExe(d));
-                if (exe == null || Path.GetFileName(exe).StartsWith("RecompLauncher", StringComparison.OrdinalIgnoreCase)) continue;          // RecompLauncher n'est pas un jeu
+                if (exe == null || Path.GetFileName(exe).StartsWith("RecompLauncher", StringComparison.OrdinalIgnoreCase)) { LogAdd($"Recompilés : aucun jeu (.exe) dans « {Path.GetFileName(d)} »."); continue; }          // RecompLauncher n'est pas un jeu
                 var def = RecompByFolder(Path.GetFileName(d));
                 var name = def?.Title ?? AbanCleanName(System.Text.RegularExpressions.Regex.Replace(Path.GetFileName(d), @"[\s._\-]*(recompiled|recomp)\b", "", System.Text.RegularExpressions.RegexOptions.IgnoreCase) + ".x");
                 if (def != null) { cfg.RecompExes ??= new(); cfg.RecompExes[def.Key] = exe; cfg.Save(); }
-                if (await AbanRegisterAsync(name, exe, false, Path.GetFileName(d), "Recompilés")) added++;
+                var okd = await AbanRegisterAsync(name, exe, false, Path.GetFileName(d), "Recompilés");
+                LogAdd($"Recompilés : « {Path.GetFileName(d)} » → {Path.GetFileName(exe)} → « {name} » : " + (okd ? "ajouté" : "non ajouté (déjà présent ou refusé)"));
+                if (okd) added++;
             }
             if (added > 0) { LogAdd($"Recompilés : {added} jeu(x) détecté(s) dans {root}."); SetStatus($"🧩 Recompilés : {added} jeu(x) détecté(s) dans {root} et ajouté(s) à la bibliothèque."); }
         }
