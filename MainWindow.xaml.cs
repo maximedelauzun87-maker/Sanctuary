@@ -1164,8 +1164,8 @@ public partial class MainWindow : Window
         var inPc = new HashSet<int>(); var inCon = new HashSet<int>(); var inEmu = new HashSet<int>(); var emuColl = new HashSet<int>(); var inSub = new HashSet<int>(); var inRec = new HashSet<int>();
         foreach (var c in colStore.Collections)
         {
-            if (PlatformIcons.KeyOf(c.Name) == "pad") continue;
             var fam = FamilyOf(c.Name);
+            if (PlatformIcons.KeyOf(c.Name) == "pad" && fam != "Recompilation") continue;
             if (fam == "Abonnement") foreach (var x in c.Games) inSub.Add(x.Id);
             else if (fam == "Recompilation") foreach (var x in c.Games) inRec.Add(x.Id);
             else if (fam == "PC") foreach (var x in c.Games) inPc.Add(x.Id);
