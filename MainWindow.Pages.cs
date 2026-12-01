@@ -162,7 +162,6 @@ public partial class MainWindow
                 ColList.Children.Add(ColEntry("c:" + x.C.Slug, x.C.Shown, x.C.Games.Count, x.C.Name));
         }
         var recCols = withFam.Where(x => x.Fam == "Recompilation").ToList();
-        foreach (var x in recCols) ColList.Children.Add(ColEntry("c:" + x.C.Slug, x.C.Shown, x.C.Games.Count, x.C.Name));
         if (conCols.Count > 0)
         {
             ColList.Children.Add(SectionHeader("🎮", "CONSOLES", conCols.Sum(x => x.C.Games.Count), conCols.Count));
