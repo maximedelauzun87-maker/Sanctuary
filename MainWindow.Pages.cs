@@ -164,7 +164,6 @@ public partial class MainWindow
         var recCols = withFam.Where(x => x.Fam == "Recompilation").ToList();
         if (recCols.Count > 0)
         {
-            ColList.Children.Add(SectionHeader("🛠", "RECOMPILATION", recCols.Sum(x => x.C.Games.Count), recCols.Count));
             foreach (var x in recCols.OrderBy(x => x.C.Name, StringComparer.CurrentCultureIgnoreCase))
                 ColList.Children.Add(ColEntry("c:" + x.C.Slug, x.C.Shown, x.C.Games.Count, x.C.Name));
         }

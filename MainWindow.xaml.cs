@@ -1243,7 +1243,7 @@ public partial class MainWindow : Window
         {
             // épuré : les plateformes du groupe choisi directement en dessous, rien quand « Tous »
             LibGroupCols.Children.Clear();
-            if (libGroup == "any") return;
+            if (libGroup == "any" || libGroup == "recomp") return;          // « Recompilation » : une seule plateforme, pas de doublon avec le groupe
             var wp = new WrapPanel { Margin = new Thickness(0, 0, 0, 2) };
             foreach (var ch in famChips.Values.SelectMany(x => x).ToList()) { if (ch.Parent is Panel pp) pp.Children.Remove(ch); wp.Children.Add(ch); }
             LibGroupCols.Children.Add(wp);

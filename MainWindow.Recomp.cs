@@ -4,16 +4,16 @@ using System.IO;
 
 namespace RAWGame;
 
-/// <summary>Jeux « recompilés » : portages PC faits par des fans, rangés dans F:\Recompilés (un sous-dossier par jeu, avec son .exe).
-/// Ils sont détectés au démarrage et ajoutés à la plateforme « Recompilés » de la bibliothèque. RecompLauncher (leur catalogue) peut être lancé avec Sanctuary.</summary>
+/// <summary>Jeux « recompilés » : portages PC faits par des fans, installés par RecompLauncher dans F:\Recompilation (un sous-dossier par jeu, avec son .exe).
+/// Ils sont détectés au démarrage et ajoutés à la plateforme « Recompilation » de la bibliothèque. RecompLauncher (leur catalogue) peut être lancé avec Sanctuary.</summary>
 public partial class MainWindow
 {
-    /// <summary>Dossier de mes jeux recompilés : celui des Paramètres, sinon F:\Recompilés, sinon C:\Users\nom\Recompiles.</summary>
+    /// <summary>Dossier de mes jeux recompilés : celui des Paramètres, sinon F:\Recompilation, sinon C:\Users\nom\Recompiles.</summary>
     string RecompRoot
     {
         get
         {
-            foreach (var c in new[] { cfg.RecompDir, @"F:\Recompilés", @"F:\Recompiles" })
+            foreach (var c in new[] { cfg.RecompDir, @"F:\Recompilation" })
                 if (!string.IsNullOrWhiteSpace(c) && Directory.Exists(c.Trim())) return c.Trim();
             return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Recompiles");
         }
@@ -31,9 +31,9 @@ public partial class MainWindow
         try
         {
             if (!string.IsNullOrWhiteSpace(cfg.RecompLauncherExe) && File.Exists(cfg.RecompLauncherExe.Trim())) return cfg.RecompLauncherExe.Trim();
-            var root = RecompRoot;
+            foreach (var root in new[] { RecompRoot, @"F:\RecompLauncher" })
             if (Directory.Exists(root))
-                return Directory.EnumerateFiles(root, "RecompLauncher*.exe", new EnumerationOptions { RecurseSubdirectories = true, MaxRecursionDepth = 3, IgnoreInaccessible = true }).FirstOrDefault();
+                { var found = Directory.EnumerateFiles(root, "RecompLauncher*.exe", new EnumerationOptions { RecurseSubdirectories = true, MaxRecursionDepth = 3, IgnoreInaccessible = true }).FirstOrDefault(); if (found != null) return found; }
         }
         catch { }
         return null;
@@ -77,24 +77,59 @@ public partial class MainWindow
         if (n == 0) SetStatus($"🧩 Recompilés : aucun nouveau jeu dans {root} (un sous-dossier par jeu, avec son .exe).");
     }
 
-    /// <summary>Parcourt le dossier des recompilés : chaque sous-dossier est un jeu, son .exe est détecté et le jeu rangé dans la plateforme « Recompilés ».</summary>
+    /// <summary>Parcourt le dossier des recompilés : chaque sous-dossier est un jeu, son .exe est détecté et le jeu rangé dans la plateforme « Recompilation ».</summary>
     internal async Task<int> RecompScanAsync()
+    {
+        int total = 0;
+        foreach (var r in RecompRoots()) total += await RecompScanRootAsync(r);
+        return total;
+    }
+
+    /// <summary>Dossiers à parcourir : celui des recompilés, F:\Recompilation (et son dossier « Games »), et le dossier de RecompLauncher.exe.</summary>
+    List<string> RecompRoots()
+    {
+        var res = new List<string>();
+        void Add(string p)
+        {
+            try { if (!string.IsNullOrWhiteSpace(p) && Directory.Exists(p.Trim()) && !res.Any(x => x.TrimEnd('\\').Equals(p.Trim().TrimEnd('\\'), StringComparison.OrdinalIgnoreCase))) res.Add(p.Trim()); } catch { }
+        }
+        Add(RecompRoot);
+        var bases = new List<string> { @"F:\Recompilation" };
+        try { var ex = FindRecompLauncher(); if (ex != null) bases.Add(Path.GetDirectoryName(ex)); } catch { }
+        foreach (var b in bases)
+        {
+            if (!Directory.Exists(b)) continue;
+            Add(b);
+            foreach (var sub in new[] { "Games", "games", "Jeux", "Recomps", "Apps" }) Add(Path.Combine(b, sub));
+        }
+        return res;
+    }
+
+    async Task<int> RecompScanRootAsync(string root)
     {
         int added = 0;
         try
         {
-            var root = RecompRoot;
             if (!Directory.Exists(root)) return 0;
+            // ancienne plateforme « Recompilés » : renommée « Recompilation »
+            var oldCol = colStore.Collections.FirstOrDefault(c => c.Name.Trim().Equals("Recompilés", StringComparison.OrdinalIgnoreCase));
+            if (oldCol != null)
+            {
+                var newCol = colStore.Collections.FirstOrDefault(c => c.Name.Trim().Equals("Recompilation", StringComparison.OrdinalIgnoreCase));
+                if (newCol == null) oldCol.Name = "Recompilation";
+                else { foreach (var og in oldCol.Games) if (!newCol.Games.Any(x => x.Id == og.Id)) newCol.Games.Add(og); colStore.Collections.Remove(oldCol); }
+                colStore.Save(); BuildColList(); BuildLibPlats(); RefreshLibrary();
+            }
             var known = new List<string>();
             lock (lib.Lock) foreach (var g in lib.Games.Values) { var t = MetaOverrides.Get(g.Id)?.Target; if (!string.IsNullOrEmpty(t)) known.Add(t); }
-            var subDirs = Directory.GetDirectories(root);
+            var subDirs = Directory.GetDirectories(root).Where(d => !System.Text.RegularExpressions.Regex.IsMatch(Path.GetFileName(d), @"^(games|jeux|recomps|apps|logs?|config|cache|data|runtimes?|resources|temp|tmp|updates?|assets|libs?|plugins?|\.[^\\]*)$", System.Text.RegularExpressions.RegexOptions.IgnoreCase)).ToArray();
             LogAdd($"Recompilés : {subDirs.Length} sous-dossier(s) et {Directory.GetFiles(root, "*.exe").Length} .exe dans {root}.");
             // des .exe posés directement dans le dossier : chacun est un jeu
             foreach (var f in Directory.EnumerateFiles(root, "*.exe").Where(f => !RecompNotAGame(f)))
             {
                 if (known.Any(t => t.Equals(f, StringComparison.OrdinalIgnoreCase))) continue;
                 var fname = AbanCleanName(RecompCleanName(Path.GetFileNameWithoutExtension(f)) + ".x");
-                var okf = await AbanRegisterAsync(fname, f, false, Path.GetFileNameWithoutExtension(f), "Recompilés");
+                var okf = await AbanRegisterAsync(fname, f, false, Path.GetFileNameWithoutExtension(f), "Recompilation");
                 LogAdd($"Recompilés : {Path.GetFileName(f)} → « {fname} » : " + (okf ? "ajouté" : "non ajouté"));
                 if (okf) added++;
             }
@@ -109,19 +144,19 @@ public partial class MainWindow
                     int moved = 0;
                     await Dispatcher.InvokeAsync(() =>
                     {
-                        var rcol = NewCollection("Recompilés"); if (rcol == null) return;
+                        var rcol = NewCollection("Recompilation"); if (rcol == null) return;
                         var toAdd = have.Where(g => !rcol.Games.Any(x => x.Id == g.Id)).ToList();
                         if (toAdd.Count == 0) return;
                         foreach (var ac in colStore.Collections.Where(c => c.Name.Trim().Equals("Abandonware", StringComparison.OrdinalIgnoreCase))) ac.Games.RemoveAll(x => toAdd.Any(g => g.Id == x.Id));
                         BulkAddToCollection(rcol, toAdd); colStore.Save(); BuildColList(); BuildLibPlats(); RefreshLibrary(); moved = toAdd.Count;
                     });
-                    LogAdd($"Recompilés : « {Path.GetFileName(d)} » est déjà dans la bibliothèque ({have.Count} jeu(x))" + (moved > 0 ? ", rangé dans « Recompilés »." : "."));
+                    LogAdd($"Recompilés : « {Path.GetFileName(d)} » est déjà dans la bibliothèque ({have.Count} jeu(x))" + (moved > 0 ? ", rangé dans « Recompilation »." : "."));
                     added += moved; continue;
                 }
                 var exe = await Task.Run(() => AbanPickExe(d));
                 if (exe == null || RecompNotAGame(exe)) { LogAdd($"Recompilés : aucun jeu (.exe) dans « {Path.GetFileName(d)} »."); continue; }
                 var name = AbanCleanName(RecompCleanName(Path.GetFileName(d)) + ".x");
-                var okd = await AbanRegisterAsync(name, exe, false, Path.GetFileName(d), "Recompilés");
+                var okd = await AbanRegisterAsync(name, exe, false, Path.GetFileName(d), "Recompilation");
                 LogAdd($"Recompilés : « {Path.GetFileName(d)} » → {Path.GetFileName(exe)} → « {name} » : " + (okd ? "ajouté" : "non ajouté (déjà présent ou refusé)"));
                 if (okd) added++;
             }
