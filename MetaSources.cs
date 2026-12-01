@@ -346,12 +346,25 @@ public static class MetaSources
         return res;
     }
 
+    public static string RawgError = "";          // dernière erreur RAWG (affichée dans la fenêtre de recherche)
+
+    static async Task<string> RawgGetAsync(HttpClient http, string url)
+    {
+        using var req = new HttpRequestMessage(HttpMethod.Get, url);
+        req.Headers.TryAddWithoutValidation("User-Agent", "Sanctuary/1.0");
+        using var r = await http.SendAsync(req);
+        var body = await r.Content.ReadAsStringAsync();
+        if (!r.IsSuccessStatusCode) throw new Exception("RAWG HTTP " + (int)r.StatusCode + (r.StatusCode is System.Net.HttpStatusCode.Unauthorized or System.Net.HttpStatusCode.Forbidden ? " : clé RAWG refusée, vérifie-la dans Paramètres" : "") + " " + (body.Length > 120 ? body.Substring(0, 120) : body));
+        return body;
+    }
+
     static async Task RawgSearchAsync(HttpClient http, string query, string key, List<MetaHit> res, Action<string> log)
     {
-        if (string.IsNullOrWhiteSpace(key)) { log?.Invoke("RAWG : aucune clé (Paramètres > Clés et services)"); return; }
+        RawgError = "";
+        if (string.IsNullOrWhiteSpace(key)) { RawgError = "aucune clé RAWG (Paramètres > Clés et services)"; log?.Invoke("RAWG : " + RawgError); return; }
         try
         {
-            var js = await GetAsync(http, "https://api.rawg.io/api/games?key=" + Uri.EscapeDataString(key.Trim()) + "&page_size=10&search=" + Uri.EscapeDataString(query));
+            var js = await RawgGetAsync(http, "https://api.rawg.io/api/games?key=" + Uri.EscapeDataString(key.Trim()) + "&page_size=10&search=" + Uri.EscapeDataString(query));
             if (js != null && JsonNode.Parse(js)?["results"] is JsonArray arr)
                 foreach (var it in arr)
                 {
@@ -362,12 +375,12 @@ public static class MetaSources
                     res.Add(new MetaHit { Source = "RAWG", Title = it["name"]?.ToString() ?? "?", Year = rel.Length >= 4 ? rel.Substring(0, 4) : "", Image = it["background_image"]?.ToString(), PlatformsText = string.Join(", ", plats.Take(6)), RawgId = id });
                 }
         }
-        catch (Exception ex) { log?.Invoke("RAWG (recherche) : " + ex.Message); }
+        catch (Exception ex) { RawgError = ex.Message; log?.Invoke("RAWG (recherche) : " + ex.Message); }
     }
 
     static async Task<WebMeta> RawgDetailAsync(HttpClient http, MetaHit h, string key)
     {
-        var js = await GetAsync(http, "https://api.rawg.io/api/games/" + h.RawgId + "?key=" + Uri.EscapeDataString((key ?? "").Trim()));
+        var js = await RawgGetAsync(http, "https://api.rawg.io/api/games/" + h.RawgId + "?key=" + Uri.EscapeDataString((key ?? "").Trim()));
         if (js == null) return null;
         var n = JsonNode.Parse(js); if (n == null) return null;
         var m = new WebMeta { Source = "RAWG", Description = n["description_raw"]?.ToString(), English = true, Image = n["background_image"]?.ToString() };

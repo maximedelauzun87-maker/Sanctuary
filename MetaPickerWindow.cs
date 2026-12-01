@@ -83,7 +83,7 @@ public class MetaPickerWindow : Window
                 Grid.SetColumn(t, 1); g.Children.Add(t);
                 list.Items.Add(g);
             }
-            if (hits.Count == 0 && SiteKey() is "rawg" or "all" && string.IsNullOrWhiteSpace(main.Cfg.RawgKey) && SiteKey() == "rawg") info.Text = "RAWG : ajoute ta clé gratuite dans Paramètres > Clés et services (rawg.io/apidocs).";
+            if (!string.IsNullOrEmpty(MetaSources.RawgError) && SiteKey() is "rawg" or "all" && (hits.Count == 0 || SiteKey() == "rawg")) info.Text = "⚠ " + MetaSources.RawgError;
             else if (hits.Count == 0) info.Text = "Aucun résultat pour « " + q + " ». Essaie un nom plus court" + (string.IsNullOrWhiteSpace(main.Cfg.IgdbId) ? " (ou ajoute une clé IGDB dans Paramètres pour plus de résultats)." : ".");
             else { info.Text = hits.Count + " résultat(s). Double-clique sur le bon."; list.SelectedIndex = 0; }
         }
