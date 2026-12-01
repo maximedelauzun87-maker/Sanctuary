@@ -681,7 +681,7 @@
                 <Border Height="1" Background="{StaticResource LineBrush}" Margin="0,4,0,0"/>
 
                 <TextBlock Text="Recompilation" Style="{StaticResource SubTitle}" Margin="0,12,0,2"/>
-                <TextBlock Style="{StaticResource Hint}" Text="Portages PC faits par des fans : un sous-dossier par jeu, avec son .exe. Détectés au démarrage et rangés dans la plateforme « Recompilation » de la section PC."/>
+                <TextBlock Style="{StaticResource Hint}" Text="Portages PC faits par des fans : un sous-dossier par jeu, avec son .exe. Détectés au démarrage et rangés dans la plateforme « Recompilation » de la bibliothèque (filtre Recompilation)."/>
                 <TextBlock Text="Dossier de Recompilation" Margin="0,6,0,0"/>
                 <DockPanel Margin="0,2,0,4"><Button DockPanel.Dock="Right" Content="📁  Choisir…" Click="RecompBrowse_Click" Padding="12,5" Margin="6,0,0,0"/><TextBox x:Name="RecompDirBox" ToolTip="Vide = F:\Recompilation" TextChanged="RecompDir_Changed"/></DockPanel>
                 <CheckBox x:Name="RecompLauncherAutoCheck" Content="Lancer RecompLauncher avec Sanctuary (réduit)" Margin="0,2,0,6" Checked="RecompAuto_Changed" Unchecked="RecompAuto_Changed"/>

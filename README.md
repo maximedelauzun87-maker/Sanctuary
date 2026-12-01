@@ -21,7 +21,7 @@ Tout est automatique : aucune manipulation de fichiers n'est demandée en dehors
 
 ## Bibliothèque
 
-- **Filtres épurés** en haut : **Tous · PC · Consoles · Émulation** (pastilles arrondies avec compteur). Un clic sur un groupe affiche directement dessous ses plateformes (Steam, Epic, GOG… / PlayStation, Switch… / RPCS3, DuckStation, PCSX2…) ; un clic sur une plateforme filtre, un second retire le filtre.
+- **Filtres épurés** en haut : **Tous · PC · Consoles · Émulation · Recompilation** (pastilles arrondies avec compteur). Un clic sur un groupe affiche directement dessous ses plateformes (Steam, Epic, GOG… / PlayStation, Switch… / RPCS3, DuckStation, PCSX2…) ; un clic sur une plateforme filtre, un second retire le filtre.
 - **Émulation** : RPCS3 (PS3), **DuckStation** (PS1), **PCSX2** (PS2), PSP, SNES, Wii… ; les jeux sont détectés dans vos dossiers de ROM/ISO et portent le nom de l'émulateur. Un jeu n'est classé « Émulation » que si le nom **et** la plateforme correspondent (pas de doublon avec la version PS4, par exemple).
 - Tri (nom, ajout, sortie, statut, ma note, note IGDB), barre de lettres #, A-Z, filtres enregistrables (« Mes filtres »), statuts (Pas joué, Liste de souhaits, Joué, Terminé, En cours…), classement avec numéros sur les jaquettes.
 - **Plateformes** : plus de page « Collections » ; chaque plateforme/boutique est un onglet de la bibliothèque, tenu à jour automatiquement. Dans la fiche d'un jeu, le bloc **Plateforme du jeu** permet de choisir sur quelle(s) plateforme(s) il est (la collection « RPCS3 » reflète exactement les jeux de l'émulateur).
@@ -58,7 +58,7 @@ Dossier de RPCS3 (celui qui contient `dev_hdd0`) à indiquer dans Paramètres. L
 
 ## Recompilation
 
-La plateforme **Recompilation** de ta bibliothèque est rangée dans la section **PC** et regroupe tes portages PC faits par des fans à partir de jeux console. Laisse RecompLauncher les installer dans **`F:\Recompilation`** (dossier et sous-dossier « Games » parcourus, un sous-dossier par jeu avec son `.exe`) : Sanctuary les détecte au démarrage et les ajoute avec leur jaquette IGDB. **RecompLauncher**, s'il est dans ce dossier, est lancé (réduit) avec Sanctuary. Dossier, lancement automatique et détection à la main : **Paramètres > Launchers > Recompilation**.
+La plateforme **Recompilation** de ta bibliothèque a son propre filtre **Recompilation**, à côté de PC, Consoles et Émulation, et regroupe tes portages PC faits par des fans à partir de jeux console. Laisse RecompLauncher les installer dans **`F:\Recompilation`** (dossier et sous-dossier « Games » parcourus, un sous-dossier par jeu avec son `.exe`) : Sanctuary les détecte au démarrage et les ajoute avec leur jaquette IGDB. **RecompLauncher**, s'il est dans ce dossier, est lancé (réduit) avec Sanctuary. Dossier, lancement automatique et détection à la main : **Paramètres > Launchers > Recompilation**.
 
 ## Big Picture (manette)
 
