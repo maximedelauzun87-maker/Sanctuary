@@ -38,7 +38,7 @@ public class MetaPickerWindow : Window
         DockPanel.SetDock(go, Dock.Right); top.Children.Add(go); DockPanel.SetDock(site, Dock.Right); top.Children.Add(site); top.Children.Add(query);
 
         info.Margin = new Thickness(14, 0, 14, 8); info.FontSize = 12; info.TextWrapping = TextWrapping.Wrap;
-        info.Text = "Tape le nom du jeu puis Entrée. Double-clique sur le bon résultat pour reprendre sa description, ses genres, sa date et sa jaquette.";
+        info.Text = "Tape le nom du jeu (ou colle l'adresse de sa fiche : Steam, RAWG, IGDB…) puis Entrée. Double-clique sur le bon résultat pour reprendre sa description, ses genres, sa date et sa jaquette.";
         info.SetResourceReference(TextBlock.ForegroundProperty, "MutedBrush");
 
         list.Margin = new Thickness(14, 0, 14, 14); list.HorizontalContentAlignment = HorizontalAlignment.Stretch;
@@ -65,7 +65,9 @@ public class MetaPickerWindow : Window
         info.Text = "Recherche en cours…"; list.Items.Clear();
         try
         {
-            hits = await MetaSources.SearchAsync(main.Igdb.Http, q, main.Cfg.IgdbId, main.Cfg.IgdbSecret, main.LogAdd, SiteKey(), main.Cfg.RawgKey);
+            hits = q.StartsWith("http", StringComparison.OrdinalIgnoreCase)
+                ? await MetaSources.FromUrlAsync(main.Igdb.Http, q, main.Cfg.IgdbId, main.Cfg.IgdbSecret, main.Cfg.RawgKey, main.LogAdd)
+                : await MetaSources.SearchAsync(main.Igdb.Http, q, main.Cfg.IgdbId, main.Cfg.IgdbSecret, main.LogAdd, SiteKey(), main.Cfg.RawgKey);
             foreach (var h in hits)
             {
                 var g = new Grid { Margin = new Thickness(4) };

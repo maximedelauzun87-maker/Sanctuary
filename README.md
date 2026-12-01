@@ -104,4 +104,4 @@ Métadonnées fournies par IGDB (igdb.com).
 
 
 ## Site de métadonnées par jeu
-Dans l'éditeur de métadonnées d'un jeu, **Chercher par nom** propose un sélecteur de site : Tous / IGDB / Steam / **RAWG**. RAWG demande une clé gratuite (rawg.io/apidocs) à coller dans **Paramètres > Clés et services**. Le dernier choix est mémorisé.
+Dans l'éditeur de métadonnées d'un jeu, **Chercher par nom** propose un sélecteur de site : Tous / IGDB / Steam / **RAWG**. RAWG demande une clé gratuite (rawg.io/apidocs) à coller dans **Paramètres > Clés et services**. Le dernier choix est mémorisé. Tu peux aussi **coller l'adresse de la fiche d'un jeu** (Steam, RAWG, IGDB, ou toute page avec titre, description et image) à la place du nom.

@@ -346,6 +346,53 @@ public static class MetaSources
         return res;
     }
 
+    /// <summary>Adresse de la fiche d'un jeu (Steam, RAWG, IGDB, ou n'importe quelle page avec titre / description / image) : renvoie le jeu correspondant.</summary>
+    public static async Task<List<MetaHit>> FromUrlAsync(HttpClient http, string url, string igdbId, string igdbSecret, string rawgKey, Action<string> log = null)
+    {
+        var res = new List<MetaHit>();
+        url = (url ?? "").Trim();
+        if (!Uri.TryCreate(url, UriKind.Absolute, out var u) || (u.Scheme != "http" && u.Scheme != "https")) return res;
+        var host = u.Host.ToLowerInvariant();
+        try
+        {
+            var st = Regex.Match(u.AbsolutePath, @"/app/(\d+)");
+            if (host.Contains("steampowered.com") && st.Success)
+            {
+                int app = int.Parse(st.Groups[1].Value);
+                var m = await SteamAsync(http, new Game { Name = "", SteamApp = app });
+                if (m != null) { m.Platforms.Add("PC"); var t = Regex.Match(u.AbsolutePath, @"/app/\d+/([^/]+)"); res.Add(new MetaHit { Source = "Steam", Title = t.Success ? t.Groups[1].Value.Replace('_', ' ') : "Steam " + app, PlatformsText = "PC (Steam)", SteamApp = app, Meta = m }); return res; }
+            }
+            var rg = Regex.Match(u.AbsolutePath, @"/games/([^/?#]+)");
+            if (host.Contains("rawg.io") && rg.Success && !string.IsNullOrWhiteSpace(rawgKey))
+            {
+                var js = await RawgGetAsync(http, "https://api.rawg.io/api/games/" + Uri.EscapeDataString(rg.Groups[1].Value) + "?key=" + Uri.EscapeDataString(rawgKey.Trim()));
+                var n = JsonNode.Parse(js);
+                int id = n?["id"]?.GetValue<int>() ?? 0;
+                if (id > 0) { res.Add(new MetaHit { Source = "RAWG", Title = n["name"]?.ToString() ?? "?", Year = (n["released"]?.ToString() ?? "").Length >= 4 ? n["released"].ToString().Substring(0, 4) : "", Image = n["background_image"]?.ToString(), RawgId = id }); return res; }
+            }
+            if (host.Contains("igdb.com") && rg.Success)
+            {
+                var hits = await SearchAsync(http, rg.Groups[1].Value.Replace('-', ' '), igdbId, igdbSecret, log, "igdb", "");
+                if (hits.Count > 0) { res.AddRange(hits.Take(5)); return res; }
+            }
+            // autre site : titre, description et image de la page (balises Open Graph)
+            var html = await GetAsync(http, url);
+            if (html != null)
+            {
+                string Og(string p) { var mm = Regex.Match(html, "<meta[^>]+(?:property|name)=[\"']" + p + "[\"'][^>]*content=[\"']([^\"']*)[\"']", RegexOptions.IgnoreCase); if (!mm.Success) mm = Regex.Match(html, "<meta[^>]+content=[\"']([^\"']*)[\"'][^>]*(?:property|name)=[\"']" + p + "[\"']", RegexOptions.IgnoreCase); return mm.Success ? System.Net.WebUtility.HtmlDecode(mm.Groups[1].Value).Trim() : ""; }
+                var title = Og("og:title"); if (title.Length == 0) { var tm = Regex.Match(html, "<title[^>]*>(.*?)</title>", RegexOptions.IgnoreCase | RegexOptions.Singleline); if (tm.Success) title = System.Net.WebUtility.HtmlDecode(tm.Groups[1].Value).Trim(); }
+                title = Regex.Replace(title, @"\s*[\-|–—·:]\s*(Steam|GOG\.com|IGDB|RAWG|Epic Games Store|Wikipedia|Wikipédia).*$", "", RegexOptions.IgnoreCase);
+                if (title.Length > 0)
+                {
+                    var wm = new WebMeta { Source = host, Description = Og("og:description"), Image = Og("og:image") };
+                    res.Add(new MetaHit { Source = host, Title = title, Image = wm.Image, Meta = wm });
+                }
+            }
+        }
+        catch (Exception ex) { log?.Invoke("Adresse de fiche : " + ex.Message); RawgError = host.Contains("rawg") ? ex.Message : RawgError; }
+        return res;
+    }
+
     public static string RawgError = "";          // dernière erreur RAWG (affichée dans la fenêtre de recherche)
 
     static async Task<string> RawgGetAsync(HttpClient http, string url)

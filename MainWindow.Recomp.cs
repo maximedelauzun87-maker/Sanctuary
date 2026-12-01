@@ -132,12 +132,12 @@ public partial class MainWindow
             // ancienne plateforme « Recompilation » : renommée « Recompilation »
             await Dispatcher.InvokeAsync(() =>          // accès aux collections : toujours depuis le thread de l'interface
             {
-            var oldCol = colStore.Collections.FirstOrDefault(c => c.Name.Trim().Equals("Recompilation", StringComparison.OrdinalIgnoreCase));
-            if (oldCol != null)
+            var olds = colStore.Collections.Where(c => System.Text.RegularExpressions.Regex.IsMatch(c.Name.Trim(), @"^recomp(il[ée]s?)?$", System.Text.RegularExpressions.RegexOptions.IgnoreCase)).ToList();          // anciens noms : « Recomp », « Recompilés »
+            if (olds.Count > 0)
             {
                 var newCol = colStore.Collections.FirstOrDefault(c => c.Name.Trim().Equals("Recompilation", StringComparison.OrdinalIgnoreCase));
-                if (newCol == null) oldCol.Name = "Recompilation";
-                else { foreach (var og in oldCol.Games) if (!newCol.Games.Any(x => x.Id == og.Id)) newCol.Games.Add(og); colStore.Collections.Remove(oldCol); }
+                if (newCol == null) { olds[0].Name = "Recompilation"; newCol = olds[0]; olds.RemoveAt(0); }
+                foreach (var oc in olds) { foreach (var og in oc.Games) if (!newCol.Games.Any(x => x.Id == og.Id)) newCol.Games.Add(og); colStore.Collections.Remove(oc); }
                 colStore.Save(); BuildColList(); BuildLibPlats(); RefreshLibrary();
             }
             });
