@@ -680,6 +680,17 @@
                 <Button Content="🔍  Détecter mes jeux abandonware (.exe)" Click="AbanScan_Click" Padding="14,7" HorizontalAlignment="Left" Margin="0,2,0,6" ToolTip="Parcourt le dossier des jeux, trouve l'exécutable de chaque jeu et l'ajoute à la bibliothèque"/>
                 <Border Height="1" Background="{StaticResource LineBrush}" Margin="0,4,0,0"/>
 
+                <TextBlock Text="Jeux recompilés" Style="{StaticResource SubTitle}" Margin="0,12,0,2"/>
+                <TextBlock Style="{StaticResource Hint}" Text="Portages PC faits par des fans : un sous-dossier par jeu, avec son .exe. Détectés au démarrage et rangés dans la plateforme « Recompilés » de la bibliothèque (Jeux PC)."/>
+                <TextBlock Text="Dossier de mes jeux recompilés" Margin="0,6,0,0"/>
+                <DockPanel Margin="0,2,0,4"><Button DockPanel.Dock="Right" Content="📁  Choisir…" Click="RecompBrowse_Click" Padding="12,5" Margin="6,0,0,0"/><TextBox x:Name="RecompDirBox" ToolTip="Vide = F:\Recompilés" TextChanged="RecompDir_Changed"/></DockPanel>
+                <CheckBox x:Name="RecompLauncherAutoCheck" Content="Lancer RecompLauncher avec Sanctuary (réduit)" Margin="0,2,0,6" Checked="RecompAuto_Changed" Unchecked="RecompAuto_Changed"/>
+                <WrapPanel Margin="0,2,0,6">
+                  <Button Content="🔍  Détecter mes jeux recompilés (.exe)" Click="RecompScan_Click" Padding="14,7" Margin="0,0,8,0" ToolTip="Parcourt le dossier, trouve l'exécutable de chaque jeu et l'ajoute à la bibliothèque"/>
+                  <Button Content="🚀  Ouvrir RecompLauncher" Click="RecompLauncher_Click" Padding="14,7"/>
+                </WrapPanel>
+                <Border Height="1" Background="{StaticResource LineBrush}" Margin="0,4,0,0"/>
+
                 <TextBlock Text="Xbox PC" Style="{StaticResource SubTitle}" Margin="0,12,0,2"/>
                 <TextBlock Style="{StaticResource Hint}" Text="Jeux installés détectés automatiquement. Pour les autres, coche-les dans la liste, une seule fois."/>
                 <WrapPanel Margin="0,4,0,4">
