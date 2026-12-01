@@ -240,6 +240,8 @@ public class Config
     [JsonPropertyName("sgdb_first")] public bool SgdbFirst { get; set; } = true;
     [JsonPropertyName("igdb_id")] public string IgdbId { get; set; } = "";
     [JsonPropertyName("igdb_secret")] public string IgdbSecret { get; set; } = "";
+    [JsonPropertyName("rawg_key")] public string RawgKey { get; set; } = "";
+    [JsonPropertyName("meta_site")] public string MetaSite { get; set; } = "all";
     [JsonPropertyName("igdb_first")] public bool IgdbFirst { get; set; } = true;
     [JsonPropertyName("excluded")] public List<string> Excluded { get; set; } = new();      // liste d'exclusion : jamais (ré)importés
     [JsonPropertyName("gogdl_path")] public string GogdlPath { get; set; } = "";

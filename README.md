@@ -58,7 +58,7 @@ Dossier de RPCS3 (celui qui contient `dev_hdd0`) à indiquer dans Paramètres. L
 
 ## Jeux recompilés
 
-La plateforme **Recompilés** de ta bibliothèque (🖥 Jeux PC) regroupe tes portages PC faits par des fans à partir de jeux console. Range-les dans **`F:\Recompilés`** (un sous-dossier par jeu, avec son `.exe`) : Sanctuary les détecte au démarrage et les ajoute avec leur jaquette IGDB. **RecompLauncher**, s'il est dans ce dossier, est lancé (réduit) avec Sanctuary. Dossier, lancement automatique et détection à la main : **Paramètres > Launchers > Jeux recompilés**.
+La plateforme **Recompilés** de ta bibliothèque a son propre groupe **🛠 Recompilation**, à côté de Jeux PC, Consoles et Émulation, et regroupe tes portages PC faits par des fans à partir de jeux console. Range-les dans **`F:\Recompilés`** (un sous-dossier par jeu, avec son `.exe`) : Sanctuary les détecte au démarrage et les ajoute avec leur jaquette IGDB. **RecompLauncher**, s'il est dans ce dossier, est lancé (réduit) avec Sanctuary. Dossier, lancement automatique et détection à la main : **Paramètres > Launchers > Jeux recompilés**.
 
 ## Big Picture (manette)
 
@@ -101,3 +101,7 @@ L'application est une classe partielle `MainWindow` répartie en `MainWindow.<Su
 4. Une branche par fonctionnalité, puis une « pull request ».
 
 Métadonnées fournies par IGDB (igdb.com).
+
+
+## Site de métadonnées par jeu
+Dans l'éditeur de métadonnées d'un jeu, **Chercher par nom** propose un sélecteur de site : Tous / IGDB / Steam / **RAWG**. RAWG demande une clé gratuite (rawg.io/apidocs) à coller dans **Paramètres > Clés et services**. Le dernier choix est mémorisé.

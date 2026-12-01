@@ -718,6 +718,8 @@
                 <TextBox x:Name="IgdbIdBox"/>
                 <TextBlock Text="Client Secret" Style="{StaticResource Hint}" Margin="0,6,0,2"/>
                 <TextBox x:Name="IgdbSecretBox"/>
+                <TextBlock Text="Clé RAWG (recherche de métadonnées par jeu, gratuite sur rawg.io/apidocs)" Style="{StaticResource Hint}" Margin="0,8,0,2"/>
+                <TextBox x:Name="RawgKeyBox"/>
                 <CheckBox x:Name="IgdbFirstCheck" Content="Utiliser IGDB en priorité pour les jaquettes" Margin="0,8,0,0"/>
                 <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
                   <Button Content="Tester les identifiants" Click="IgdbTest_Click"/>

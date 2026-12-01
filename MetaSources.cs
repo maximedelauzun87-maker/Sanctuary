@@ -25,6 +25,7 @@ public class MetaHit
     public string Source, Title, Image, Year, PlatformsText;
     public WebMeta Meta;            // déjà complet (IGDB)
     public int SteamApp;            // à compléter via Steam
+    public int RawgId;                  // à compléter via RAWG
     public int IgdbGameId;              // à compléter via IGDB
 }
 
@@ -281,12 +282,14 @@ public static class MetaSources
     }
 
     /// <summary>Cherche des jeux par nom (IGDB si clé, sinon/et Steam) : titre, plateformes, année, jaquette.</summary>
-    public static async Task<List<MetaHit>> SearchAsync(HttpClient http, string query, string igdbId, string igdbSecret, Action<string> log = null)
+    public static async Task<List<MetaHit>> SearchAsync(HttpClient http, string query, string igdbId, string igdbSecret, Action<string> log = null, string site = "all", string rawgKey = "")
     {
         var res = new List<MetaHit>();
         query = (query ?? "").Replace("\"", "").Trim();
         if (query.Length == 0) return res;
-        if (!string.IsNullOrWhiteSpace(igdbId) && !string.IsNullOrWhiteSpace(igdbSecret))
+        site = (site ?? "all").ToLowerInvariant();
+        if (site is "all" or "rawg") await RawgSearchAsync(http, query, rawgKey, res, log);
+        if (site is "all" or "igdb" && !string.IsNullOrWhiteSpace(igdbId) && !string.IsNullOrWhiteSpace(igdbSecret))
         {
             try
             {
@@ -328,7 +331,7 @@ public static class MetaSources
             }
             catch (Exception ex) { log?.Invoke("IGDB (recherche) : " + ex.Message); }
         }
-        try
+        if (site is "all" or "steam") try
         {
             var js = await GetAsync(http, "https://store.steampowered.com/api/storesearch/?l=french&cc=fr&term=" + Uri.EscapeDataString(query));
             if (js != null && JsonNode.Parse(js)?["items"] is JsonArray items)
@@ -343,10 +346,44 @@ public static class MetaSources
         return res;
     }
 
+    static async Task RawgSearchAsync(HttpClient http, string query, string key, List<MetaHit> res, Action<string> log)
+    {
+        if (string.IsNullOrWhiteSpace(key)) { log?.Invoke("RAWG : aucune clé (Paramètres > Clés et services)"); return; }
+        try
+        {
+            var js = await GetAsync(http, "https://api.rawg.io/api/games?key=" + Uri.EscapeDataString(key.Trim()) + "&page_size=10&search=" + Uri.EscapeDataString(query));
+            if (js != null && JsonNode.Parse(js)?["results"] is JsonArray arr)
+                foreach (var it in arr)
+                {
+                    int id = it?["id"]?.GetValue<int>() ?? 0; if (id == 0) continue;
+                    var plats = new List<string>();
+                    if (it["platforms"] is JsonArray pa) foreach (var x in pa) { var t = x?["platform"]?["name"]?.ToString(); if (!string.IsNullOrEmpty(t)) plats.Add(t); }
+                    var rel = it["released"]?.ToString() ?? "";
+                    res.Add(new MetaHit { Source = "RAWG", Title = it["name"]?.ToString() ?? "?", Year = rel.Length >= 4 ? rel.Substring(0, 4) : "", Image = it["background_image"]?.ToString(), PlatformsText = string.Join(", ", plats.Take(6)), RawgId = id });
+                }
+        }
+        catch (Exception ex) { log?.Invoke("RAWG (recherche) : " + ex.Message); }
+    }
+
+    static async Task<WebMeta> RawgDetailAsync(HttpClient http, MetaHit h, string key)
+    {
+        var js = await GetAsync(http, "https://api.rawg.io/api/games/" + h.RawgId + "?key=" + Uri.EscapeDataString((key ?? "").Trim()));
+        if (js == null) return null;
+        var n = JsonNode.Parse(js); if (n == null) return null;
+        var m = new WebMeta { Source = "RAWG", Description = n["description_raw"]?.ToString(), English = true, Image = n["background_image"]?.ToString() };
+        if (DateTime.TryParse(n["released"]?.ToString(), System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var d)) m.Released = d.ToString("dd/MM/yyyy");
+        if (n["genres"] is JsonArray ga) foreach (var x in ga) { var t = x?["name"]?.ToString(); if (!string.IsNullOrEmpty(t)) m.Genres.Add(t); }
+        if (n["platforms"] is JsonArray pa) foreach (var x in pa) { var t = x?["platform"]?["name"]?.ToString(); if (!string.IsNullOrEmpty(t)) m.Platforms.Add(t); }
+        if (n["developers"] is JsonArray da) m.Developer = string.Join(", ", da.Select(x => x?["name"]?.ToString()).Where(t => !string.IsNullOrEmpty(t)));
+        if (n["publishers"] is JsonArray pu) m.Publisher = string.Join(", ", pu.Select(x => x?["name"]?.ToString()).Where(t => !string.IsNullOrEmpty(t)));
+        return m;
+    }
+
     /// <summary>Complète la fiche d'un résultat choisi (Steam : appdetails en français).</summary>
-    public static async Task<WebMeta> ResolveAsync(HttpClient http, MetaHit h)
+    public static async Task<WebMeta> ResolveAsync(HttpClient http, MetaHit h, string rawgKey = "")
     {
         if (h.Meta != null) return h.Meta;
+        if (h.RawgId > 0) return await RawgDetailAsync(http, h, rawgKey);
         if (h.SteamApp > 0)
         {
             var m = await SteamAsync(http, new Game { Name = h.Title, SteamApp = h.SteamApp });

@@ -154,6 +154,7 @@ public partial class MainWindow : Window
         XblKeyBox.LostFocus += (_, _) => { cfg.XblKey = XblKeyBox.Text.Trim(); cfg.Save(); };
         IgdbIdBox.LostFocus += (_, _) => SaveIgdb(); IgdbSecretBox.LostFocus += (_, _) => SaveIgdb();
         IgdbFirstCheck.Click += (_, _) => SaveIgdb();
+        RawgKeyBox.Text = cfg.RawgKey; RawgKeyBox.LostFocus += (_, _) => { cfg.RawgKey = RawgKeyBox.Text.Trim(); cfg.Save(); };
         DeeplBox.Text = cfg.DeeplKey;
         SgdbFirstCheck.IsChecked = cfg.SgdbFirst;
         ExoBox.Text = cfg.ExophaseUser;
@@ -842,13 +843,13 @@ public partial class MainWindow : Window
     {
         List<Game> mine; lock (lib.Lock) mine = lib.Games.Values.Where(g => !g.Hidden && g.Status != "toplay").ToList();
         if (mine.Count == 0) return false;
-        if (colStore.Collections.Any(c => c.Games.Count > 0 && FamilyOf(c.Name) != "PC")) return false;
+        if (colStore.Collections.Any(c => c.Games.Count > 0 && FamilyOf(c.Name) is not ("PC" or "Recompilation"))) return false;
         return mine.All(g => g.Platforms.Count == 0 || IsPc(g));
     }
 
     void BuildGroupChips()
     {
-        foreach (var key in new[] { "any", "pc", "console", "emu" })
+        foreach (var key in new[] { "any", "pc", "console", "emu", "recomp" })
         {
             var chip = new Border
             {
@@ -1160,20 +1161,21 @@ public partial class MainWindow : Window
 
         // PC / Consoles : sans la liste de souhaits (sauf quand on la consulte)
         // PC / console : d'après mes collections (Steam, Epic… = PC ; PlayStation, Switch, RPCS3… = consoles) ; sans collection, d'après les plateformes
-        var inPc = new HashSet<int>(); var inCon = new HashSet<int>(); var inEmu = new HashSet<int>(); var emuColl = new HashSet<int>(); var inSub = new HashSet<int>();
+        var inPc = new HashSet<int>(); var inCon = new HashSet<int>(); var inEmu = new HashSet<int>(); var emuColl = new HashSet<int>(); var inSub = new HashSet<int>(); var inRec = new HashSet<int>();
         foreach (var c in colStore.Collections)
         {
             if (PlatformIcons.KeyOf(c.Name) == "pad") continue;
             var fam = FamilyOf(c.Name);
             if (fam == "Abonnement") foreach (var x in c.Games) inSub.Add(x.Id);
+            else if (fam == "Recompilation") foreach (var x in c.Games) inRec.Add(x.Id);
             else if (fam == "PC") foreach (var x in c.Games) inPc.Add(x.Id);
             else if (IsEmuName(c.Name)) foreach (var x in c.Games) inEmu.Add(x.Id);
             else if (fam != "Autres") foreach (var x in c.Games) inCon.Add(x.Id);
         }
         var detected = EmuDetectedGames();          // émulation = uniquement les jeux détectés (RPCS3 + ROM PS1 / PS2 / PSP / SNES / Wii)
         foreach (var dg in detected) inEmu.Add(dg.Id);
-        bool IsPcG(Game g) => inPc.Contains(g.Id) || (!inCon.Contains(g.Id) && !inEmu.Contains(g.Id) && !emuColl.Contains(g.Id) && IsPc(g));
-        bool IsConG(Game g) => inCon.Contains(g.Id) || (!inPc.Contains(g.Id) && !inEmu.Contains(g.Id) && !emuColl.Contains(g.Id) && !IsPc(g));
+        bool IsPcG(Game g) => !inRec.Contains(g.Id) && (inPc.Contains(g.Id) || (!inCon.Contains(g.Id) && !inEmu.Contains(g.Id) && !emuColl.Contains(g.Id) && IsPc(g)));
+        bool IsConG(Game g) => !inRec.Contains(g.Id) && (inCon.Contains(g.Id) || (!inPc.Contains(g.Id) && !inEmu.Contains(g.Id) && !emuColl.Contains(g.Id) && !IsPc(g)));
         var emuPlat = new Dictionary<string, HashSet<string>>();
         foreach (var x in detected) { var k0 = NormName(x.Name); if (!emuPlat.TryGetValue(k0, out var hs)) emuPlat[k0] = hs = new HashSet<string>(); foreach (var p0 in x.Platforms ?? new List<string>()) hs.Add(p0); }
         // même nom ET même plateforme (sinon « Shadow of the Colossus » PS4 / PS2 / PS3 se mélangeaient et la jaquette apparaissait en double)
@@ -1196,7 +1198,7 @@ public partial class MainWindow : Window
         var pcN = counted.Count(IsPcG);
         foreach (var (key, chip) in groupChips)
         {
-            var label = key == "pc" ? $"Jeux PC · {pcN}" : key == "sub" ? $"⭐  Abonnements · {counted.Count(g => inSub.Contains(g.Id)) + subExtra.Count}" : key == "console" ? $"Jeux Consoles · {counted.Count(g => IsConG(g) && !IsEmuG(g))}" : key == "emu" ? $"Émulation · {counted.Count(IsEmuG) + emuExtra.Count}" : $"Tous · {counted.Count}";
+            var label = key == "pc" ? $"Jeux PC · {pcN}" : key == "sub" ? $"⭐  Abonnements · {counted.Count(g => inSub.Contains(g.Id)) + subExtra.Count}" : key == "console" ? $"Jeux Consoles · {counted.Count(g => IsConG(g) && !IsEmuG(g))}" : key == "recomp" ? $"🛠  Recompilation · {counted.Count(g => inRec.Contains(g.Id))}" : key == "emu" ? $"Émulation · {counted.Count(IsEmuG) + emuExtra.Count}" : $"Tous · {counted.Count}";
             ((TextBlock)chip.Child).Text = label;
             chip.Background = key == libGroup ? Res("AccentBrush") : Res("CardBrush");
             chip.BorderBrush = Brushes.Transparent;
@@ -1214,7 +1216,7 @@ public partial class MainWindow : Window
         LibGroups.Visibility = Visibility.Visible;
         var curPlatName = FPlat.SelectedIndex > 0 ? FPlat.SelectedItem as string : null;
         foreach (var c in colStore.Collections.Where(c => PlatformIcons.KeyOf(c.Name) != "pad")
-                     .Where(c => { var f = FamilyOf(c.Name); return libGroup == "any" || (libGroup == "pc" ? f == "PC" : libGroup == "sub" ? f == "Abonnement" : libGroup == "emu" ? f == "Émulation" : f != "PC" && f != "Abonnement" && f != "Émulation"); })
+                     .Where(c => { var f = FamilyOf(c.Name); return libGroup == "any" || (libGroup == "pc" ? f == "PC" : libGroup == "sub" ? f == "Abonnement" : libGroup == "emu" ? f == "Émulation" : libGroup == "recomp" ? f == "Recompilation" : f != "PC" && f != "Abonnement" && f != "Émulation" && f != "Recompilation"); })
                      .OrderBy(c => FamilyOrder(FamilyOf(c.Name))).ThenBy(c => PcStoreRank(c.Name)).ThenBy(c => c.Name, StringComparer.CurrentCultureIgnoreCase))
         {
             var shown = c.Shown; bool on = curPlatName == shown;
@@ -1251,6 +1253,7 @@ public partial class MainWindow : Window
         IEnumerable<Game> games = libFilter == "ps3" ? Ps3Games() : all.Where(filter.Matches);
         if (libFilter == "ps3") { }   // les jeux PS3 (RPCS3) s'affichent toujours
         else if (libGroup == "pc") games = games.Where(IsPcG);
+        else if (libGroup == "recomp") games = games.Where(g => inRec.Contains(g.Id));
         else if (libGroup == "console") games = games.Where(g => IsConG(g) && !IsEmuG(g));
         else if (libGroup == "emu") games = games.Where(IsEmuG).Concat(emuExtra.Where(filter.Matches));      // consoles + émulation (RPCS3, PS1, PS2, PSP…) ensemble;   // « PS3 (RPCS3) » : jeux de l'émulateur, même hors compte IGDB
         var q = LibSearch.Text.Trim();

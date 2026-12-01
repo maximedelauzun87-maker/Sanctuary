@@ -13,6 +13,7 @@ public class MetaPickerWindow : Window
     readonly TextBox query = new();
     readonly TextBlock info = new();
     readonly ListBox list = new();
+    readonly ComboBox site = new();
     List<MetaHit> hits = new();
     public MetaHit Picked { get; private set; }
 
@@ -29,8 +30,12 @@ public class MetaPickerWindow : Window
         var go = new Button { Content = "🔎  Chercher", Padding = new Thickness(14, 6, 14, 6) };
         go.SetResourceReference(StyleProperty, "AccentButton");
         go.Click += (_, _) => _ = Go();
+        site.Items.Add("Tous les sites"); site.Items.Add("IGDB"); site.Items.Add("Steam"); site.Items.Add("RAWG");
+        site.SelectedIndex = main.Cfg.MetaSite switch { "igdb" => 1, "steam" => 2, "rawg" => 3, _ => 0 };
+        site.Margin = new Thickness(0, 0, 8, 0); site.MinWidth = 120;
+        site.SelectionChanged += (_, _) => { main.Cfg.MetaSite = SiteKey(); try { main.Cfg.Save(); } catch { } if (IsLoaded) _ = Go(); };
         var top = new DockPanel { Margin = new Thickness(14, 14, 14, 6) };
-        DockPanel.SetDock(go, Dock.Right); top.Children.Add(go); top.Children.Add(query);
+        DockPanel.SetDock(go, Dock.Right); top.Children.Add(go); DockPanel.SetDock(site, Dock.Right); top.Children.Add(site); top.Children.Add(query);
 
         info.Margin = new Thickness(14, 0, 14, 8); info.FontSize = 12; info.TextWrapping = TextWrapping.Wrap;
         info.Text = "Tape le nom du jeu puis Entrée. Double-clique sur le bon résultat pour reprendre sa description, ses genres, sa date et sa jaquette.";
@@ -52,13 +57,15 @@ public class MetaPickerWindow : Window
         Loaded += (_, _) => { query.Focus(); query.SelectAll(); _ = Go(); };
     }
 
+    string SiteKey() => site.SelectedIndex switch { 1 => "igdb", 2 => "steam", 3 => "rawg", _ => "all" };
+
     async Task Go()
     {
         var q = query.Text.Trim(); if (q.Length == 0) return;
         info.Text = "Recherche en cours…"; list.Items.Clear();
         try
         {
-            hits = await MetaSources.SearchAsync(main.Igdb.Http, q, main.Cfg.IgdbId, main.Cfg.IgdbSecret, main.LogAdd);
+            hits = await MetaSources.SearchAsync(main.Igdb.Http, q, main.Cfg.IgdbId, main.Cfg.IgdbSecret, main.LogAdd, SiteKey(), main.Cfg.RawgKey);
             foreach (var h in hits)
             {
                 var g = new Grid { Margin = new Thickness(4) };
@@ -76,7 +83,8 @@ public class MetaPickerWindow : Window
                 Grid.SetColumn(t, 1); g.Children.Add(t);
                 list.Items.Add(g);
             }
-            if (hits.Count == 0) info.Text = "Aucun résultat pour « " + q + " ». Essaie un nom plus court" + (string.IsNullOrWhiteSpace(main.Cfg.IgdbId) ? " (ou ajoute une clé IGDB dans Paramètres pour plus de résultats)." : ".");
+            if (hits.Count == 0 && SiteKey() is "rawg" or "all" && string.IsNullOrWhiteSpace(main.Cfg.RawgKey) && SiteKey() == "rawg") info.Text = "RAWG : ajoute ta clé gratuite dans Paramètres > Clés et services (rawg.io/apidocs).";
+            else if (hits.Count == 0) info.Text = "Aucun résultat pour « " + q + " ». Essaie un nom plus court" + (string.IsNullOrWhiteSpace(main.Cfg.IgdbId) ? " (ou ajoute une clé IGDB dans Paramètres pour plus de résultats)." : ".");
             else { info.Text = hits.Count + " résultat(s). Double-clique sur le bon."; list.SelectedIndex = 0; }
         }
         catch (Exception ex) { info.Text = "Erreur : " + ex.Message; }

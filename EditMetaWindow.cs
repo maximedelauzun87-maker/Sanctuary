@@ -281,7 +281,7 @@ public class EditMetaWindow : Window
         status.Text = "Récupération de la fiche…";
         try
         {
-            var wm = await MetaSources.ResolveAsync(main.Igdb.Http, w.Picked);
+            var wm = await MetaSources.ResolveAsync(main.Igdb.Http, w.Picked, main.Cfg.RawgKey);
             if (wm == null) { status.Text = "Fiche introuvable pour ce résultat."; return; }
             await Apply(wm, w.Picked);
         }
