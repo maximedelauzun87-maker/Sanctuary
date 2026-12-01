@@ -300,7 +300,8 @@ public partial class DetailWindow : Window
             if (ce != null && !string.IsNullOrWhiteSpace(ce.Desc))
             {
                 original = ce.Desc; devNames = ce.Dev; pubNames = ce.Pub; descSource = "IGDB";
-                if (main.Cfg.Translate) { var tr = main.Translator.Cached(game.Id); if (!string.IsNullOrWhiteSpace(tr)) { translated = tr; showingFr = true; LangBtn.Content = "Voir l'original"; } }
+                if (!string.IsNullOrWhiteSpace(MetaOverrides.Get(game.Id)?.Description)) { original = MetaOverrides.Get(game.Id).Description; descSource = "moi"; }
+                else if (main.Cfg.Translate) { var tr = main.Translator.Cached(game.Id); if (!string.IsNullOrWhiteSpace(tr)) { translated = tr; showingFr = true; LangBtn.Content = "Voir l'original"; } }
                 Render();
             }
         }
@@ -381,6 +382,8 @@ public partial class DetailWindow : Window
             }
             catch (Exception ex) { main.LogAdd("Métadonnées web : " + ex.Message); }
         }
+        var mine = MetaOverrides.Get(game.Id)?.Description;
+        if (!string.IsNullOrWhiteSpace(mine)) { original = mine; descSource = "moi"; webEnglish = false; translated = null; showingFr = false; LangBtn.Visibility = Visibility.Collapsed; }
         Render();
 
 
@@ -452,7 +455,7 @@ public partial class DetailWindow : Window
         bool fr = showingFr && translated != null;
         var prev = DescBox.Text;
         DescBox.Text = header + (fr ? translated : original)
-            + (descSource == "none" ? "" : fr
+            + (descSource == "none" || descSource == "moi" ? "" : fr
                 ? $"\n\n(Description fournie par {descSource}, traduite automatiquement en français.)"
                 : descSource != "IGDB" ? $"\n\n(Description fournie par {descSource}.)"
                 : "\n\n(Description fournie par IGDB, en anglais."
