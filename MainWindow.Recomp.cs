@@ -47,7 +47,42 @@ public partial class MainWindow
         return key == null ? null : RecompCatalog.First(x => x.Key == key);
     }
 
+    /// <summary>RecompLauncher (catalogue de portages) : lancé avec Sanctuary, réduit dans la zone de notification s'il le permet. Son .exe est cherché dans le dossier des recompilés (ou recomp_launcher_exe dans config.json).</summary>
+    internal void StartRecompLauncher()
+    {
+        try
+        {
+            if (Process.GetProcessesByName("RecompLauncher").Length > 0) return;
+            var exe = cfg.RecompLauncherExe;
+            if (string.IsNullOrWhiteSpace(exe) || !File.Exists(exe))
+            {
+                var root = RecompRoot;
+                exe = Directory.Exists(root) ? Directory.EnumerateFiles(root, "RecompLauncher*.exe", new EnumerationOptions { RecurseSubdirectories = true, MaxRecursionDepth = 3, IgnoreInaccessible = true }).FirstOrDefault() : null;
+            }
+            if (exe == null) return;
+            Process.Start(new ProcessStartInfo(exe) { WorkingDirectory = Path.GetDirectoryName(exe), UseShellExecute = true, WindowStyle = ProcessWindowStyle.Minimized });
+            LogAdd("RecompLauncher lancé (zone de notification) : " + exe);
+        }
+        catch (Exception ex) { LogAdd("RecompLauncher : " + ex.Message); }
+    }
+
     /// <summary>Parcourt mon dossier de jeux recompilés : chaque sous-dossier est un jeu, son .exe est détecté et le jeu rangé dans la plateforme « Recompilés ».</summary>
+    void RecompDir_Changed(object sender, RoutedEventArgs e)
+    {
+        if (abanLoading || RecompDirBox == null) return;
+        cfg.RecompDir = RecompDirBox.Text.Trim(); cfg.Save();
+    }
+
+    void RecompBrowse_Click(object sender, RoutedEventArgs e) { var d = PickFolder(this, "Dossier des jeux recompilés"); if (d != null) RecompDirBox.Text = d; }
+
+    async void RecompScan_Click(object sender, RoutedEventArgs e)
+    {
+        var root = RecompRoot;
+        if (!Directory.Exists(root)) { SetStatus($"⚠ Recompilés : dossier introuvable ({root}). Choisis-le dans Paramètres."); return; }
+        int n = await RecompScanAsync();
+        if (n == 0) SetStatus($"🧩 Recompilés : aucun nouveau jeu dans {root} (un sous-dossier par jeu, avec son .exe).");
+    }
+
     internal async Task<int> RecompScanAsync()
     {
         int added = 0;
@@ -76,7 +111,7 @@ public partial class MainWindow
                 if (IsSanctuaryPath(d)) continue;
                 if (known.Any(t => t.StartsWith(d.TrimEnd('\\') + "\\", StringComparison.OrdinalIgnoreCase))) continue;          // déjà dans la bibliothèque
                 var exe = await Task.Run(() => AbanPickExe(d));
-                if (exe == null) continue;
+                if (exe == null || Path.GetFileName(exe).StartsWith("RecompLauncher", StringComparison.OrdinalIgnoreCase)) continue;          // RecompLauncher n'est pas un jeu
                 var def = RecompByFolder(Path.GetFileName(d));
                 var name = def?.Title ?? AbanCleanName(System.Text.RegularExpressions.Regex.Replace(Path.GetFileName(d), @"[\s._\-]*(recompiled|recomp)\b", "", System.Text.RegularExpressions.RegexOptions.IgnoreCase) + ".x");
                 if (def != null) { cfg.RecompExes ??= new(); cfg.RecompExes[def.Key] = exe; cfg.Save(); }

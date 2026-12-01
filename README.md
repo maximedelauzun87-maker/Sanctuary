@@ -58,7 +58,7 @@ Dossier de RPCS3 (celui qui contient `dev_hdd0`) à indiquer dans Paramètres. L
 
 ## Jeux recompilés
 
-La plateforme **Recompilés** de ta bibliothèque (🖥 Jeux PC) regroupe tes portages PC faits par des fans à partir de jeux console. Range-les dans **`F:\Recompilés`** (un sous-dossier par jeu, avec son `.exe`) : Sanctuary les détecte au démarrage et les ajoute avec leur jaquette IGDB. Un autre dossier peut être indiqué avec `recomp_dir` dans `config.json`.
+La plateforme **Recompilés** de ta bibliothèque (🖥 Jeux PC) regroupe tes portages PC faits par des fans à partir de jeux console. Range-les dans **`F:\Recompilés`** (un sous-dossier par jeu, avec son `.exe`) : Sanctuary les détecte au démarrage et les ajoute avec leur jaquette IGDB. Le dossier se change, et la détection se relance à la main, dans **Paramètres > Launchers > Jeux recompilés** (bouton « Détecter mes jeux recompilés »). Si **RecompLauncher** est dans ce dossier (ou indiqué par `recomp_launcher_exe`), Sanctuary le lance au démarrage, réduit, pour qu'il reste ouvert dans la zone de notification.
 
 ## Big Picture (manette)
 

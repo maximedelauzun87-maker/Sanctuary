@@ -12,6 +12,7 @@ public partial class MainWindow
         abanLoading = true;
         AbanGamesBox.Text = cfg.AbanGames; DosBoxBox.Text = cfg.DosBoxExe; DosBoxArgsBox.Text = cfg.DosBoxArgs;
         AbanExtractCheck.IsChecked = cfg.AbanExtract; AbanDelCheck.IsChecked = cfg.AbanDelZip; AbanLibCheck.IsChecked = cfg.AbanAddLib;
+        RecompDirBox.Text = string.IsNullOrWhiteSpace(cfg.RecompDir) ? RecompRoot : cfg.RecompDir;
         abanLoading = false;
     }
 
