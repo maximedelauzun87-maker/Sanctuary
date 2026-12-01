@@ -130,6 +130,8 @@ public partial class MainWindow
         {
             if (!Directory.Exists(root)) return 0;
             // ancienne plateforme « Recompilation » : renommée « Recompilation »
+            await Dispatcher.InvokeAsync(() =>          // accès aux collections : toujours depuis le thread de l'interface
+            {
             var oldCol = colStore.Collections.FirstOrDefault(c => c.Name.Trim().Equals("Recompilation", StringComparison.OrdinalIgnoreCase));
             if (oldCol != null)
             {
@@ -138,6 +140,7 @@ public partial class MainWindow
                 else { foreach (var og in oldCol.Games) if (!newCol.Games.Any(x => x.Id == og.Id)) newCol.Games.Add(og); colStore.Collections.Remove(oldCol); }
                 colStore.Save(); BuildColList(); BuildLibPlats(); RefreshLibrary();
             }
+            });
             var known = new List<string>();
             lock (lib.Lock) foreach (var g in lib.Games.Values) { var t = MetaOverrides.Get(g.Id)?.Target; if (!string.IsNullOrEmpty(t)) known.Add(t); }
             var subDirs = Directory.GetDirectories(root).Where(d => !System.Text.RegularExpressions.Regex.IsMatch(Path.GetFileName(d), @"^(games|jeux|recomps|apps|logs?|config|cache|data|runtimes?|resources|temp|tmp|updates?|assets|libs?|plugins?|\.[^\\]*)$", System.Text.RegularExpressions.RegexOptions.IgnoreCase)).ToArray();
