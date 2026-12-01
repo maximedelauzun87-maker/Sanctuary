@@ -56,10 +56,6 @@ Pendant une partie, l'**overlay** liste les succès ; **Ⓐ** sur un succès aff
 
 Dossier de RPCS3 (celui qui contient `dev_hdd0`) à indiquer dans Paramètres. Les jeux en **ISO** (et les jeux en dossier `PS3_GAME`) sont détectés dans le dossier ISO des Paramètres ; s'il est vide, `F:\Emulation\PS3` (puis `F:\PS3 ISO`) est utilisé automatiquement. Les jeux installés (et les ISO) sont reliés à IGDB (jamais un jeu au hasard : sinon fiche locale au nom du titre ; le titre lu dans l'ISO est cherché d'abord, puis le **nom du fichier ISO**), listés dans **PS3 (RPCS3)** et lancés avec « ▶ Lancer avec RPCS3 ». Chaque jeu est relié à son fichier ISO (le lancement ouvre cet ISO) et à sa fiche IGDB automatiquement à la synchro, sans scan manuel, **dès le démarrage** de Sanctuary. Les trophées sont lus dans `dev_hdd0/home/<utilisateur>/trophy/<jeu>/` (`TROPUSR.DAT`). Exophase n'est **pas** utilisé pour RPCS3.
 
-## Jeux recompilés
-
-La plateforme **Recompilés** de ta bibliothèque (🖥 Jeux PC) regroupe tes portages PC faits par des fans à partir de jeux console. Range-les dans **`F:\Recompilés`** (un sous-dossier par jeu, avec son `.exe`) : Sanctuary les détecte au démarrage et les ajoute avec leur jaquette IGDB. Le dossier se change, et la détection se relance à la main, dans **Paramètres > Launchers > Jeux recompilés** (bouton « Détecter mes jeux recompilés »). Si **RecompLauncher** est dans ce dossier (ou indiqué par `recomp_launcher_exe`), Sanctuary le lance au démarrage, réduit, pour qu'il reste ouvert dans la zone de notification.
-
 ## Big Picture (manette)
 
 Interface plein écran pensée pour la manette (XInput, DualShock/DualSense, Switch, Wiimote…), **sans curseur de souris** (sauf dans les sous-fenêtres). Bibliothèque par familles (Jeux PC / Émulation, avec le nom de l'émulateur : DuckStation, PCSX2, RPCS3), fiches, lancement, overlay en jeu avec succès (Guide l'ouvre aussi par-dessus un émulateur, sans sortir du plein écran), musique d'ambiance et sons.

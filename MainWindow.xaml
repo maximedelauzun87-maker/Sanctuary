@@ -155,7 +155,6 @@
           <Button x:Name="NavHome" Tag="home" Style="{StaticResource NavButton}" Content="🏠  Accueil" Click="Nav_Click"/>
           <Button x:Name="NavDec" Tag="dec" Style="{StaticResource NavButton}" Content="🔎  Découvrir" Click="Nav_Click"/>
           <Button x:Name="NavAban" Tag="aban" Style="{StaticResource NavButton}" Content="🕹  Abandonware" Click="Nav_Click"/>
-          <Button x:Name="NavRecomp" Tag="recomp" Visibility="Collapsed" Style="{StaticResource NavButton}" Content="🧩  Recompilés" Click="Nav_Click"/>
           <Button x:Name="NavFree" Tag="free" Style="{StaticResource NavButton}" Content="🎁  Jeux gratuits" Click="Nav_Click"/>
           <Button x:Name="NavCal" Tag="cal" Style="{StaticResource NavButton}" Content="📅  Sorties" Click="Nav_Click"/>
           <Button x:Name="NavBib" Tag="bib" Style="{StaticResource NavButton}" Content="📚  Ma bibliothèque" Click="Nav_Click"/>
@@ -385,15 +384,6 @@
 
         <!-- Abandonware : catalogue des vieux jeux (sites de référence dans le navigateur intégré) -->
         <Grid x:Name="PageAban" Visibility="Collapsed"/>
-
-        <!-- Jeux recompilés : portages PC faits par des fans -->
-        <ScrollViewer x:Name="PageRecomp" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
-          <StackPanel Margin="20,16,20,20" MaxWidth="1000">
-            <TextBlock Text="🧩  Jeux recompilés" FontSize="22" FontWeight="Bold" HorizontalAlignment="Center"/>
-            <TextBlock x:Name="RecompStatus" Foreground="{StaticResource MutedBrush}" Margin="0,8,0,16" TextWrapping="Wrap" TextAlignment="Center"/>
-            <StackPanel x:Name="RecompList"/>
-          </StackPanel>
-        </ScrollViewer>
 
         <!-- Jeux gratuits trouvés sur internet -->
         <ScrollViewer x:Name="PageFree" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
@@ -688,13 +678,6 @@
                 <CheckBox x:Name="AbanDelCheck" Content="Supprimer l'archive après la décompression" Margin="0,2,0,2" Checked="AbanSetting_Changed" Unchecked="AbanSetting_Changed"/>
                 <CheckBox x:Name="AbanLibCheck" Content="Ajouter le jeu à ma bibliothèque après le téléchargement" Margin="0,2,0,6" Checked="AbanSetting_Changed" Unchecked="AbanSetting_Changed"/>
                 <Button Content="🔍  Détecter mes jeux abandonware (.exe)" Click="AbanScan_Click" Padding="14,7" HorizontalAlignment="Left" Margin="0,2,0,6" ToolTip="Parcourt le dossier des jeux, trouve l'exécutable de chaque jeu et l'ajoute à la bibliothèque"/>
-                <Border Height="1" Background="{StaticResource LineBrush}" Margin="0,4,0,0"/>
-
-                <TextBlock Text="Jeux recompilés" Style="{StaticResource SubTitle}" Margin="0,12,0,2"/>
-                <TextBlock Style="{StaticResource Hint}" Text="Portages PC faits par des fans (Zelda 64 Recompiled…) : un sous-dossier par jeu, avec son .exe. Détectés au démarrage et rangés dans la plateforme « Recompilés » de la bibliothèque (Jeux PC)."/>
-                <TextBlock Text="Dossier de mes jeux recompilés" Margin="0,6,0,0"/>
-                <DockPanel Margin="0,2,0,4"><Button DockPanel.Dock="Right" Content="📁  Choisir…" Click="RecompBrowse_Click" Padding="12,5" Margin="6,0,0,0"/><TextBox x:Name="RecompDirBox" ToolTip="Vide = F:\Recompilés" TextChanged="RecompDir_Changed"/></DockPanel>
-                <Button Content="🔍  Détecter mes jeux recompilés (.exe)" Click="RecompScan_Click" Padding="14,7" HorizontalAlignment="Left" Margin="0,2,0,6" ToolTip="Parcourt le dossier, trouve l'exécutable de chaque jeu et l'ajoute à la bibliothèque"/>
                 <Border Height="1" Background="{StaticResource LineBrush}" Margin="0,4,0,0"/>
 
                 <TextBlock Text="Xbox PC" Style="{StaticResource SubTitle}" Margin="0,12,0,2"/>

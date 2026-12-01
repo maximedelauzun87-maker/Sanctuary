@@ -112,7 +112,7 @@ public partial class MainWindow : Window
         Game.IsEmulated = g => Ps3EntryOf(g) != null || EmuEntryOf(g) != null;
         navButtons["dec"] = NavDec; navButtons["bib"] = NavBib;
         navButtons["home"] = NavHome; navButtons["sta"] = NavSta; navButtons["par"] = NavPar;
-        navButtons["ps3"] = NavPs3; navButtons["ach"] = NavAch; navButtons["friends"] = NavFriends; navButtons["col"] = NavCol; navButtons["cal"] = NavCal; navButtons["recomp"] = NavRecomp; navButtons["free"] = NavFree; navButtons["aban"] = NavAban;
+        navButtons["ps3"] = NavPs3; navButtons["ach"] = NavAch; navButtons["friends"] = NavFriends; navButtons["col"] = NavCol; navButtons["cal"] = NavCal; navButtons["free"] = NavFree; navButtons["aban"] = NavAban;
         InitDownloads();
         // agrandir / restaurer / redimensionner : redessin forcé et différé (évite l'affichage noir)
         var redrawT = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(180) };
@@ -314,7 +314,7 @@ public partial class MainWindow : Window
         _ = Task.Delay(4000).ContinueWith(_ => Dispatcher.Invoke(() => { if (cfg.PadIsolation && PadIsolation.HiddenConfigured) PadIsolation.StartForwarding(() => overlayWin != null); }));
         FindLegendary(); FindNile(); FindGogdl(); _ = Task.Delay(9000).ContinueWith(_ => RefreshSteamPlayAsync()); _ = Task.Delay(50000).ContinueWith(_ => RockAutoScanAsync()); StartLiveTime(); _ = Task.Delay(20000).ContinueWith(_ => SyncUbiAsync(true)); _ = IndieAutoLoopAsync(); _ = Task.Delay(25000).ContinueWith(_ => XboxPcCheckAsync()); _ = Task.Delay(35000).ContinueWith(_ => Dispatcher.InvokeAsync(() => SyncStoveAsync(false))); _ = Task.Delay(4000).ContinueWith(_ => EmuScanAsync()); _ = Task.Delay(7000).ContinueWith(_ => ImportConsoleListsAsync()); _ = Task.Delay(30000).ContinueWith(_ => Dispatcher.InvokeAsync(StartContactWatch)); _ = Task.Delay(20000).ContinueWith(async _ => { PurgeSubscriptionCollections(); await XboxOwnedAutoAsync(); }); _ = Task.Delay(8000).ContinueWith(_ => FillRatingsAsync()); _ = Task.Delay(45000).ContinueWith(_ => BackfillDevelopersAsync()); _ = Task.Delay(12000).ContinueWith(_ => Dispatcher.InvokeAsync(() => AbanScanAsync(true))); if (ps3Cache.Entries.Count == 0) Dispatcher.BeginInvoke(new Action(() => _ = EnsurePs3ScanAsync()), System.Windows.Threading.DispatcherPriority.ApplicationIdle); _ = Task.Run(async () => { try { await MergeIsoEntriesAsync(); await Dispatcher.InvokeAsync(SyncRpcs3Collection); } catch { } });
         _ = Task.Delay(3000).ContinueWith(_ => StartupIsoScanAsync());
-        _ = Task.Delay(9000).ContinueWith(async _ => { StartRecompLauncher(); await RecompScanAsync(); });      // jeux PS3 (ISO / dossiers) : détectés dès le démarrage
+        _ = Task.Delay(9000).ContinueWith(async _ => await RecompCleanupAsync());      // jeux PS3 (ISO / dossiers) : détectés dès le démarrage
         _ = AutoSyncGames(noKey || empty).ContinueWith(_ => Dispatcher.InvokeAsync(DedupeLibrary));      // launchers + Steam + Exophase : ajout et rangement automatiques, puis retrait des doublons
         if (noKey)
         {
@@ -627,7 +627,6 @@ public partial class MainWindow : Window
         PageCon.Visibility = name == "con" ? Visibility.Visible : Visibility.Collapsed;
         PageCol.Visibility = name == "col" ? Visibility.Visible : Visibility.Collapsed;
         PageCal.Visibility = name == "cal" ? Visibility.Visible : Visibility.Collapsed;
-        PageRecomp.Visibility = name == "recomp" ? Visibility.Visible : Visibility.Collapsed;
         PageFree.Visibility = name == "free" ? Visibility.Visible : Visibility.Collapsed;
         PageAban.Visibility = name == "aban" ? Visibility.Visible : Visibility.Collapsed;
         PagePs3.Visibility = name == "ps3" ? Visibility.Visible : Visibility.Collapsed;
@@ -647,7 +646,6 @@ public partial class MainWindow : Window
         else if (name == "con") BuildConsoles();
         else if (name == "cal") OpenCalendarPage();
         else if (name == "free") OpenFreePage();
-        else if (name == "recomp") OpenRecompPage();
         else if (name == "aban") OpenAbandonPage();
         else if (name == "ach") OpenAchPage();
         else if (name == "friends") OpenFriendsPage();
