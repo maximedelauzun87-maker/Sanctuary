@@ -857,7 +857,7 @@ public partial class MainWindow : Window
                 Background = Res("CardBrush"), BorderThickness = new Thickness(0), BorderBrush = Brushes.Transparent,
                 Child = new TextBlock { Foreground = Res("TextBrush"), FontSize = 13, FontWeight = FontWeights.SemiBold },
             };
-            chip.MouseLeftButtonUp += (s, _) => { libGroup = (string)((Border)s).Tag; var pv = suppress; suppress = true; try { FPlat.SelectedIndex = 0; } finally { suppress = pv; } RefreshLibrary(); };
+            chip.MouseLeftButtonUp += (s, _) => { libGroup = (string)((Border)s).Tag; if (libGroup == "recomp") { var rscan = RecompScanAsync(); } var pv = suppress; suppress = true; try { FPlat.SelectedIndex = 0; } finally { suppress = pv; } RefreshLibrary(); };
             groupChips[key] = chip;
             LibGroups.Children.Add(chip);
         }
@@ -1198,7 +1198,7 @@ public partial class MainWindow : Window
         var pcN = counted.Count(IsPcG);
         foreach (var (key, chip) in groupChips)
         {
-            var label = key == "pc" ? $"PC · {pcN}" : key == "sub" ? $"⭐  Abonnements · {counted.Count(g => inSub.Contains(g.Id)) + subExtra.Count}" : key == "console" ? $"Consoles · {counted.Count(g => IsConG(g) && !IsEmuG(g))}" : key == "recomp" ? $"Recompilation · {counted.Count(g => inRec.Contains(g.Id))}" : key == "emu" ? $"Émulation · {counted.Count(IsEmuG) + emuExtra.Count}" : $"Tous · {counted.Count}";
+            var label = key == "pc" ? $"PC · {pcN}" : key == "sub" ? $"⭐  Abonnements · {counted.Count(g => inSub.Contains(g.Id)) + subExtra.Count}" : key == "console" ? $"Consoles · {counted.Count(g => IsConG(g) && !IsEmuG(g))}" : key == "recomp" ? $"Recompilation · {inRec.Count}" : key == "emu" ? $"Émulation · {counted.Count(IsEmuG) + emuExtra.Count}" : $"Tous · {counted.Count}";
             ((TextBlock)chip.Child).Text = label;
             chip.Background = key == libGroup ? Res("AccentBrush") : Res("CardBrush");
             chip.BorderBrush = Brushes.Transparent;
@@ -1253,7 +1253,7 @@ public partial class MainWindow : Window
         IEnumerable<Game> games = libFilter == "ps3" ? Ps3Games() : all.Where(filter.Matches);
         if (libFilter == "ps3") { }   // les jeux PS3 (RPCS3) s'affichent toujours
         else if (libGroup == "pc") games = games.Where(IsPcG);
-        else if (libGroup == "recomp") games = games.Where(g => inRec.Contains(g.Id));
+        else if (libGroup == "recomp") { var gl = games.Where(g => inRec.Contains(g.Id)).ToList(); var have2 = all.Select(x0 => x0.Id).ToHashSet(); foreach (var rc in colStore.Collections.Where(c => FamilyOf(c.Name) == "Recompilation")) foreach (var rg in rc.Games) if (have2.Add(rg.Id)) { ApplyLibStatus(rg); if (filter.Matches(rg)) gl.Add(rg); } games = gl; }          // aussi les jeux de la collection absents de la bibliothèque
         else if (libGroup == "console") games = games.Where(g => IsConG(g) && !IsEmuG(g));
         else if (libGroup == "emu") games = games.Where(IsEmuG).Concat(emuExtra.Where(filter.Matches));      // consoles + émulation (RPCS3, PS1, PS2, PSP…) ensemble;   // « PS3 (RPCS3) » : jeux de l'émulateur, même hors compte IGDB
         var q = LibSearch.Text.Trim();

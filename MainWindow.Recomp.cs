@@ -172,6 +172,8 @@ public partial class MainWindow
                     added += moved; continue;
                 }
                 var exe = await Task.Run(() => AbanPickExe(d));
+                if (exe == null || RecompNotAGame(exe))          // repli : le plus gros .exe du dossier (hors installateurs / RecompLauncher)
+                    exe = await Task.Run(() => { try { return Directory.EnumerateFiles(d, "*.exe", new EnumerationOptions { RecurseSubdirectories = true, MaxRecursionDepth = 4, IgnoreInaccessible = true }).Where(x => !RecompNotAGame(x)).OrderByDescending(x => new FileInfo(x).Length).FirstOrDefault(); } catch { return null; } });
                 if (exe == null || RecompNotAGame(exe)) { LogAdd($"Recompilation : aucun jeu (.exe) dans « {Path.GetFileName(d)} »."); continue; }
                 var name = AbanCleanName(RecompCleanName(Path.GetFileName(d)) + ".x");
                 var okd = await AbanRegisterAsync(name, exe, false, Path.GetFileName(d), "Recompilation");
