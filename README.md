@@ -58,7 +58,7 @@ Dossier de RPCS3 (celui qui contient `dev_hdd0`) à indiquer dans Paramètres. L
 
 ## Jeux recompilés
 
-La plateforme **Recompilation** de ta bibliothèque a son propre groupe **🛠 Recompilation**, à côté de Jeux PC, Consoles et Émulation, et regroupe tes portages PC faits par des fans à partir de jeux console. Laisse RecompLauncher les installer dans **`F:\Recompilation`** (dossier et sous-dossier « Games » parcourus, un sous-dossier par jeu avec son `.exe`) : Sanctuary les détecte au démarrage et les ajoute avec leur jaquette IGDB. **RecompLauncher**, s'il est dans ce dossier, est lancé (réduit) avec Sanctuary. Dossier, lancement automatique et détection à la main : **Paramètres > Launchers > Jeux recompilés**.
+La plateforme **Recompilation** de ta bibliothèque a son propre groupe **🛠 Recompilation**, à côté de Jeux PC, Consoles et Émulation, et regroupe tes portages PC faits par des fans à partir de jeux console. Laisse RecompLauncher les installer dans **`F:\Recompilation`** (dossier et sous-dossier « Games » parcourus, un sous-dossier par jeu avec son `.exe`) : Sanctuary les détecte au démarrage et les ajoute avec leur jaquette IGDB. **RecompLauncher**, s'il est dans ce dossier, est lancé (réduit) avec Sanctuary. Dans **Big Picture**, un onglet-groupe **🛠 Recompilation** les regroupe aussi (R3 ou G pour changer de groupe). Dossier, lancement automatique et détection à la main : **Paramètres > Launchers > Jeux recompilés**.
 
 ## Big Picture (manette)
 

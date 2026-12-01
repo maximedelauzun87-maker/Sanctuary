@@ -82,6 +82,22 @@ public partial class MainWindow
     {
         int total = 0;
         foreach (var r in RecompRoots()) total += await RecompScanRootAsync(r);
+        // jeux déjà dans la bibliothèque dont l'exe est dans un dossier « recomp… » (ex. F:\RecompLauncher\Black) : rangés dans Recompilation
+        try
+        {
+            List<Game> have; lock (lib.Lock) have = lib.Games.Values.Where(g => MetaOverrides.Get(g.Id)?.Target is { Length: > 0 } t && System.Text.RegularExpressions.Regex.IsMatch(t, @"[\\/][^\\/]*recomp[^\\/]*[\\/]", System.Text.RegularExpressions.RegexOptions.IgnoreCase) && !RecompNotAGame(t)).ToList();
+            int moved = 0;
+            await Dispatcher.InvokeAsync(() =>
+            {
+                var rcol = NewCollection("Recompilation"); if (rcol == null) return;
+                var toAdd = have.Where(g => !rcol.Games.Any(x => x.Id == g.Id)).ToList();
+                if (toAdd.Count == 0) return;
+                foreach (var ac in colStore.Collections.Where(c => c.Name.Trim().Equals("Abandonware", StringComparison.OrdinalIgnoreCase))) ac.Games.RemoveAll(x => toAdd.Any(g => g.Id == x.Id));
+                BulkAddToCollection(rcol, toAdd); colStore.Save(); BuildColList(); BuildLibPlats(); RefreshLibrary(); moved = toAdd.Count;
+            });
+            if (moved > 0) { LogAdd($"Recompilation : {moved} jeu(x) déjà présent(s) rangé(s) d'après leur dossier : " + string.Join(", ", have.Select(g => g.Name).Take(8))); total += moved; }
+        }
+        catch (Exception ex) { LogAdd("Recompilation (rangement) : " + ex.Message); }
         return total;
     }
 

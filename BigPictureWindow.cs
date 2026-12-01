@@ -811,6 +811,13 @@ public partial class BigPictureWindow : Window
             var k = ckey;
             tabs.Add((cname, () => Sorted(EmuGames().Where(g => main.EmuConsoleOf(g) == k))));
         }
+        tabs.Add(("Recompilation", () =>
+        {
+            var col = main.CollectionsData.Collections.FirstOrDefault(c => string.Equals(c.Name.Trim(), "Recompilation", StringComparison.OrdinalIgnoreCase));
+            if (col == null) return new List<Game>();
+            var ids = col.Games.Select(x => x.Id).ToHashSet();
+            return Sorted(LibGames().Where(g => ids.Contains(g.Id)));
+        }));
         tabs.RemoveAll(t => { try { return t.Name != "Tous" && t.Name != "Récents" && t.Items().Count == 0; } catch { return false; } });   // pas de catégorie vide
         for (int i = 0; i < tabs.Count; i++)
         {
@@ -822,14 +829,17 @@ public partial class BigPictureWindow : Window
         }
         // deux groupes : Jeux PC / Émulation (R3 ou G pour passer de l'un à l'autre)
         tabGroup.Clear();
-        foreach (var t in tabs) tabGroup.Add(EmuTabNames.Contains(t.Name) ? "emu" : t.Name is "Tous" or "Récents" ? "all" : "pc");
+        foreach (var t in tabs) tabGroup.Add(t.Name == "Recompilation" ? "recomp" : EmuTabNames.Contains(t.Name) ? "emu" : t.Name is "Tous" or "Récents" ? "all" : "pc");
         bool hasEmu = tabGroup.Contains("emu");
         if (!hasEmu && bgGroup == "emu") bgGroup = "all";
+        bool hasRec = tabGroup.Contains("recomp");
+        if (!hasRec && bgGroup == "recomp") bgGroup = "all";
         groupChips.Clear();
         int pos = 0;
-        foreach (var (gk, gl) in new[] { ("all", "Tous"), ("pc", "🖥  Jeux PC"), ("emu", "🕹  Émulation") })
+        foreach (var (gk, gl) in new[] { ("all", "Tous"), ("pc", "🖥  Jeux PC"), ("emu", "🕹  Émulation"), ("recomp", "🛠  Recompilation") })
         {
             if (gk == "emu" && !hasEmu) continue;
+            if (gk == "recomp" && !hasRec) continue;
             var key = gk;
             var gc = new Border { Padding = new Thickness(14, 6, 14, 6), Margin = new Thickness(0, 0, 10, 0), CornerRadius = new CornerRadius(16), Cursor = Cursors.Hand, Child = new TextBlock { Text = gl, FontSize = 15, FontWeight = FontWeights.Bold } };
             gc.MouseLeftButtonUp += (_, _) => SetGroup(key);
@@ -857,7 +867,7 @@ public partial class BigPictureWindow : Window
         SelectTab(tabGroup.IndexOf(g), false, true);
     }
 
-    void ToggleGroup() { var order = new[] { "all", "pc", "emu" }.Where(tabGroup.Contains).ToList(); if (order.Count > 1) SetGroup(order[(order.IndexOf(bgGroup) + 1) % order.Count]); }
+    void ToggleGroup() { var order = new[] { "all", "pc", "emu", "recomp" }.Where(tabGroup.Contains).ToList(); if (order.Count > 1) SetGroup(order[(order.IndexOf(bgGroup) + 1) % order.Count]); }
 
     static readonly string[] PcStores = { "Steam", "Epic Games (Legendary)", "Ubisoft Connect", "EA App", "GOG", "Amazon Games (Nile)", "Rockstar Games", "STOVE", "IndieGala", "Xbox PC", "Abandonware" };
 
