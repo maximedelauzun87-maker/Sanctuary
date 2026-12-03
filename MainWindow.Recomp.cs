@@ -44,7 +44,7 @@ public partial class MainWindow
     {
         try
         {
-            if (!force && !cfg.RecompLauncherAuto) return;
+            if (!force) return;          // RecompLauncher ne se lance jamais tout seul
             if (Process.GetProcesses().Any(p => p.ProcessName.Contains("RecompLauncher", StringComparison.OrdinalIgnoreCase))) { if (force) SetStatus("RecompLauncher est déjà ouvert."); return; }
             var exe = FindRecompLauncher();
             if (exe == null) { var inst = InstallRecompLauncherAsync(force); return; }
@@ -59,12 +59,6 @@ public partial class MainWindow
     {
         if (abanLoading || RecompDirBox == null) return;
         cfg.RecompDir = RecompDirBox.Text.Trim(); cfg.Save();
-    }
-
-    void RecompAuto_Changed(object sender, RoutedEventArgs e)
-    {
-        if (abanLoading || RecompLauncherAutoCheck == null) return;
-        cfg.RecompLauncherAuto = RecompLauncherAutoCheck.IsChecked == true; cfg.Save();
     }
 
     void RecompBrowse_Click(object sender, RoutedEventArgs e) { var d = PickFolder(this, "Dossier des jeux recompilation"); if (d != null) RecompDirBox.Text = d; }

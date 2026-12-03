@@ -58,7 +58,7 @@ Dossier de RPCS3 (celui qui contient `dev_hdd0`) à indiquer dans Paramètres. L
 
 ## Recompilation
 
-**RecompLauncher est intégré** : si `RecompLauncher.exe` est introuvable, Sanctuary télécharge tout seul sa dernière version (GitHub SirDiabo/N64RecompLauncher) dans `F:\RecompLauncher` (ou `%APPDATA%\Sanctuary\RecompLauncher` sans disque F:), puis le lance avec Sanctuary. Bouton **⬇ Installer / mettre à jour RecompLauncher** dans Paramètres > Launchers > Recompilation.
+**RecompLauncher est intégré** : si `RecompLauncher.exe` est introuvable, Sanctuary télécharge tout seul sa dernière version (GitHub SirDiabo/N64RecompLauncher) dans `F:\RecompLauncher` (ou `%APPDATA%\Sanctuary\RecompLauncher` sans disque F:). Il ne se lance jamais tout seul : bouton **🚀 Ouvrir RecompLauncher**. Bouton **⬇ Installer / mettre à jour RecompLauncher** dans Paramètres > Launchers > Recompilation.
 
 La plateforme **Recompilation** de ta bibliothèque a son propre filtre **Recompilation**, à côté de PC, Consoles et Émulation, et regroupe tes portages PC faits par des fans à partir de jeux console. Laisse RecompLauncher les installer dans **`F:\Recompilation`** (dossier et sous-dossier « Games » parcourus, un sous-dossier par jeu avec son `.exe`) : Sanctuary les détecte au démarrage et les ajoute avec leur jaquette IGDB. **RecompLauncher**, s'il est dans ce dossier, est lancé (réduit) avec Sanctuary. Dossier, lancement automatique et détection à la main : **Paramètres > Launchers > Recompilation**.
 

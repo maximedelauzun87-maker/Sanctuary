@@ -684,7 +684,6 @@
                 <TextBlock Style="{StaticResource Hint}" Text="Portages PC faits par des fans : un sous-dossier par jeu, avec son .exe. Détectés au démarrage et rangés dans la plateforme « Recompilation » de la bibliothèque (filtre Recompilation)."/>
                 <TextBlock Text="Dossier de Recompilation" Margin="0,6,0,0"/>
                 <DockPanel Margin="0,2,0,4"><Button DockPanel.Dock="Right" Content="📁  Choisir…" Click="RecompBrowse_Click" Padding="12,5" Margin="6,0,0,0"/><TextBox x:Name="RecompDirBox" ToolTip="Vide = F:\Recompilation" TextChanged="RecompDir_Changed"/></DockPanel>
-                <CheckBox x:Name="RecompLauncherAutoCheck" Content="Lancer RecompLauncher avec Sanctuary (réduit)" Margin="0,2,0,6" Checked="RecompAuto_Changed" Unchecked="RecompAuto_Changed"/>
                 <WrapPanel Margin="0,2,0,6">
                   <Button Content="🔍  Détecter mes jeux Recompilation (.exe)" Click="RecompScan_Click" Padding="14,7" Margin="0,0,8,0" ToolTip="Parcourt le dossier, trouve l'exécutable de chaque jeu et l'ajoute à la bibliothèque"/>
                   <Button Content="🚀  Ouvrir RecompLauncher" Click="RecompLauncher_Click" Padding="14,7"/>
