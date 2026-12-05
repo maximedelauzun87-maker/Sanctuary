@@ -495,6 +495,10 @@ public partial class MainWindow : Window
         {
             bool changed = false;
             lock (lib.Lock)
+            {
+                if (any && !lib.Games.ContainsKey(g.Id.ToString()) && !lib.Tombstones.Contains(g.Id)) { var ne = g.CloneForLibrary(); ne.Status = "owned"; if (ne.Added <= 0) ne.Added = Fr.Now; ne.Dirty = true; lib.Games[g.Id.ToString()] = ne; }          // jeu lancé mais pas encore dans la bibliothèque : ajouté
+            }
+            lock (lib.Lock)
                 if (lib.Games.TryGetValue(g.Id.ToString(), out var e) && e.Status != "playing" && e.Status != "dropped" && e.Status != "beat" && (any || string.IsNullOrEmpty(e.Status) || e.Status == "owned" || e.Status == "played"))
                 { e.Status = "playing"; e.Dirty = true; changed = true; }
             if (changed) { g.Status = "playing"; lib.Save(); }
