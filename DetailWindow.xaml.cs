@@ -233,12 +233,14 @@ public partial class DetailWindow : Window
     {
         if (emuBtn) return; emuBtn = true;
         var e = main.EmuEntryOf(game); var lbl = Emulators.Of(e.Console)?.Label ?? "émulateur";
-        ExtraBtns.Children.Insert(0, MakeStoreButton(new LaunchOption { Store = "RPCS3" }, "JOUER", "VIA " + lbl.ToUpperInvariant(), () =>
+        var emuBtnCtl = MakeStoreButton(new LaunchOption { Store = "RPCS3" }, "JOUER", "VIA " + lbl.ToUpperInvariant(), () =>
         {
             var err = main.LaunchEmu(game);
             if (err != null) MessageBox.Show(this, err, "Émulateur");
             else main.SetStatusText($"▶ Lancement de « {game.Name} »…");
-        }));
+        });
+        if (emuBtnCtl.Tag is PlatInfo emuInfo) emuInfo.Store = MainWindow.EmuLogoName(e.Console);          // logo de l'émulateur (PCSX2…), pas celui de RPCS3
+        ExtraBtns.Children.Insert(0, emuBtnCtl);
     }
 
     bool IsPs3Game() => (game.Platforms ?? new()).Concat(game.PlatKeys ?? new()).Any(p => PlatformIcons.KeyOf(p ?? "") == "ps3");
