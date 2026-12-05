@@ -250,6 +250,23 @@ public partial class MainWindow
     }
 
     /// <summary>Lit le dossier des ROM, relie les jeux à IGDB et les range dans les collections PS1 / PS2 / PSP / SNES / Wii.</summary>
+    /// <summary>Nom comparable avec les chiffres romains en chiffres (« God of War II » = « God of War 2 »).</summary>
+    static string NumNorm(string name)
+    {
+        var map = new Dictionary<string, string> { ["ii"] = "2", ["iii"] = "3", ["iv"] = "4", ["v"] = "5", ["vi"] = "6", ["vii"] = "7", ["viii"] = "8", ["ix"] = "9", ["x"] = "10" };
+        var t = System.Text.RegularExpressions.Regex.Replace(name ?? "", @"\b(ii|iii|iv|v|vi|vii|viii|ix|x)\b", m => map[m.Value.ToLowerInvariant()], System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+        return NormName(t);
+    }
+
+    /// <summary>Le jeu IGDB trouvé est-il le bon épisode ? « God of War II » ne doit pas devenir « God of War ».</summary>
+    static bool SameEpisode(string fileTitle, string igdbName)
+    {
+        var a = NumNorm(fileTitle); var b = NumNorm(igdbName);
+        if (a == b) return true;
+        string Digits(string x) => string.Concat(x.Where(char.IsDigit));
+        return Digits(a) == Digits(b) && (a.Contains(b) || b.Contains(a));
+    }
+
     internal async Task EmuScanAsync()
     {
         if (!OtherEmulators || emuBusy) return; emuBusy = true;
@@ -265,6 +282,10 @@ public partial class MainWindow
                 foreach (var x in extra) if (!found.Any(f => f.Console == x.Console && NormName(f.Title) == NormName(x.Title))) found.Add(x);
             }
             foreach (var f in found) { var old = emuCache.Entries.FirstOrDefault(x => string.Equals(x.Path, f.Path, StringComparison.OrdinalIgnoreCase)); if (old != null && old.Searched) { f.Game = old.Game; f.Searched = true; } }
+            foreach (var f2 in found.Where(x => x.Searched && x.Game != null).ToList())
+                if (!SameEpisode(f2.Title, f2.Game.Name)) { f2.Game = null; f2.Searched = false; }          // ancienne association erronée (autre épisode)
+            foreach (var grp in found.Where(x => x.Game != null).GroupBy(x => x.Console + "|" + x.Game.Id).Where(g => g.Count() > 1))
+                foreach (var dup in grp.Skip(1)) { dup.Game = null; dup.Searched = false; }          // deux fichiers sur la même fiche : le second est refait
             emuCache.Entries = found; emuCache.Save();
             var todo = found.Where(x => !x.Searched).ToList();
             var gate = new SemaphoreSlim(3);
@@ -277,7 +298,8 @@ public partial class MainWindow
                     var (res, _, _) = await igdb.SearchAsync(entry.Title, 1, "-added", "", def.IgdbPlatform);
                     if (res.Count == 0) (res, _, _) = await igdb.SearchAsync(entry.Title, 1, "-added", "", "");
                     var n = NormName(entry.Title);
-                    entry.Game = res.FirstOrDefault(g => NormName(g.Name) == n) ?? res.FirstOrDefault();
+                    entry.Game = res.FirstOrDefault(g => NormName(g.Name) == n) ?? res.FirstOrDefault(g => SameEpisode(entry.Title, g.Name));
+                    if (entry.Game != null && found.Any(o => !ReferenceEquals(o, entry) && o.Console == entry.Console && o.Game != null && o.Game.Id == entry.Game.Id)) entry.Game = null;          // déjà pris par un autre fichier
                     entry.Searched = true;
                 }
                 catch (Exception ex) { LogAdd($"Émulation {entry.Title} : {ex.Message}"); }
