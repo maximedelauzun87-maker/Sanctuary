@@ -4,8 +4,8 @@ using System.IO;
 
 namespace RAWGame;
 
-/// <summary>Jeux « recompilation » : portages PC faits par des fans, installés par RecompLauncher dans F:\Recompilation (un sous-dossier par jeu, avec son .exe).
-/// Ils sont détectés au démarrage et ajoutés à la plateforme « Recompilation » de la bibliothèque. RecompLauncher (leur catalogue) peut être lancé avec Sanctuary.</summary>
+/// <summary>Jeux « recompilation » : portages PC faits par des fans, rangés dans F:\Recompilation (un sous-dossier par jeu, avec son .exe).
+/// Ils sont détectés au démarrage et ajoutés à la plateforme « Recompilation » de la bibliothèque.</summary>
 public partial class MainWindow
 {
     /// <summary>Dossier de mes jeux recompilation : celui des Paramètres, sinon F:\Recompilation, sinon C:\Users\nom\Recompiles.</summary>
@@ -25,36 +25,6 @@ public partial class MainWindow
     static string RecompCleanName(string raw) =>
         System.Text.RegularExpressions.Regex.Replace(raw, @"[\s._\-]*(recompiled|recomp)\b", "", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
 
-    /// <summary>RecompLauncher.exe : celui des Paramètres (recomp_launcher_exe), sinon cherché dans le dossier des recompilation.</summary>
-    string FindRecompLauncher()
-    {
-        try
-        {
-            if (!string.IsNullOrWhiteSpace(cfg.RecompLauncherExe) && File.Exists(cfg.RecompLauncherExe.Trim())) return cfg.RecompLauncherExe.Trim();
-            foreach (var root in new[] { RecompRoot, @"F:\RecompLauncher", RecompLauncherDir })
-            if (Directory.Exists(root))
-                { var found = Directory.EnumerateFiles(root, "*RecompLauncher*.exe", new EnumerationOptions { RecurseSubdirectories = true, MaxRecursionDepth = 3, IgnoreInaccessible = true }).FirstOrDefault(); if (found != null) return found; }
-        }
-        catch { }
-        return null;
-    }
-
-    /// <summary>Lance RecompLauncher (réduit) s'il n'est pas déjà ouvert.</summary>
-    internal void StartRecompLauncher(bool force = false)
-    {
-        try
-        {
-            if (!force) return;          // RecompLauncher ne se lance jamais tout seul
-            if (Process.GetProcesses().Any(p => p.ProcessName.Contains("RecompLauncher", StringComparison.OrdinalIgnoreCase))) { if (force) SetStatus("RecompLauncher est déjà ouvert."); return; }
-            var exe = FindRecompLauncher();
-            if (exe == null) { var inst = InstallRecompLauncherAsync(force); return; }
-            if (exe == null) { if (force) SetStatus("⚠ RecompLauncher.exe introuvable : mets-le dans le dossier des recompilation, ou indique son chemin dans Paramètres."); return; }
-            Process.Start(new ProcessStartInfo(exe) { WorkingDirectory = Path.GetDirectoryName(exe), UseShellExecute = true, WindowStyle = force ? ProcessWindowStyle.Normal : ProcessWindowStyle.Minimized });
-            LogAdd("RecompLauncher lancé : " + exe);
-        }
-        catch (Exception ex) { LogAdd("RecompLauncher : " + ex.Message); }
-    }
-
     void RecompDir_Changed(object sender, RoutedEventArgs e)
     {
         if (abanLoading || RecompDirBox == null) return;
@@ -62,56 +32,6 @@ public partial class MainWindow
     }
 
     void RecompBrowse_Click(object sender, RoutedEventArgs e) { var d = PickFolder(this, "Dossier des jeux recompilation"); if (d != null) RecompDirBox.Text = d; }
-    /// <summary>Dossier où Sanctuary installe RecompLauncher : F:\RecompLauncher si le disque F: existe, sinon %APPDATA%\Sanctuary\RecompLauncher.</summary>
-    string RecompLauncherDir => Directory.Exists(@"F:\") ? @"F:\RecompLauncher" : Path.Combine(Paths.Data, "RecompLauncher");
-
-    bool recompInstalling;
-
-    /// <summary>Télécharge la dernière version de RecompLauncher (GitHub : SirDiabo/N64RecompLauncher), la décompresse et la lance.</summary>
-    internal async Task InstallRecompLauncherAsync(bool launch)
-    {
-        if (recompInstalling) return;
-        recompInstalling = true;
-        try
-        {
-            SetStatus("⬇ RecompLauncher : téléchargement…");
-            using var http = new System.Net.Http.HttpClient { Timeout = TimeSpan.FromMinutes(10) };
-            http.DefaultRequestHeaders.TryAddWithoutValidation("User-Agent", "Sanctuary/1.0");
-            var js = System.Text.Json.Nodes.JsonNode.Parse(await http.GetStringAsync("https://api.github.com/repos/SirDiabo/N64RecompLauncher/releases/latest"));
-            string url = null; long best = -1;
-            foreach (var a in (js?["assets"] as System.Text.Json.Nodes.JsonArray) ?? new System.Text.Json.Nodes.JsonArray())
-            {
-                var name = a?["name"]?.ToString() ?? ""; var u = a?["browser_download_url"]?.ToString();
-                if (u == null || !name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase)) continue;
-                if (System.Text.RegularExpressions.Regex.IsMatch(name, @"linux|mac|osx|arm|deck|appimage", System.Text.RegularExpressions.RegexOptions.IgnoreCase)) continue;
-                long score = System.Text.RegularExpressions.Regex.IsMatch(name, @"win|x64|x86_64", System.Text.RegularExpressions.RegexOptions.IgnoreCase) ? 2 : 1;
-                if (score > best) { best = score; url = u; }
-            }
-            if (url == null) { SetStatus("⚠ RecompLauncher : aucune archive Windows trouvée dans la dernière version GitHub."); LogAdd("RecompLauncher : pas d'archive .zip Windows dans la release"); return; }
-            var tmp = Path.Combine(Path.GetTempPath(), "RecompLauncher_" + Guid.NewGuid().ToString("N") + ".zip");
-            using (var r = await http.GetAsync(url, System.Net.Http.HttpCompletionOption.ResponseHeadersRead))
-            {
-                r.EnsureSuccessStatusCode();
-                using var fs = File.Create(tmp); await r.Content.CopyToAsync(fs);
-            }
-            var dir = RecompLauncherDir; Directory.CreateDirectory(dir);
-            await Task.Run(() => System.IO.Compression.ZipFile.ExtractToDirectory(tmp, dir, true));
-            try { File.Delete(tmp); } catch { }
-            var exe = Directory.EnumerateFiles(dir, "*RecompLauncher*.exe", SearchOption.AllDirectories).FirstOrDefault();
-            if (exe == null) { SetStatus("⚠ RecompLauncher : archive décompressée dans " + dir + " mais aucun .exe trouvé."); LogAdd("RecompLauncher : aucun .exe dans " + dir); return; }
-            cfg.RecompLauncherExe = exe; cfg.Save();
-            LogAdd("RecompLauncher installé : " + exe);
-            SetStatus("✔ RecompLauncher installé dans " + dir);
-            if (launch) StartRecompLauncher(true);
-        }
-        catch (Exception ex) { LogAdd("RecompLauncher (installation) : " + ex.Message); SetStatus("⚠ RecompLauncher : installation impossible (" + ex.Message + ")"); }
-        finally { recompInstalling = false; }
-    }
-
-    void RecompInstall_Click(object sender, RoutedEventArgs e) { var t = InstallRecompLauncherAsync(true); }
-
-    void RecompLauncher_Click(object sender, RoutedEventArgs e) => StartRecompLauncher(true);
-
     async void RecompScan_Click(object sender, RoutedEventArgs e)
     {
         var root = RecompRoot;
@@ -156,7 +76,6 @@ public partial class MainWindow
         }
         Add(RecompRoot);
         var bases = new List<string> { @"F:\Recompilation" };
-        try { var ex = FindRecompLauncher(); if (ex != null) bases.Add(Path.GetDirectoryName(ex)); } catch { }
         foreach (var b in bases)
         {
             if (!Directory.Exists(b)) continue;
