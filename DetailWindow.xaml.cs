@@ -649,7 +649,7 @@ public partial class DetailWindow : Window
             main.LocationChanged += (_, _) => FitDock();
             main.SizeChanged += (_, _) => FitDock();
             main.StateChanged += (_, _) => { if (!docked) return; if (main.WindowState == WindowState.Minimized) Hide(); else { Show(); FitDock(); } };
-            Closed += (_, _) => { try { main.Activate(); } catch { } };
+            Closed += (_, _) => { docked = false; try { main.Activate(); } catch { } };          // fenêtre fermée : ses événements ne la rouvrent plus
         }
         catch { docked = false; WindowState = WindowState.Maximized; }
     }

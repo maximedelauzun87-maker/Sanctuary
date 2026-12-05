@@ -308,6 +308,7 @@ public partial class MainWindow
             emuCache.Save();
             await Dispatcher.InvokeAsync(SyncEmuCollections);
             LogAdd($"Émulation : {found.Count} jeu(x) trouvé(s) dans {root}");
+            foreach (var fe in found) LogAdd($"Émulation : {fe.Console.ToUpperInvariant()} « {System.IO.Path.GetFileName(fe.Path)} » → " + (fe.Game != null ? $"fiche « {fe.Game.Name} » (n° {fe.Game.Id})" : "aucune fiche IGDB (jeu local)"));
             await EmuInstallMissingAsync();          // émulateurs manquants : téléchargés tout seuls
         }
         catch (Exception ex) { LogAdd("Émulation : " + ex.Message); }
