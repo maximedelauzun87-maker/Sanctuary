@@ -362,6 +362,20 @@ public partial class MainWindow
                     c.Games.RemoveAll(x => !keep.Contains(x.Id) && !names.Contains(NormName(x.Name)) || (!keep.Contains(x.Id) && names.Contains(NormName(x.Name))));      // la collection = les ROM détectées de cette console
                     BulkAddToCollection(c, games);
                 }
+                // jeux émulés détectés : classés tout de suite dans « Pas joué » (sauf ceux que tu as retirés à la main)
+                try
+                {
+                    bool added = false;
+                    lock (lib.Lock)
+                        foreach (var g in games)
+                        {
+                            if (lib.Tombstones.Contains(g.Id)) continue;
+                            if (!lib.Games.TryGetValue(g.Id.ToString(), out var le)) { le = g.CloneForLibrary(); le.Status = "owned"; le.Added = le.Added > 0 ? le.Added : Fr.Now; le.Dirty = true; lib.Games[g.Id.ToString()] = le; added = true; }
+                            else if (string.IsNullOrEmpty(le.Status)) { le.Status = "owned"; le.Dirty = true; added = true; }
+                        }
+                    if (added) lib.Save();
+                }
+                catch (Exception ex) { LogAdd("Émulation (Pas joué) : " + ex.Message); }
             }
             RefreshLibrary();
         }
