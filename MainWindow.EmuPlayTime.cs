@@ -7,17 +7,19 @@ namespace RAWGame;
 public partial class MainWindow
 {
     readonly Dictionary<string, string> ps2SerialCache = new(StringComparer.OrdinalIgnoreCase);
-    Dictionary<string, double> ps2PlayCache = new(StringComparer.OrdinalIgnoreCase);
-    string ps2PlayFile; DateTime ps2PlayStamp;
+    sealed class EmuPlayState { public string PlayFile; public DateTime PlayStamp; public Dictionary<string, double> Play = new(StringComparer.OrdinalIgnoreCase); public string ListFile; public DateTime ListStamp; public Dictionary<string, string> PathSerial = new(StringComparer.OrdinalIgnoreCase); }
+    readonly Dictionary<string, EmuPlayState> emuPlayStates = new();
+    EmuPlayState EmuPS(string console) { lock (emuPlayStates) { if (!emuPlayStates.TryGetValue(console, out var st)) emuPlayStates[console] = st = new EmuPlayState(); return st; } }
+    static string EmuDataFolder(string console) => console == "ps1" ? "DuckStation" : "PCSX2";
 
     /// <summary>Cherche playtime.dat de PCSX2 : dossier d'installation de Sanctuary, Documents\PCSX2, puis dossier de l'exe.</summary>
-    string FindPcsx2PlayFile()
+    string FindEmuPlayFile(string console)
     {
         var dirs = new List<string>();
-        try { dirs.Add(EmuDir("ps2")); } catch { }
-        dirs.Add(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "PCSX2"));
-        dirs.Add(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "PCSX2"));
-        dirs.Add(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PCSX2"));
+        try { dirs.Add(EmuDir(console)); } catch { }
+        dirs.Add(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), EmuDataFolder(console)));
+        dirs.Add(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), EmuDataFolder(console)));
+        dirs.Add(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), EmuDataFolder(console)));
         foreach (var d in dirs)
         {
             try
@@ -32,14 +34,15 @@ public partial class MainWindow
         return null;
     }
 
-    Dictionary<string, double> Pcsx2Playtimes()
+    Dictionary<string, double> EmuPlaytimes(string console)
     {
+        var S = EmuPS(console);
         try
         {
-            var f = ps2PlayFile != null && File.Exists(ps2PlayFile) ? ps2PlayFile : FindPcsx2PlayFile();
-            if (f == null) return ps2PlayCache;
+            var f = S.PlayFile != null && File.Exists(S.PlayFile) ? S.PlayFile : FindEmuPlayFile(console);
+            if (f == null) return S.Play;
             var st = File.GetLastWriteTimeUtc(f);
-            if (f == ps2PlayFile && st == ps2PlayStamp) return ps2PlayCache;
+            if (f == S.PlayFile && st == S.PlayStamp) return S.Play;
             var d = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
             using (var fs = new FileStream(f, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
             using (var sr = new StreamReader(fs))
@@ -48,47 +51,45 @@ public partial class MainWindow
                     var p = line.Split(new[] { ' ', '\t' }, StringSplitOptions.RemoveEmptyEntries);
                     if (p.Length >= 2 && double.TryParse(p[1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var sec)) d[p[0].Trim()] = sec;
                 }
-            ps2PlayFile = f; ps2PlayStamp = st; ps2PlayCache = d;
+            S.PlayFile = f; S.PlayStamp = st; S.Play = d;
         }
         catch { }
-        return ps2PlayCache;
+        return S.Play;
     }
 
-    Dictionary<string, string> ps2PathSerial = new(StringComparer.OrdinalIgnoreCase);
-    string ps2ListFile; DateTime ps2ListStamp;
-
     /// <summary>Liste « fichier → numéro de série » tenue par PCSX2 lui-même (cache\gamelist.cache) : marche aussi pour les CHD, CSO…</summary>
-    Dictionary<string, string> Pcsx2GameList()
+    Dictionary<string, string> EmuGameList(string console)
     {
+        var S = EmuPS(console);
         try
         {
             var cands = new List<string>();
-            var pf = ps2PlayFile ?? FindPcsx2PlayFile();
+            var pf = S.PlayFile ?? FindEmuPlayFile(console);
             if (pf != null) cands.Add(Path.Combine(Path.GetDirectoryName(pf), "cache", "gamelist.cache"));
-            cands.Add(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "PCSX2", "cache", "gamelist.cache"));
-            try { cands.Add(Path.Combine(EmuDir("ps2"), "cache", "gamelist.cache")); } catch { }
-            var f = cands.FirstOrDefault(File.Exists); if (f == null) return ps2PathSerial;
+            cands.Add(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), EmuDataFolder(console), "cache", "gamelist.cache"));
+            try { cands.Add(Path.Combine(EmuDir(console), "cache", "gamelist.cache")); } catch { }
+            var f = cands.FirstOrDefault(File.Exists); if (f == null) return S.PathSerial;
             var st = File.GetLastWriteTimeUtc(f);
-            if (f == ps2ListFile && st == ps2ListStamp) return ps2PathSerial;
+            if (f == S.ListFile && st == S.ListStamp) return S.PathSerial;
             string txt; using (var fs = new FileStream(f, FileMode.Open, FileAccess.Read, FileShare.ReadWrite)) { var b = new byte[fs.Length]; fs.Read(b, 0, b.Length); txt = System.Text.Encoding.Latin1.GetString(b); }
             var d = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             foreach (Match m in Regex.Matches(txt, @"([A-Za-z]:\\[\x20-\x7e]*?\.(?:chd|iso|cso|gz|bin|cue|mdf|zso|cdi))[^\x20-\x7e]{0,8}?(?:[\x00-\x1f\x80-\xff\x20-\x2f]{0,6})([A-Z]{4}-\d{5})"))
                 d[m.Groups[1].Value] = m.Groups[2].Value;
-            ps2ListFile = f; ps2ListStamp = st; ps2PathSerial = d;
+            S.ListFile = f; S.ListStamp = st; S.PathSerial = d;
         }
         catch { }
-        return ps2PathSerial;
+        return S.PathSerial;
     }
 
     /// <summary>Numéro de série d'un ISO PS2 (SYSTEM.CNF : BOOT2 = cdrom0:\SLES_523.76;1 → SLES-52376), ou null (CHD, CSO… non lus).</summary>
-    string Ps2Serial(string path)
+    string EmuSerial(string console, string path)
     {
         if (string.IsNullOrEmpty(path)) return null;
         lock (ps2SerialCache) if (ps2SerialCache.TryGetValue(path, out var c) && c != null) return c;
-        string serial = Pcsx2GameList().TryGetValue(path, out var fromList) ? fromList : null;          // d'abord la liste de PCSX2 (tous formats)
+        string serial = EmuGameList(console).TryGetValue(path, out var fromList) ? fromList : null;          // d'abord la liste de PCSX2 (tous formats)
         try
         {
-            if (serial == null && path.EndsWith(".iso", StringComparison.OrdinalIgnoreCase) && File.Exists(path))
+            if (serial == null && console == "ps2" && path.EndsWith(".iso", StringComparison.OrdinalIgnoreCase) && File.Exists(path))
             {
                 using var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
                 var pvd = new byte[2048]; fs.Seek(16L * 2048, SeekOrigin.Begin); if (fs.Read(pvd, 0, 2048) == 2048 && pvd[1] == 'C' && pvd[2] == 'D' && pvd[3] == '0' && pvd[4] == '0' && pvd[5] == '1')
@@ -118,15 +119,15 @@ public partial class MainWindow
         return serial;
     }
 
-    /// <summary>Minutes jouées sur un jeu PS2 d'après PCSX2 (0 si inconnu).</summary>
+    /// <summary>Minutes jouées sur un jeu PS1 ou PS2 d'après DuckStation ou PCSX2 (0 si inconnu).</summary>
     double EmuMinutes(Game g)
     {
         try
         {
             var ee = EmuEntryOf(g);
-            if (ee == null || ee.Console != "ps2") return 0;
-            var ser = Ps2Serial(ee.Path); if (ser == null) return 0;
-            return Pcsx2Playtimes().TryGetValue(ser, out var sec) ? sec / 60.0 : 0;
+            if (ee == null || (ee.Console != "ps2" && ee.Console != "ps1")) return 0;
+            var ser = EmuSerial(ee.Console, ee.Path); if (ser == null) return 0;
+            return EmuPlaytimes(ee.Console).TryGetValue(ser, out var sec) ? sec / 60.0 : 0;
         }
         catch { return 0; }
     }
