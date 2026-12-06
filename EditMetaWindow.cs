@@ -11,7 +11,8 @@ public class EditMetaWindow : Window
     readonly Game game;
     readonly MainWindow main;
     readonly Action<MetaEdit> onSave;
-    readonly TextBox target = new(), name = new(), released = new(), genres = new(), platforms = new(), image = new(), desc = new();
+    readonly TextBox target = new(), name = new(), released = new(), genres = new(), platforms = new(), image = new(), desc = new(), playTime = new();
+    string playTimeInit = "";
 
     readonly TextBlock status = new() { FontSize = 12, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
     readonly System.Windows.Controls.Image preview = new() { Stretch = Stretch.Uniform, MaxHeight = 320, HorizontalAlignment = HorizontalAlignment.Left };
@@ -52,6 +53,7 @@ public class EditMetaWindow : Window
         name.Text = game.Name; released.Text = game.Released ?? "";
         genres.Text = string.Join(", ", game.Genres); platforms.Text = string.Join(", ", game.Platforms);
         target.Text = MetaOverrides.Get(game.Id)?.Target ?? "";
+        try { if (main.Cfg.PlayManual != null && main.Cfg.PlayManual.ContainsKey(game.Id.ToString())) { var tm = main.PlayMinutesTotal(game); playTime.Text = playTimeInit = ((int)(tm / 60)) + "h" + ((int)(tm % 60)).ToString("00"); } } catch { }
         image.Text = game.Image ?? ""; desc.Text = currentDescription ?? "";
         desc.AcceptsReturn = true; desc.TextWrapping = TextWrapping.Wrap; desc.VerticalScrollBarVisibility = ScrollBarVisibility.Auto;
         desc.VerticalContentAlignment = VerticalAlignment.Top; desc.Padding = new Thickness(8);
@@ -93,6 +95,8 @@ public class EditMetaWindow : Window
         Field(general, "Date de sortie", released, "Format AAAA-MM-JJ (vide = inconnue)");
         Field(general, "Genres", genres, "Séparés par des virgules");
         Field(general, "Plateformes", platforms, "Séparées par des virgules");
+        string curPlay = ""; try { curPlay = main.PlayTimeInfo(game).Total; } catch { }
+        Field(general, "Temps de jeu", playTime, "Par exemple 3h19, 45 min ou 199 (minutes). Actuellement : " + curPlay + ". Vide = temps automatique. Ce qui sera joué ensuite s'ajoutera.");
 
         // ---------- Description
         var descPage = new DockPanel { Margin = new Thickness(28, 22, 28, 22) };
@@ -318,6 +322,10 @@ public class EditMetaWindow : Window
             MessageBox.Show(this, "Le nom ne peut pas être vide.", "Éditer", MessageBoxButton.OK, MessageBoxImage.Warning);
             return;
         }
+        var ptxt = playTime.Text.Trim();
+        double? pmin = null;
+        if (ptxt.Length > 0) { pmin = MainWindow.ParsePlayText(ptxt); if (pmin == null) { MessageBox.Show(this, "Temps de jeu illisible : écris par exemple 3h19, 45 min ou 199.", "Éditer", MessageBoxButton.OK, MessageBoxImage.Warning); return; } }
+        if (ptxt != playTimeInit) { try { main.SetManualPlay(game, pmin); } catch { } }
         var img = image.Text.Trim();
         if (img.Length > 0 && !img.StartsWith("http", StringComparison.OrdinalIgnoreCase))
         {
