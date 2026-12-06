@@ -185,6 +185,8 @@ public class Game : INotifyPropertyChanged
     static Brush Frz(byte r, byte g, byte b) { var x = new SolidColorBrush(Color.FromRgb(r, g, b)); x.Freeze(); return x; }
     [JsonIgnore] public Brush RatingBrush => Rating.GetValueOrDefault() * 20 >= 75 ? RGood : Rating.GetValueOrDefault() * 20 >= 50 ? RMid : RBad;
 
+    [JsonIgnore] public static Func<Game, string> PlayTimeHook;
+
     [JsonIgnore]
     public string Subtitle
     {
@@ -192,7 +194,8 @@ public class Game : INotifyPropertyChanged
         {
             var year = (Released ?? "").Length >= 4 ? Released.Substring(0, 4) : "";
             var genre = Genres.Count > 0 ? Fr.Genre(Genres[0]) : "";
-            var s = string.Join(" · ", new[] { year, genre }.Where(x => !string.IsNullOrEmpty(x)));
+            string play = null; try { var t = PlayTimeHook?.Invoke(this); if (!string.IsNullOrEmpty(t)) play = "⏱ " + t; } catch { }          // temps de jeu de ce jeu
+            var s = string.Join(" · ", new[] { year, genre, play }.Where(x => !string.IsNullOrEmpty(x)));
             return s == "" ? " " : s;
         }
     }

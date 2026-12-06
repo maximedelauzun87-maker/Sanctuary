@@ -117,7 +117,46 @@ public partial class MainWindow
         foreach (var o in g.ExtraLaunch ?? new())
             if (!string.IsNullOrEmpty(o.Target) && o.Target.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) { exe = Path.GetFileNameWithoutExtension(o.Target); break; }
         exe ??= EpicExeName(g);
-        if (string.IsNullOrEmpty(exe)) return null;
+        if (string.IsNullOrEmpty(exe))
+        {
+            // jeu émulé (PS1, PS2, PSP, SNES, Wii…) : le temps compte tant que l'émulateur tourne
+            try
+            {
+                if (EmuEntryOf(g) is { } ee && Emulators.Of(ee.Console) is { } def)
+                {
+                    var names = def.Exes.Select(x => Path.GetFileNameWithoutExtension(x)).ToList();
+                    return () => { try { return names.Any(n => Process.GetProcessesByName(n).Length > 0); } catch { return false; } };
+                }
+            }
+            catch { }
+            // raccourci, .bat, lanceur… : on surveille tout programme lancé depuis le dossier de la cible
+            foreach (var o in g.ExtraLaunch ?? new())
+            {
+                try
+                {
+                    var tgt = o.Target;
+                    if (string.IsNullOrWhiteSpace(tgt) || !File.Exists(tgt)) continue;
+                    var dir = Path.GetDirectoryName(tgt);
+                    if (string.IsNullOrEmpty(dir) || dir.Length < 4) continue;
+                    var prefix = dir.TrimEnd('\\') + "\\";
+                    return () =>
+                    {
+                        try
+                        {
+                            foreach (var p in Process.GetProcesses())
+                            {
+                                try { var pth = p.MainModule?.FileName; if (pth != null && pth.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)) return true; } catch { }
+                                finally { p.Dispose(); }
+                            }
+                        }
+                        catch { }
+                        return false;
+                    };
+                }
+                catch { }
+            }
+            return null;
+        }
         var name = exe;
         return () => { try { return Process.GetProcessesByName(name).Length > 0; } catch { return false; } };
     }

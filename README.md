@@ -109,3 +109,7 @@ Dans l'éditeur de métadonnées d'un jeu, **Chercher par nom** propose un séle
 
 ## Nouveaux jeux
 Tout jeu ajouté ou détecté par Sanctuary (boutiques, abandonware, recompilation, émulation) est classé automatiquement dans **Pas joué**.
+
+
+## Temps de jeu
+Le temps de jeu de chaque jeu s'affiche sous sa jaquette dans la bibliothèque (« 2005 · Action · ⏱ 12 h »), dans sa fiche et dans les Statistiques.

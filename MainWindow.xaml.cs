@@ -87,6 +87,7 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        Game.PlayTimeHook = g => PlayTimeText(g);          // le temps de jeu s'affiche sous chaque jeu de la bibliothèque
 
         igdb = new IgdbClient(cfg) { Log = LogAdd, NameOf = rid => { lock (lib.Lock) return lib.Games.Values.FirstOrDefault(lg => lg.Id == rid)?.Name; } };
         covers = new CoverService(igdb, cfg, LogAdd);
