@@ -78,6 +78,19 @@ public partial class MainWindow : Window
     /// <summary>Liste détaillée des succès d'un jeu (Steam, RetroAchievements ou RPCS3 selon sa plateforme).</summary>
     internal AchSources Sources => achSources ??= new AchSources(cfg, igdb, rpcs3, exo, LogAdd, ResolveAchAsync) { EpicHook = EpicAchievementsAsync };
     internal Task<List<AchItem>> LoadAchItemsAsync(AchGame g) => Sources.GetAsync(g);
+
+    /// <summary>Jeu émulé (PS1, PS2, PSP, SNES) : fiche RetroAchievements à chercher même si le jeu n'est pas encore dans ton compte RA ; null sinon (ou sans clé RA).</summary>
+    internal AchGame RaEmuGame(Game g)
+    {
+        try
+        {
+            if (string.IsNullOrWhiteSpace(cfg.RaUser) || string.IsNullOrWhiteSpace(cfg.RaKey)) return null;
+            var ee = EmuEntryOf(g); if (ee == null) return null;
+            var label = ee.Console switch { "ps2" => "PlayStation 2", "ps1" => "PlayStation", "psp" => "PlayStation Portable", "snes" => "Super Nintendo", _ => null };
+            return label == null ? null : new AchGame { Source = "ra", Name = string.IsNullOrWhiteSpace(ee.Title) ? g.Name : ee.Title, Detail = "RetroAchievements · " + label };
+        }
+        catch { return null; }
+    }
     internal string AchNote => achSources?.Note;
     internal Config Cfg => cfg;
     internal ExophaseClient Exo => exo;

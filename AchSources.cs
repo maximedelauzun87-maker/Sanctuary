@@ -442,6 +442,29 @@ public class AchSources
         return s.StartsWith("the") ? s.Substring(3) : s;
     }
 
+    static int RaConsoleId(string text)
+    {
+        var t = (text ?? "").ToLowerInvariant();
+        if (System.Text.RegularExpressions.Regex.IsMatch(t, @"ps2|playstation ?2")) return 21;
+        if (System.Text.RegularExpressions.Regex.IsMatch(t, @"psp|portable")) return 41;
+        if (System.Text.RegularExpressions.Regex.IsMatch(t, @"ps1|psx|playstation( ?1)?$|playstation$")) return 12;
+        if (System.Text.RegularExpressions.Regex.IsMatch(t, @"snes|super nintendo|super famicom")) return 3;
+        return 0;
+    }
+
+    /// <summary>Cherche le jeu par son nom dans la liste RetroAchievements de sa console (PS2 = 21, PS1 = 12, PSP = 41, SNES = 3).</summary>
+    async Task<int> RaFindInConsoleAsync(AchGame g, string u, string k)
+    {
+        int cid = RaConsoleId(g.Detail); if (cid == 0) return 0;
+        var j = Parse(await GetAsync($"https://retroachievements.org/API/API_GetGameList.php?z={u}&y={k}&i={cid}&f=1"));
+        var arr = j as JsonArray ?? j?["Results"] as JsonArray; if (arr == null) return 0;
+        var want = Loose(g.Name);
+        var hit = arr.Where(x => x != null).Select(x => (x, l: Loose(Str(x["Title"]))))
+            .Where(t => t.l == want || (t.l.Length >= 6 && want.Length >= 6 && (t.l.Length <= want.Length ? ContainsSameGame(t.l, want) : ContainsSameGame(want, t.l))))
+            .OrderByDescending(t => t.l == want ? 1 : 0).ThenByDescending(t => Num(t.x["NumAchievements"])).FirstOrDefault();
+        return hit.x != null ? (int)Num(hit.x["ID"]) : 0;
+    }
+
     async Task<List<AchItem>> RetroAsync(AchGame g)
     {
         var u = Uri.EscapeDataString(cfg.RaUser.Trim());
@@ -461,7 +484,8 @@ public class AchSources
                 if (hit.x != null) gameId = (int)Num(hit.x["GameID"]);
             }
         }
-        if (gameId == 0) throw new Exception("RetroAchievements : jeu introuvable dans vos jeux joués");
+        if (gameId == 0) gameId = await RaFindInConsoleAsync(g, u, k);          // jeu jamais joué sur ton compte RA : cherché dans la liste de sa console
+        if (gameId == 0) throw new Exception("RetroAchievements : jeu introuvable (ni dans tes jeux joués, ni dans la liste de sa console)");
 
         var info = Parse(await GetAsync($"https://retroachievements.org/API/API_GetGameInfoAndUserProgress.php?z={u}&y={k}&u={u}&g={gameId}"));
         var ach = info?["Achievements"] as JsonObject;

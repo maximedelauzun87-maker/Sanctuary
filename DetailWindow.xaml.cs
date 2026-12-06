@@ -974,6 +974,14 @@ public partial class DetailWindow : Window
             _ = LoadAchListAsync(new AchGame { Source = "rpcs3", Name = main.Ps3EntryOf(game)?.Title is { Length: > 0 } t ? t : game.Name, Detail = "PS3" });
             return;
         }
+        if (hits.Count == 0 && main.RaEmuGame(game) is { } raGame)
+        {
+            AchTitle.Text = "🏆 Succès RetroAchievements";
+            AchBar.Visibility = Visibility.Collapsed; AchSub.Text = "";
+            AchBox.Visibility = Visibility.Visible; AchListBox.Visibility = Visibility.Visible;
+            _ = LoadAchListAsync(raGame);
+            return;
+        }
         if (hits.Count == 0)
         {
             AchTitle.Text = "🏆 Succès : aucune donnée pour ce jeu";
