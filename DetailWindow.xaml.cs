@@ -103,24 +103,6 @@ public partial class DetailWindow : Window
         var ptBox = new StackPanel { Margin = new Thickness(0, 0, 0, 12) };
         ptBox.Children.Add(new TextBlock { Text = "⏱  TEMPS DE JEU", FontSize = 11, FontWeight = FontWeights.Bold, Foreground = (Brush)FindResource("MutedBrush") });
         ptBox.Children.Add(ptBig); ptBox.Children.Add(ptSub);
-        var ptEdit = new TextBlock { Text = "✎ Corriger le temps", FontSize = 11.5, Cursor = Cursors.Hand, Foreground = (Brush)FindResource("AccentBrush"), Margin = new Thickness(0, 6, 0, 0) };
-        ptEdit.MouseLeftButtonUp += (_, _) =>
-        {
-            var tb = new TextBox { Text = main.PlayTimeInfo(game).Total.Replace(" ", "").Replace("—", ""), FontSize = 14, Padding = new Thickness(6, 4, 6, 4), Margin = new Thickness(0, 8, 0, 8) };
-            var ok = new Button { Content = "Enregistrer", Padding = new Thickness(14, 5, 14, 5), IsDefault = true, Margin = new Thickness(0, 0, 8, 0) };
-            var auto = new Button { Content = "Revenir à l'automatique", Padding = new Thickness(14, 5, 14, 5) };
-            var sp = new StackPanel { Margin = new Thickness(16) };
-            sp.Children.Add(new TextBlock { Text = "Temps de jeu de « " + game.Name + " »", FontWeight = FontWeights.Bold, TextWrapping = TextWrapping.Wrap });
-            sp.Children.Add(new TextBlock { Text = "Écris par exemple 3h19, 45 min ou 199 (minutes). Ce qui sera joué ensuite s'ajoutera.", FontSize = 12, Opacity = 0.7, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 0) });
-            sp.Children.Add(tb);
-            var row = new StackPanel { Orientation = Orientation.Horizontal }; row.Children.Add(ok); row.Children.Add(auto); sp.Children.Add(row);
-            var w = new Window { Owner = this, Title = "Corriger le temps de jeu", Content = sp, Width = 380, SizeToContent = SizeToContent.Height, WindowStartupLocation = WindowStartupLocation.CenterOwner, ResizeMode = ResizeMode.NoResize, ShowInTaskbar = false, Background = (Brush)FindResource("CardBrush"), Foreground = (Brush)FindResource("TextBrush") };
-            ok.Click += (_, _) => { var v = MainWindow.ParsePlayText(tb.Text); if (v == null) { tb.BorderBrush = Brushes.IndianRed; return; } main.SetManualPlay(game, v); w.Close(); RefreshPlay(); };
-            auto.Click += (_, _) => { main.SetManualPlay(game, null); w.Close(); RefreshPlay(); };
-            w.Loaded += (_, _) => { tb.Focus(); tb.SelectAll(); };
-            w.ShowDialog();
-        };
-        ptBox.Children.Add(ptEdit);
         void RefreshPlay() { var pi = main.PlayTimeInfo(game); ptBig.Text = pi.Total; ptSub.Text = pi.Detail; ptSub.Visibility = string.IsNullOrEmpty(pi.Detail) ? Visibility.Collapsed : Visibility.Visible; }
         RefreshPlay();
         var playTimer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(20) };
