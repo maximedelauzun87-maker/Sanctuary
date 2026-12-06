@@ -252,6 +252,8 @@ public class Config
     [JsonPropertyName("nile_path")] public string NilePath { get; set; } = @"C:\Outils\nile.exe.exe";
     [JsonPropertyName("desc_igdb_v1")] public bool DescIgdbMigrated { get; set; }        // descriptions automatiques anciennes (Steam / Wikipédia) effacées une fois : IGDB les refournit
     [JsonPropertyName("home_wallpaper")] public string HomeWallpaper { get; set; } = "";        // "" = images de mes jeux, "none" = aucun, sinon chemin d'une image
+    [JsonPropertyName("play_manual")] public Dictionary<string, double> PlayManual { get; set; } = new();          // temps de jeu saisi à la main (minutes)
+    [JsonPropertyName("play_manual_base")] public Dictionary<string, double> PlayManualBase { get; set; } = new();      // temps calculé automatiquement au moment de la saisie
     [JsonPropertyName("play_min")] public Dictionary<string, double> PlayMin { get; set; } = new();        // minutes jouées depuis Sanctuary
     [JsonPropertyName("play_count")] public Dictionary<string, int> PlayCount { get; set; } = new();       // nombre de lancements
     [JsonPropertyName("backup_dir")] public string BackupDir { get; set; } = "";

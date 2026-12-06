@@ -49,6 +49,7 @@ public partial class MainWindow
             double rp = Rpcs3Minutes(g); if (rp > 0) src.Add("RPCS3 " + PlayFmt(rp));
             double em = EmuMinutes(g); if (em > 0) src.Add((EmuEntryOf(g)?.Console == "ps1" ? "DuckStation " : "PCSX2 ") + PlayFmt(em));
             if (cfg.PlayMin != null && cfg.PlayMin.TryGetValue(key, out var own0) && own0 >= 1 && (EmuEntryOf(g) != null || src.Count == 0)) src.Add("Sanctuary " + PlayFmt(own0));
+            if (cfg.PlayManual != null && cfg.PlayManual.ContainsKey(key)) src.Insert(0, "corrigé à la main");
             if (src.Count > 0) parts.Add("Sources : " + string.Join("  ·  ", src));
             return (total >= 1 ? PlayFmt(total) : "—", string.Join("\n", parts));
         }
@@ -57,6 +58,40 @@ public partial class MainWindow
 
     /// <summary>Temps total passé sur un jeu, en minutes : la plus grande des sources (Sanctuary, Steam en direct, Exophase, RPCS3) pour ne rien compter deux fois.</summary>
     internal double PlayMinutesTotal(Game g)
+    {
+        double auto = PlayMinutesAuto(g);
+        try
+        {
+            var k = g.Id.ToString();
+            if (cfg.PlayManual != null && cfg.PlayManual.TryGetValue(k, out var man))          // temps saisi à la main : on repart de cette valeur et on ajoute ce qui est joué ensuite
+                return man + Math.Max(0, auto - (cfg.PlayManualBase != null && cfg.PlayManualBase.TryGetValue(k, out var b0) ? b0 : 0));
+        }
+        catch { }
+        return auto;
+    }
+
+    /// <summary>Corrige à la main le temps de jeu d'un jeu (minutes). null = revient au temps automatique.</summary>
+    internal void SetManualPlay(Game g, double? minutes)
+    {
+        var k = g.Id.ToString(); cfg.PlayManual ??= new(); cfg.PlayManualBase ??= new();
+        if (minutes == null) { cfg.PlayManual.Remove(k); cfg.PlayManualBase.Remove(k); }
+        else { cfg.PlayManual[k] = Math.Max(0, minutes.Value); cfg.PlayManualBase[k] = PlayMinutesAuto(g); }
+        try { cfg.Save(); } catch { }
+        try { LiveTimeChanged?.Invoke(g.Id); } catch { }
+    }
+
+    /// <summary>Lit « 3h19 », « 3:19 », « 3 h », « 45 min », « 199 » (minutes) ou « 3,5h ». Renvoie null si illisible.</summary>
+    internal static double? ParsePlayText(string t)
+    {
+        t = (t ?? "").Trim().ToLowerInvariant().Replace(',', '.'); if (t.Length == 0) return null;
+        var m = System.Text.RegularExpressions.Regex.Match(t, @"^(\d+(?:\.\d+)?)\s*(?:h|:|heures?)\s*(\d+)?\s*(?:min|m)?$");
+        if (m.Success) return double.Parse(m.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture) * 60 + (m.Groups[2].Success ? double.Parse(m.Groups[2].Value) : 0);
+        m = System.Text.RegularExpressions.Regex.Match(t, @"^(\d+(?:\.\d+)?)\s*(?:min|m|minutes?)?$");
+        if (m.Success) return double.Parse(m.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture);
+        return null;
+    }
+
+    double PlayMinutesAuto(Game g)
     {
         try
         {
