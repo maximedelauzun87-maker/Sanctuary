@@ -74,7 +74,7 @@ public partial class MainWindow
                 double own = cfg.PlayMin.TryGetValue(g.Id.ToString(), out var o2) ? o2 : 0;
                 return Math.Max(Math.Max(EmuMinutes(g), own), exo);
             }
-            return exo;          // le temps compté par Sanctuary lui-même n'est plus utilisé
+            return Math.Max(exo, mine);          // jeux sans plateforme (Recompilation, abandonware, exe seuls) : Exophase, sinon le temps mesuré par Sanctuary
         }
         catch { return 0; }
     }
