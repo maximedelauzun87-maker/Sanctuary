@@ -183,6 +183,7 @@ public class Rpcs3Client
         return res;
     }
 
+    public string LastMatch = "";
     public List<AchItem> Trophies(string gameName)
     {
         static string K(string s) => System.Text.RegularExpressions.Regex.Replace((s ?? "").ToLowerInvariant().Replace("™", "").Replace("®", ""), @"[^\p{L}\p{N}]+", "");
@@ -205,6 +206,7 @@ public class Rpcs3Client
             catch { }
         }
         if (bestDir == null || bestScore < 40) throw new Exception("jeu introuvable dans les trophées de RPCS3 (lancez-le une fois dans RPCS3)" + (seenTitles.Count > 0 ? " · trophées présents pour : " + string.Join(" / ", seenTitles.Where(x => !string.IsNullOrEmpty(x)).Take(6)) : ""));
+        try { LastMatch = $"« {gameName} » → dossier {Path.GetFileName(bestDir)} « {XDocument.Load(Path.Combine(bestDir, "TROPCONF.SFM")).Descendants("title-name").FirstOrDefault()?.Value?.Trim()} » (score {bestScore})"; } catch { LastMatch = ""; }
         var french = Path.Combine(bestDir, "TROP_02.SFM");
         bool fr = File.Exists(french);
         var doc = XDocument.Load(fr ? french : Path.Combine(bestDir, "TROPCONF.SFM"));

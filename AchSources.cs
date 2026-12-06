@@ -10,6 +10,7 @@ public class AchSources
     readonly Config cfg;
     readonly IgdbClient igdb;
     readonly Rpcs3Client rpcs3;
+    public string Rpcs3LastMatch => rpcs3.LastMatch;
     readonly ExophaseClient exo;
     readonly Action<string> log;
     readonly Func<AchGame, Task<Game>> resolve;
