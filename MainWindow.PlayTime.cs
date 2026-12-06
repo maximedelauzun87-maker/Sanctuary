@@ -68,6 +68,8 @@ public partial class MainWindow
             double epic = EpicMinutes(g); if (epic > 0) return epic;
             double xbx = XboxMinutes(g); if (xbx > 0) return xbx;
             double rp3 = Rpcs3Minutes(g); if (rp3 > 0) return rp3;
+            double emu = EmuMinutes(g); if (emu > 0) return Math.Max(emu, cfg.PlayMin != null && cfg.PlayMin.TryGetValue(g.Id.ToString(), out var own) ? own : 0);          // émulateur : son propre compteur (PCSX2)
+            if (EmuEntryOf(g) != null && cfg.PlayMin != null && cfg.PlayMin.TryGetValue(g.Id.ToString(), out var emuOwn) && emuOwn > 0) return emuOwn;          // sinon le temps mesuré par Sanctuary pendant que l'émulateur tourne
             double exo = ExoMinutes(g);
             return exo;          // le temps compté par Sanctuary lui-même n'est plus utilisé
         }
