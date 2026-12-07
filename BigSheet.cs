@@ -533,7 +533,7 @@ public class BigSheet : Grid
         {
             if (await LoadPs3Card()) return;
             var n = MainWindow.NormName(game.Name);
-            var a = main.AchData.AllGames.FirstOrDefault(x => MainWindow.NormName(x.Name) == n);
+            var a = main.AchGamesFor(game).Where(x => x.Total > 0).FirstOrDefault();          // même rapprochement que la fiche du bureau (et non plus le nom exact seulement)
             bool ps3Only = false;
             if (main.Rpcs3Ready && main.Ps3EntryOf(game) is { } pe)          // jeu PS3 : toujours les trophées lus dans RPCS3 (même si une fiche « 0 / 0 » existe ailleurs)          // jeu RPCS3 : trophées lus directement dans RPCS3
             { a = new AchGame { Source = "rpcs3", Name = string.IsNullOrWhiteSpace(pe.Title) ? game.Name : pe.Title, Detail = "PS3" }; ps3Only = true; }

@@ -1431,8 +1431,14 @@ public partial class DetailWindow : Window
         var shown = achItems.Where(x => achFilter == "all" || (achFilter == "yes" ? x.Earned == true : x.Earned != true)).ToList();
         var yesList = shown.Where(x => x.Earned == true).OrderByDescending(x => x.Date).ToList();
         var noList = shown.Where(x => x.Earned != true).ToList();
-        AchHeadYesText.Text = $"Débloqués ({yesList.Count})"; AchHeadYes.Visibility = yesList.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
-        AchHeadNoText.Text = noList.Count > 0 && noList.All(x => x.Earned == null) ? $"Succès ({noList.Count}) · état non indiqué" : $"Succès verrouillés ({noList.Count})"; AchHeadNo.Visibility = noList.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        AchHeadYes.Visibility = Visibility.Collapsed; AchHeadNo.Visibility = Visibility.Collapsed;          // une seule grille de tuiles, sans titres de groupes
+        if (known > 0 && known == achItems.Count)          // en-tête « Mes succès : x / y (z %) », barre et ligne de détail
+        {
+            int pc0 = (int)Math.Round(100.0 * got / achItems.Count);
+            AchTitle.Text = $"🏆 Mes succès : {got} / {achItems.Count} ({pc0} %)"; AchBar.Value = pc0; AchBar.Visibility = Visibility.Visible;
+            double lastDate = achItems.Where(x => x.Earned == true && x.Date > 0).Select(x => x.Date).DefaultIfEmpty(0).Max();
+            AchSub.Text = (achSource ?? "") + $" · {got} / {achItems.Count}" + (lastDate > 0 ? " · dernière activité : " + DateTimeOffset.FromUnixTimeSeconds((long)lastDate).LocalDateTime.ToString("dd/MM/yyyy") : "");
+        }
         var toTranslate = new List<(AchItem Item, TextBlock Title, TextBlock Body)>();
         void Tiles(List<AchItem> list, WrapPanel panel, int limit)
         {
@@ -1496,8 +1502,7 @@ public partial class DetailWindow : Window
             panel.Children.Add(more);
         }
         }
-        Tiles(yesList, AchItems, 15);
-        Tiles(noList, AchLocked, 10);
+        Tiles(yesList.Concat(noList).ToList(), AchItems, 150);
         if (main.Cfg.Translate) _ = TranslateAchAsync(toTranslate);
     }
 
