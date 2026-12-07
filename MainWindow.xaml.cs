@@ -1213,10 +1213,11 @@ public partial class MainWindow : Window
                 foreach (var sg in sc.Games) if (haveSub.Add(sg.Id)) { ApplyLibStatus(sg); subExtra.Add(sg); }
         }
         var counted = libFilter == "toplay" ? all : all.Where(g => g.Status != "toplay").ToList();
+        var emuFilt = CurrentFilter();          // le nombre affiché suit exactement la liste affichée (mêmes filtres)
         var pcN = counted.Count(IsPcG);
         foreach (var (key, chip) in groupChips)
         {
-            var label = key == "pc" ? $"PC · {pcN}" : key == "sub" ? $"⭐  Abonnements · {counted.Count(g => inSub.Contains(g.Id)) + subExtra.Count}" : key == "console" ? $"Consoles · {counted.Count(g => IsConG(g) && !IsEmuG(g))}" : key == "recomp" ? $"Recompilation · {inRec.Count}" : key == "emu" ? $"Émulation · {counted.Count(IsEmuG) + emuExtra.Count}" : $"Tous · {counted.Count}";
+            var label = key == "pc" ? $"PC · {pcN}" : key == "sub" ? $"⭐  Abonnements · {counted.Count(g => inSub.Contains(g.Id)) + subExtra.Count}" : key == "console" ? $"Consoles · {counted.Count(g => IsConG(g) && !IsEmuG(g))}" : key == "recomp" ? $"Recompilation · {inRec.Count}" : key == "emu" ? $"Émulation · {all.Where(emuFilt.Matches).Count(IsEmuG) + emuExtra.Count(emuFilt.Matches)}" : $"Tous · {counted.Count}";
             ((TextBlock)chip.Child).Text = label;
             chip.Background = key == libGroup ? Res("AccentBrush") : Res("CardBrush");
             chip.BorderBrush = Brushes.Transparent;
