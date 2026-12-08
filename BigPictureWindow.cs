@@ -1261,19 +1261,6 @@ public partial class BigPictureWindow : Window
             bar.Children.Add(fill);
             bar.SizeChanged += (_, ev) => fill.Width = ev.NewSize.Width * Math.Clamp(pc / 100, 0, 1);
             achInner.Children.Add(bar);
-            var icons = new WrapPanel { Margin = new Thickness(0, 2, 0, 0) };
-            foreach (var it in items.Where(x => x.Earned == true).OrderByDescending(x => x.Date).Take(10))
-            {
-                try
-                {
-                    var bi = new System.Windows.Media.Imaging.BitmapImage();
-                    bi.BeginInit(); bi.CacheOption = System.Windows.Media.Imaging.BitmapCacheOption.OnLoad; bi.DecodePixelWidth = 80;
-                    bi.UriSource = new Uri(it.Icon, UriKind.RelativeOrAbsolute); bi.EndInit();
-                    icons.Children.Add(new Image { Source = bi, Width = 38, Height = 38, Margin = new Thickness(0, 0, 6, 6), ToolTip = it.Title });
-                }
-                catch { }
-            }
-            if (icons.Children.Count > 0) achInner.Children.Add(icons);
             achCard.Visibility = Visibility.Visible;
         }
         catch { }

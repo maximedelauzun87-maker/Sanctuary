@@ -494,13 +494,22 @@ public class BigSheet : Grid
             var items = await main.LoadAchItemsAsync(new AchGame { Source = "rpcs3", Name = title, Detail = "PS3" });
             main.LogAdd($"Fiche Big Picture, trophées RPCS3 : « {title} » → {items?.Count ?? 0} trophée(s) · {main.Sources.Rpcs3LastMatch}");
             if (items == null || items.Count == 0) return false;
+            RenderIconCard(items, "TROPHÉES PS3");
+            return true;
+        }
+        catch (Exception ex) { try { main.LogAdd("Fiche Big Picture, trophées RPCS3 : " + ex.Message); } catch { } return false; }
+    }
+
+    /// <summary>Carte de la fiche : intitulé, pourcentage, barre et icônes de tous les succès / trophées.</summary>
+    void RenderIconCard(List<AchItem> items, string label)
+    {
             int e = items.Count(x => x.Earned == true); double pc = 100.0 * e / items.Count;
             var accentBrush = new SolidColorBrush(accent);
             var box = new StackPanel();
             var head = new DockPanel();
             var pct = new TextBlock { Text = $"{Math.Round(pc)} %", FontSize = 18, FontWeight = FontWeights.Black, Foreground = accentBrush };
             DockPanel.SetDock(pct, Dock.Right); head.Children.Add(pct);
-            head.Children.Add(new TextBlock { Text = $"🏆  TROPHÉES PS3   {e} / {items.Count}", FontSize = 14, FontWeight = FontWeights.Bold, Foreground = Brushes.White });
+            head.Children.Add(new TextBlock { Text = $"🏆  {label}   {e} / {items.Count}", FontSize = 14, FontWeight = FontWeights.Bold, Foreground = Brushes.White });
             box.Children.Add(head);
             var bar = new Grid { Height = 7, Margin = new Thickness(0, 8, 0, 8) };
             bar.Children.Add(new Border { CornerRadius = new CornerRadius(4), Background = new SolidColorBrush(Color.FromArgb(0x50, 255, 255, 255)) });
@@ -527,9 +536,21 @@ public class BigSheet : Grid
             achBox.Children.Clear();
             achBox.Children.Add(new Border { Child = box, CornerRadius = new CornerRadius(16), Padding = new Thickness(18, 14, 18, 12), HorizontalAlignment = HorizontalAlignment.Left, MinWidth = 520, MaxWidth = 900,
                 Background = new SolidColorBrush(Color.FromArgb(0x70, 10, 12, 20)), BorderBrush = new SolidColorBrush(Color.FromArgb(0x38, 255, 255, 255)), BorderThickness = new Thickness(1) });
+    }
+
+    /// <summary>Jeu émulé (PCSX2, DuckStation…) : même carte que pour les trophées PS3, avec les succès RetroAchievements.</summary>
+    async Task<bool> LoadEmuCard()
+    {
+        try
+        {
+            var ra = main.RaEmuGame(game); if (ra == null) return false;
+            var items = await main.LoadAchItemsAsync(ra);
+            main.LogAdd($"Fiche Big Picture, succès RetroAchievements : « {ra.Name} » → {items?.Count ?? 0} succès");
+            if (items == null || items.Count == 0) return false;
+            RenderIconCard(items, "SUCCÈS");
             return true;
         }
-        catch (Exception ex) { try { main.LogAdd("Fiche Big Picture, trophées RPCS3 : " + ex.Message); } catch { } return false; }
+        catch (Exception ex) { try { main.LogAdd("Fiche Big Picture, succès RetroAchievements : " + ex.Message); } catch { } return false; }
     }
 
     async void LoadAch()
@@ -537,6 +558,7 @@ public class BigSheet : Grid
         try
         {
             if (await LoadPs3Card()) return;
+            if (await LoadEmuCard()) return;
             var n = MainWindow.NormName(game.Name);
             var a = main.AchGamesFor(game).Where(x => x.Total > 0).FirstOrDefault();          // même rapprochement que la fiche du bureau (et non plus le nom exact seulement)
             bool ps3Only = false;
