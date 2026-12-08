@@ -572,31 +572,10 @@ public class BigSheet : Grid
                 }
                 catch (Exception ex) { main.LogAdd("Fiche Big Picture, succès : " + ex.Message); }
             }
-            void ShowCard(int cardE, int cardT)
-            {
-                // même carte de progression que pour les trophées PS3 : « 🏆 SUCCÈS 11 / 43 », pourcentage à droite et barre
-                double cardPc = 100.0 * cardE / Math.Max(1, cardT);
-                var accentBrush = new SolidColorBrush(accent);
-                var card = new StackPanel();
-                var hd = new DockPanel();
-                var pctTx = new TextBlock { Text = $"{Math.Round(cardPc)} %", FontSize = 18, FontWeight = FontWeights.Black, Foreground = accentBrush };
-                DockPanel.SetDock(pctTx, Dock.Right); hd.Children.Add(pctTx);
-                hd.Children.Add(new TextBlock { Text = $"🏆  SUCCÈS   {cardE} / {cardT}", FontSize = 14, FontWeight = FontWeights.Bold, Foreground = Brushes.White });
-                card.Children.Add(hd);
-                var bar2 = new Grid { Height = 7, Margin = new Thickness(0, 8, 0, 2) };
-                bar2.Children.Add(new Border { CornerRadius = new CornerRadius(4), Background = new SolidColorBrush(Color.FromArgb(0x50, 255, 255, 255)) });
-                var fill2 = new Border { CornerRadius = new CornerRadius(4), HorizontalAlignment = HorizontalAlignment.Left, Background = accentBrush };
-                bar2.Children.Add(fill2);
-                bar2.SizeChanged += (_, ev) => fill2.Width = ev.NewSize.Width * Math.Clamp(cardPc / 100, 0, 1);
-                card.Children.Add(bar2);
-                headHost.Children.Clear();
-                headHost.Children.Add(new Border { Child = card, CornerRadius = new CornerRadius(16), Padding = new Thickness(18, 14, 18, 12), Margin = new Thickness(0, 0, 0, 10), HorizontalAlignment = HorizontalAlignment.Left, MinWidth = 520, MaxWidth = 900,
-                    Background = new SolidColorBrush(Color.FromArgb(0x70, 10, 12, 20)), BorderBrush = new SolidColorBrush(Color.FromArgb(0x38, 255, 255, 255)), BorderThickness = new Thickness(1) });
-            }
-            if (items == null || items.Count == 0) { ShowCard(a.Earned, a.Total); achBox.Children.Add(new TextBlock { Text = "Liste détaillée indisponible.", Foreground = Muted }); return; }
+            if (items == null || items.Count == 0) { achBox.Children.Add(new TextBlock { Text = "Liste détaillée indisponible.", Foreground = Muted }); return; }
 
             int nEarned = items.Count(i => i.Earned == true), nTotal = items.Count;
-            ShowCard(nEarned, nTotal);
+            if (ps3Only || a.Total == 0) { double pc = 100.0 * nEarned / Math.Max(1, nTotal); headTxt.Text = $"🏆  {nEarned} / {nTotal}  ({Math.Round(pc)} %)"; barFill.Width = 700 * Math.Clamp(pc / 100, 0, 1); }
             var unlocked = items.Where(i => i.Earned == true).OrderByDescending(i => i.Date).ToList();
             var locked = items.Where(i => i.Earned != true).ToList();
             Func<AchItem, FrameworkElement> cell = it =>

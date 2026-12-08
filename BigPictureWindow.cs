@@ -1206,7 +1206,8 @@ public partial class BigPictureWindow : Window
         try
         {
             var n = MainWindow.NormName(g.Name);
-            var a = main.AchData.AllGames.FirstOrDefault(x => MainWindow.NormName(x.Name) == n);
+            var a = main.AchGamesFor(g).Where(x => x.Total > 0).OrderByDescending(x => x.Earned).FirstOrDefault();          // même rapprochement que la fiche du jeu
+            if (a == null) { var ra = main.RaEmuGame(g); if (ra != null && ra.Total > 0) a = ra; }                                // jeu émulé : succès RetroAchievements
             if (a != null && a.Total > 0)
             {
                 var head = new DockPanel();
@@ -1224,7 +1225,8 @@ public partial class BigPictureWindow : Window
             }
         }
         catch { }
-        // trophées PS3 : plus de carte dans le panneau de la liste (ils sont dans la fiche du jeu)
+        // trophées PS3 : carte lue dans RPCS3 (barre + derniers trophées gagnés)
+        try { if (main.Rpcs3Ready && main.Ps3EntryOf(g) != null) _ = LoadPs3TrophiesAsync(g, v); } catch { }
 
         _ = LoadTrailerAsync(g, v);      // vidéos IGDB (puis Steam / recherche par nom à défaut)
     }
