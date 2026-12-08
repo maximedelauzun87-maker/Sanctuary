@@ -1406,7 +1406,14 @@ public partial class DetailWindow : Window
         try
         {
             var bi = new System.Windows.Media.Imaging.BitmapImage();
-            bi.BeginInit(); bi.UriSource = new Uri(url); bi.DecodePixelWidth = 128; bi.CacheOption = System.Windows.Media.Imaging.BitmapCacheOption.OnLoad; bi.EndInit();
+            try { bi.BeginInit(); bi.UriSource = new Uri(url); bi.DecodePixelWidth = 128; bi.CacheOption = System.Windows.Media.Imaging.BitmapCacheOption.OnLoad; bi.EndInit(); }
+            catch
+            {
+                // lecture directe du fichier (icônes locales de RPCS3 que l'adresse « file:// » ne charge pas)
+                var path = new Uri(url).LocalPath; var bytes = System.IO.File.ReadAllBytes(path);
+                bi = new System.Windows.Media.Imaging.BitmapImage();
+                bi.BeginInit(); bi.StreamSource = new System.IO.MemoryStream(bytes); bi.DecodePixelWidth = 128; bi.CacheOption = System.Windows.Media.Imaging.BitmapCacheOption.OnLoad; bi.EndInit();
+            }
             if (!gray) return bi;
             var bgra = new System.Windows.Media.Imaging.FormatConvertedBitmap(bi, PixelFormats.Bgra32, null, 0);
             int w = bgra.PixelWidth, h = bgra.PixelHeight, stride = w * 4;
@@ -1464,8 +1471,8 @@ public partial class DetailWindow : Window
             UIElement face;
             if (!string.IsNullOrWhiteSpace(it.Icon))
             {
-                var img = new Image { Stretch = Stretch.UniformToFill, Source = AchIcon(it.Icon, false) };
-                face = img;
+                var iconSrc = AchIcon(it.Icon, false);
+                face = iconSrc != null ? new Image { Stretch = Stretch.UniformToFill, Source = iconSrc } : new TextBlock { Text = "🏆", FontSize = 20, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
             }
             else face = new TextBlock { Text = "🏆", FontSize = 20, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
             frame.Child = face;

@@ -512,11 +512,15 @@ public class BigSheet : Grid
             {
                 try
                 {
-                    var bi = new BitmapImage(); bi.BeginInit(); bi.CacheOption = BitmapCacheOption.OnLoad; bi.DecodePixelWidth = 80;
-                    bi.UriSource = new Uri(it.Icon, UriKind.RelativeOrAbsolute); bi.EndInit();
+                    BitmapImage bi;
+                    try { bi = new BitmapImage(); bi.BeginInit(); bi.CacheOption = BitmapCacheOption.OnLoad; bi.DecodePixelWidth = 80; bi.UriSource = new Uri(it.Icon, UriKind.RelativeOrAbsolute); bi.EndInit(); }
+                    catch { var bytes = System.IO.File.ReadAllBytes(new Uri(it.Icon).LocalPath); bi = new BitmapImage(); bi.BeginInit(); bi.CacheOption = BitmapCacheOption.OnLoad; bi.DecodePixelWidth = 80; bi.StreamSource = new System.IO.MemoryStream(bytes); bi.EndInit(); }
                     icons.Children.Add(new Image { Source = bi, Width = 38, Height = 38, Margin = new Thickness(0, 0, 6, 6), Opacity = it.Earned == true ? 1 : 0.35, ToolTip = it.Title + (string.IsNullOrWhiteSpace(it.Desc) ? "" : "\n" + it.Desc) });
                 }
-                catch { }
+                catch
+                {
+                    icons.Children.Add(new TextBlock { Text = "🏆", FontSize = 26, Width = 38, Height = 38, Margin = new Thickness(0, 0, 6, 6), Opacity = it.Earned == true ? 1 : 0.35, ToolTip = it.Title + (string.IsNullOrWhiteSpace(it.Desc) ? "" : "\n" + it.Desc) });
+                }
             }
             box.Children.Add(icons);
             achBox.Children.Clear();
