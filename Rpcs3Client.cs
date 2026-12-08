@@ -14,7 +14,7 @@ public class Rpcs3Client
     readonly Action<string> log;
     public Rpcs3Client(Config cfg, Action<string> log) { this.cfg = cfg; this.log = log; }
 
-    public bool Configured => !string.IsNullOrWhiteSpace(cfg.Rpcs3Path) || Rpcs3Library.DataRoot(cfg.Rpcs3Path) != null;
+    public bool Configured => !string.IsNullOrWhiteSpace(cfg.Rpcs3Path) || Rpcs3Library.DataRoot(cfg.Rpcs3Path) != null || (cfg.Ps3TrophyLinks != null && cfg.Ps3TrophyLinks.Count > 0);
 
     /// <summary>Dossier racine de RPCS3 (celui qui contient dev_hdd0) ; accepte aussi dev_hdd0 ou rpcs3.exe.</summary>
     string Root() => Rpcs3Library.DataRoot(cfg.Rpcs3Path);
@@ -201,7 +201,7 @@ public class Rpcs3Client
         }
     }
 
-    public string LastMatch = "";
+    public string LastMatch = "", LastDir = "";
     public List<AchItem> Trophies(string gameName)
     {
         static string K(string s) => System.Text.RegularExpressions.Regex.Replace((s ?? "").ToLowerInvariant().Replace("™", "").Replace("®", ""), @"[^\p{L}\p{N}]+", "");
@@ -255,6 +255,7 @@ public class Rpcs3Client
             catch { }
         }
         if (bestDir == null || bestScore < 40) throw new Exception("jeu introuvable dans les trophées de RPCS3 (lancez-le une fois dans RPCS3)" + (seenTitles.Count > 0 ? " · trophées présents pour : " + string.Join(" / ", seenTitles.Where(x => !string.IsNullOrEmpty(x)).Take(6)) : ""));
+        LastDir = bestDir;
         try { LastMatch = $"« {gameName} » → dossier {Path.GetFileName(bestDir)} « {LoadXmlTolerant(Path.Combine(bestDir, "TROPCONF.SFM")).Descendants("title-name").FirstOrDefault()?.Value?.Trim()} » (score {bestScore})"; } catch { LastMatch = ""; }
         var french = Path.Combine(bestDir, "TROP_02.SFM");
         bool fr = File.Exists(french);

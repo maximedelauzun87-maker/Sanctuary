@@ -338,6 +338,13 @@ public partial class MainWindow
     // ---- utilisés par la fiche d'un jeu
     internal bool Rpcs3Ready => Rpcs3Library.ExePath(cfg.Rpcs3Path) != null;
     /// <summary>Entrée RPCS3 d'un jeu : par fiche IGDB reliée, sinon par le nom (jeux locaux de la collection « RPCS3 »).</summary>
+    /// <summary>Dossier de trophées / succès donné à la main pour ce jeu (métadonnées) : chemin, identifiant NPWR… ou « none » ; null sans choix.</summary>
+    internal string TrophyLinkOf(Game g)
+    {
+        try { return cfg.Ps3TrophyLinks != null && cfg.Ps3TrophyLinks.TryGetValue(Rpcs3Client.NameKey(Ps3EntryOf(g)?.Title is { Length: > 0 } tt ? tt : g.Name), out var v) ? v : null; }
+        catch { return null; }
+    }
+
     internal Rpcs3Entry Ps3EntryOf(Game g)
     {
         if (g == null || ps3Cache.Entries.Count == 0) return null;

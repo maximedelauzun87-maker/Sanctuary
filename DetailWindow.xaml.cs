@@ -970,7 +970,8 @@ public partial class DetailWindow : Window
         var hits = main.AchGamesFor(game);          // mêmes données et même rapprochement que la page Succès
         if (hits.Count > 0 && hits.All(a => a.Total == 0)) { AchBox.Visibility = Visibility.Collapsed; return; }      // 0 / 0 succès : rien à afficher
         hits = hits.Where(a => a.Total > 0).ToList();
-        if (main.Ps3EntryOf(game) != null && main.Rpcs3Ready)
+        var tlink = main.TrophyLinkOf(game);
+        if ((main.Ps3EntryOf(game) != null && main.Rpcs3Ready) || (tlink != null && tlink != "none"))
         {
             // jeu RPCS3 : trophées de RPCS3 uniquement (Exophase ne gère pas RPCS3) : trophées lus directement dans le dossier de RPCS3 (toujours à jour)
             if (main.Cfg.Ps3TrophyLinks != null && main.Cfg.Ps3TrophyLinks.TryGetValue(Rpcs3Client.NameKey(main.Ps3EntryOf(game)?.Title is { Length: > 0 } tn ? tn : game.Name), out var lk) && lk == "none")

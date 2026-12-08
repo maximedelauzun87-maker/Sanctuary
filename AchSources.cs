@@ -11,6 +11,8 @@ public class AchSources
     readonly IgdbClient igdb;
     readonly Rpcs3Client rpcs3;
     public string Rpcs3LastMatch => rpcs3.LastMatch;
+    /// <summary>Dossier de trophées que RPCS3 attribue automatiquement à ce jeu (null si aucun).</summary>
+    public string Rpcs3DirFor(string name) { try { if (!rpcs3.Configured) return null; rpcs3.Trophies(name); return rpcs3.LastDir; } catch { return null; } }
     readonly ExophaseClient exo;
     readonly Action<string> log;
     readonly Func<AchGame, Task<Game>> resolve;
