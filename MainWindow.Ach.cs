@@ -395,6 +395,8 @@ public partial class MainWindow
             lock (achMap) achMap.TryGetValue(AchKey(a), out mapped);
             bool sameCard = mapped != null && mapped.Id == g.Id;
             bool sameName = NormName(a.Name) == n && (mapped == null || mapped.Id == g.Id);
+            // trophées RPCS3 : jamais par un rapprochement mémorisé (une ancienne association faisait afficher les trophées d'un autre jeu) ; le nom doit correspondre
+            if (sameCard && !sameName && (a.Source ?? "").Contains("rpcs3") && AchLoose(a.Name) != AchLoose(g.Name)) sameCard = false;
             if (sameCard || sameName) hits.Add(a);
         }
         // aucun résultat exact : on retente sans « HD », « Remastered », « Definitive Edition »… (« Goo Saga HD » = « Goo Saga »)

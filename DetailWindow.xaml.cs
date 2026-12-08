@@ -992,6 +992,7 @@ public partial class DetailWindow : Window
             AchBox.Visibility = Visibility.Visible;
             return;
         }
+        try { main.LogAdd($"Fiche « {game.Name} » : succès liés → " + string.Join(" | ", hits.Select(h => $"« {h.Name} » ({h.Source}, {h.Earned}/{h.Total})"))); } catch { }
         var a0 = hits.OrderByDescending(a => a.Earned).First();
         int earned = hits.Sum(a => a.Earned), total = hits.Sum(a => a.Total);
         int pct = total > 0 ? (int)Math.Round(100.0 * earned / total) : 0;
