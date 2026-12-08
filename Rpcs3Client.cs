@@ -87,7 +87,7 @@ public class Rpcs3Client
             dirs++;
             try
             {
-                var doc = XDocument.Load(Path.Combine(dir, "TROPCONF.SFM"));
+                var doc = LoadXmlTolerant(Path.Combine(dir, "TROPCONF.SFM"));
                 var title = doc.Descendants("title-name").FirstOrDefault()?.Value?.Trim();
                 if (string.IsNullOrEmpty(title)) title = Path.GetFileName(dir);
                 var trophies = doc.Descendants("trophy").ToList();
@@ -175,7 +175,7 @@ public class Rpcs3Client
         {
             try
             {
-                var doc = XDocument.Load(Path.Combine(dir, "TROPCONF.SFM"));
+                var doc = LoadXmlTolerant(Path.Combine(dir, "TROPCONF.SFM"));
                 var title = doc.Descendants("title-name").FirstOrDefault()?.Value?.Trim() ?? Path.GetFileName(dir);
                 var n = doc.Descendants("trophy").Count();
                 int got = ReadEarned(Path.Combine(dir, "TROPUSR.DAT")).Count;
@@ -217,7 +217,7 @@ public class Rpcs3Client
             bool other = false;
             try
             {
-                var lt = K(XDocument.Load(Path.Combine(TrophyDirs().FirstOrDefault(d0 => string.Equals(Path.GetFileName(d0), linked, StringComparison.OrdinalIgnoreCase)) ?? "", "TROPCONF.SFM")).Descendants("title-name").FirstOrDefault()?.Value);
+                var lt = K(LoadXmlTolerant(Path.Combine(TrophyDirs().FirstOrDefault(d0 => string.Equals(Path.GetFileName(d0), linked, StringComparison.OrdinalIgnoreCase)) ?? "", "TROPCONF.SFM")).Descendants("title-name").FirstOrDefault()?.Value);
                 other = lt.Length > 0 && lt != want && GamePaths.Keys.Any(k0 => k0 == lt || (lt.Length >= 6 && k0.Length >= 6 && (k0.Contains(lt) || lt.Contains(k0)) && k0 != want));
             }
             catch { }
@@ -230,18 +230,32 @@ public class Rpcs3Client
         {
             try
             {
-                var t = K(XDocument.Load(Path.Combine(dir, "TROPCONF.SFM")).Descendants("title-name").FirstOrDefault()?.Value);
+                var t = K(LoadXmlTolerant(Path.Combine(dir, "TROPCONF.SFM")).Descendants("title-name").FirstOrDefault()?.Value);
                 int sc = forcedDir != null ? 300 : idHit.Contains(Path.GetFileName(dir), StringComparer.OrdinalIgnoreCase) ? 200 : -1;     // même identifiant de trophées (NPWR…) que le jeu : sûr à 100 %
                 if (sc < 0) sc = t == want ? 100 : (t.Length >= 6 && want.Length >= 6 && (t.Contains(want) || want.Contains(t))) ? 50 : -1;
-                if (sc < 0) sc = WordMatch(gameName, XDocument.Load(Path.Combine(dir, "TROPCONF.SFM")).Descendants("title-name").FirstOrDefault()?.Value);   // mêmes mots-clés (édition, ponctuation, ™ différents)
-                seenTitles.Add(XDocument.Load(Path.Combine(dir, "TROPCONF.SFM")).Descendants("title-name").FirstOrDefault()?.Value?.Trim());
+                if (sc < 0) sc = WordMatch(gameName, LoadXmlTolerant(Path.Combine(dir, "TROPCONF.SFM")).Descendants("title-name").FirstOrDefault()?.Value);   // mêmes mots-clés (édition, ponctuation, ™ différents)
+                seenTitles.Add(LoadXmlTolerant(Path.Combine(dir, "TROPCONF.SFM")).Descendants("title-name").FirstOrDefault()?.Value?.Trim());
                 log?.Invoke($"Trophées RPCS3 « {gameName} » : dossier {Path.GetFileName(dir)} « {seenTitles[seenTitles.Count - 1]} » → score {sc}" + (idHit.Contains(Path.GetFileName(dir)) ? " (identifiant du jeu)" : ""));
                 if (sc > bestScore) { bestScore = sc; bestDir = dir; }
             }
             catch { }
         }
+        if (bestDir != null && bestScore > 0 && bestScore < 200)          // chaque dossier va au jeu qui lui ressemble le plus : on refuse s'il correspond mieux à un AUTRE jeu de la liste
+        {
+            try
+            {
+                var bt = K(LoadXmlTolerant(Path.Combine(bestDir, "TROPCONF.SFM")).Descendants("title-name").FirstOrDefault()?.Value);
+                foreach (var k0 in GamePaths.Keys)
+                {
+                    if (k0 == want || k0.Length == 0) continue;
+                    int s0 = k0 == bt ? 100 : (bt.Length >= 6 && k0.Length >= 6 && (bt.Contains(k0) || k0.Contains(bt))) ? 50 : -1;
+                    if (s0 > bestScore) { log?.Invoke($"Trophées RPCS3 « {gameName} » : le dossier {Path.GetFileName(bestDir)} appartient plutôt à « {k0} »"); bestDir = null; break; }
+                }
+            }
+            catch { }
+        }
         if (bestDir == null || bestScore < 40) throw new Exception("jeu introuvable dans les trophées de RPCS3 (lancez-le une fois dans RPCS3)" + (seenTitles.Count > 0 ? " · trophées présents pour : " + string.Join(" / ", seenTitles.Where(x => !string.IsNullOrEmpty(x)).Take(6)) : ""));
-        try { LastMatch = $"« {gameName} » → dossier {Path.GetFileName(bestDir)} « {XDocument.Load(Path.Combine(bestDir, "TROPCONF.SFM")).Descendants("title-name").FirstOrDefault()?.Value?.Trim()} » (score {bestScore})"; } catch { LastMatch = ""; }
+        try { LastMatch = $"« {gameName} » → dossier {Path.GetFileName(bestDir)} « {LoadXmlTolerant(Path.Combine(bestDir, "TROPCONF.SFM")).Descendants("title-name").FirstOrDefault()?.Value?.Trim()} » (score {bestScore})"; } catch { LastMatch = ""; }
         var french = Path.Combine(bestDir, "TROP_02.SFM");
         bool fr = File.Exists(french);
         XDocument doc;
