@@ -566,6 +566,7 @@ public partial class MainWindow
             var set = new HashSet<string>();
             foreach (var e in ps3Cache.Entries) { if (!string.IsNullOrWhiteSpace(e.Title)) set.Add(AchStore.KeyOf(e.Title)); if (e.Game != null) set.Add(AchStore.KeyOf(e.Game.Name)); }
             AchStore.Ps3Library = set;
+            try { if (cfg.Ps3TrophyLinks != null && (cfg.Ps3TrophyLinks.Remove("ps3") | cfg.Ps3TrophyLinks.Remove("playstation3"))) cfg.Save(); } catch { }          // anciens choix enregistrés sous le faux nom « PS3 »
             Rpcs3Client.GamePaths.Clear();
             string K(string x) => System.Text.RegularExpressions.Regex.Replace((x ?? "").ToLowerInvariant().Replace("™", "").Replace("®", ""), @"[^\p{L}\p{N}]+", "");
             foreach (var e in ps3Cache.Entries)
