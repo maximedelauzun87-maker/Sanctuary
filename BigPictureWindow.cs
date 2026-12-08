@@ -1231,22 +1231,23 @@ public partial class BigPictureWindow : Window
         _ = LoadTrailerAsync(g, v);      // vidéos IGDB (puis Steam / recherche par nom à défaut)
     }
 
-    readonly Dictionary<int, (int Earned, int Total)> emuAchSeen = new();
+    readonly Dictionary<int, List<AchItem>> emuAchSeen = new();
     /// <summary>Jeu émulé (PCSX2, DuckStation…) : barre de progression des succès RetroAchievements, comme pour les autres jeux.</summary>
     async Task LoadEmuAchAsync(Game g, int v)
     {
         try
         {
-            if (!emuAchSeen.TryGetValue(g.Id, out var r))
+            if (!emuAchSeen.TryGetValue(g.Id, out var items))
             {
                 await Task.Delay(450);          // on attend que la sélection se stabilise (défilement dans la liste)
                 if (v != sideVer) return;
                 var ra = main.RaEmuGame(g); if (ra == null) return;
-                var items = await main.LoadAchItemsAsync(ra);
+                items = await main.LoadAchItemsAsync(ra);
                 if (items == null || items.Count == 0) return;
-                r = (items.Count(x => x.Earned == true), items.Count); emuAchSeen[g.Id] = r;
+                emuAchSeen[g.Id] = items;
             }
             if (v != sideVer) return;
+            var r = (Earned: items.Count(x => x.Earned == true), Total: items.Count);
             double pc = 100.0 * r.Earned / Math.Max(1, r.Total);
             achInner.Children.Clear();
             var head = new DockPanel();
@@ -1260,6 +1261,19 @@ public partial class BigPictureWindow : Window
             bar.Children.Add(fill);
             bar.SizeChanged += (_, ev) => fill.Width = ev.NewSize.Width * Math.Clamp(pc / 100, 0, 1);
             achInner.Children.Add(bar);
+            var icons = new WrapPanel { Margin = new Thickness(0, 2, 0, 0) };
+            foreach (var it in items.Where(x => x.Earned == true).OrderByDescending(x => x.Date).Take(10))
+            {
+                try
+                {
+                    var bi = new System.Windows.Media.Imaging.BitmapImage();
+                    bi.BeginInit(); bi.CacheOption = System.Windows.Media.Imaging.BitmapCacheOption.OnLoad; bi.DecodePixelWidth = 80;
+                    bi.UriSource = new Uri(it.Icon, UriKind.RelativeOrAbsolute); bi.EndInit();
+                    icons.Children.Add(new Image { Source = bi, Width = 38, Height = 38, Margin = new Thickness(0, 0, 6, 6), ToolTip = it.Title });
+                }
+                catch { }
+            }
+            if (icons.Children.Count > 0) achInner.Children.Add(icons);
             achCard.Visibility = Visibility.Visible;
         }
         catch { }
