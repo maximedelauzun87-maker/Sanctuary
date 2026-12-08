@@ -144,7 +144,10 @@ public class Rpcs3Client
                 var d = File.Exists(gamePath) ? Path.GetDirectoryName(gamePath) : gamePath;
                 for (int i = 0; i < 5 && !string.IsNullOrEmpty(d); i++, d = Path.GetDirectoryName(d))
                 {
-                    roots.Add(Path.Combine(d, "TROPDIR")); roots.Add(Path.Combine(d, "PS3_GAME", "TROPDIR"));
+                    // on s'arrête au PREMIER dossier de trophées trouvé en remontant : le dossier du jeu lui-même, jamais celui d'un autre jeu rangé plus haut
+                    var t1 = Path.Combine(d, "TROPDIR"); var t2 = Path.Combine(d, "PS3_GAME", "TROPDIR");
+                    if (Directory.Exists(t1)) { roots.Add(t1); break; }
+                    if (Directory.Exists(t2)) { roots.Add(t2); break; }
                 }
             }
             var root = Root();

@@ -491,7 +491,7 @@ public class BigSheet : Grid
             if (!main.Rpcs3Ready || main.Ps3EntryOf(game) is not { } pe) return false;
             var title = string.IsNullOrWhiteSpace(pe.Title) ? game.Name : pe.Title;
             var items = await main.LoadAchItemsAsync(new AchGame { Source = "rpcs3", Name = title, Detail = "PS3" });
-            main.LogAdd($"Fiche Big Picture, trophées RPCS3 : « {title} » → {items?.Count ?? 0} trophée(s)");
+            main.LogAdd($"Fiche Big Picture, trophées RPCS3 : « {title} » → {items?.Count ?? 0} trophée(s) · {main.Sources.Rpcs3LastMatch}");
             if (items == null || items.Count == 0) return false;
             int e = items.Count(x => x.Earned == true); double pc = 100.0 * e / items.Count;
             var accentBrush = new SolidColorBrush(accent);
