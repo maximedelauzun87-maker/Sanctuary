@@ -193,7 +193,20 @@ public class Rpcs3Client
         var want = K(gameName);
         var idHit = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         if (GamePaths.TryGetValue(want, out var gp)) foreach (var id in GameTrophyIds(gp.Path, gp.Serial)) idHit.Add(id);
-        if (cfg.Ps3TrophyLinks != null && cfg.Ps3TrophyLinks.TryGetValue(want, out var linked)) idHit.Add(linked);      // choix fait à la main par l'utilisateur
+        if (cfg.Ps3TrophyLinks != null && cfg.Ps3TrophyLinks.TryGetValue(want, out var linked))      // choix fait à la main par l'utilisateur
+        {
+            // sauf si ce dossier de trophées est celui d'un AUTRE jeu de la liste (ancien lien erroné) : on le supprime
+            bool other = false;
+            try
+            {
+                var lt = K(XDocument.Load(Path.Combine(TrophyDirs().FirstOrDefault(d0 => string.Equals(Path.GetFileName(d0), linked, StringComparison.OrdinalIgnoreCase)) ?? "", "TROPCONF.SFM")).Descendants("title-name").FirstOrDefault()?.Value);
+                other = lt.Length > 0 && lt != want && GamePaths.Keys.Any(k0 => k0 == lt || (lt.Length >= 6 && k0.Length >= 6 && (k0.Contains(lt) || lt.Contains(k0)) && k0 != want));
+            }
+            catch { }
+            if (other) { try { cfg.Ps3TrophyLinks.Remove(want); cfg.Save(); log?.Invoke($"Trophées RPCS3 « {gameName} » : ancien lien manuel vers {linked} supprimé (ce dossier appartient à un autre jeu)"); } catch { } }
+            else idHit.Add(linked);
+        }
+        log?.Invoke($"Trophées RPCS3 « {gameName} » : chemin {(GamePaths.TryGetValue(want, out var gpp) ? gpp.Path : "?")} · série {(GamePaths.TryGetValue(want, out var gps) ? gps.Serial : "?")} · dossiers de trophées du jeu : " + string.Join(", ", idHit));
         string bestDir = null; int bestScore = -1; var seenTitles = new List<string>();
         foreach (var dir in TrophyDirs())
         {
@@ -204,6 +217,7 @@ public class Rpcs3Client
                 if (sc < 0) sc = t == want ? 100 : (t.Length >= 6 && want.Length >= 6 && (t.Contains(want) || want.Contains(t))) ? 50 : -1;
                 if (sc < 0) sc = WordMatch(gameName, XDocument.Load(Path.Combine(dir, "TROPCONF.SFM")).Descendants("title-name").FirstOrDefault()?.Value);   // mêmes mots-clés (édition, ponctuation, ™ différents)
                 seenTitles.Add(XDocument.Load(Path.Combine(dir, "TROPCONF.SFM")).Descendants("title-name").FirstOrDefault()?.Value?.Trim());
+                log?.Invoke($"Trophées RPCS3 « {gameName} » : dossier {Path.GetFileName(dir)} « {seenTitles[seenTitles.Count - 1]} » → score {sc}" + (idHit.Contains(Path.GetFileName(dir)) ? " (identifiant du jeu)" : ""));
                 if (sc > bestScore) { bestScore = sc; bestDir = dir; }
             }
             catch { }

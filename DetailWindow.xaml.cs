@@ -1353,7 +1353,8 @@ public partial class DetailWindow : Window
         var key = MainWindow.NormName(g.Name) + "|" + MainWindow.NormName(g.Detail ?? "");
         Dictionary<string, List<AchItem>> cache;
         lock (achFileGate) cache = Json.Read<Dictionary<string, List<AchItem>>>(AchItemsFile) ?? new();
-        if (cache.TryGetValue(key, out var cached) && cached.Count > 0)
+        if (g.Source == "rpcs3") { cache.Remove(key); achItems = new(); RenderAchList(null); }          // trophées RPCS3 : jamais depuis la mémoire (d'anciennes versions y avaient rangé la liste d'un autre jeu) ; la lecture locale est immédiate
+        if (g.Source != "rpcs3" && cache.TryGetValue(key, out var cached) && cached.Count > 0)
         {
             achItems = cached; RenderAchList("Mise à jour…");
         }
