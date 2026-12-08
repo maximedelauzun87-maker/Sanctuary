@@ -973,7 +973,6 @@ public partial class DetailWindow : Window
         if (main.Ps3EntryOf(game) != null && main.Rpcs3Ready)
         {
             // jeu RPCS3 : trophées de RPCS3 uniquement (Exophase ne gère pas RPCS3) : trophées lus directement dans le dossier de RPCS3 (toujours à jour)
-            AchLinkBtn.Visibility = Visibility.Visible;          // choix manuel : un jeu de la liste, ou « aucun trophée »
             if (main.Cfg.Ps3TrophyLinks != null && main.Cfg.Ps3TrophyLinks.TryGetValue(Rpcs3Client.NameKey(main.Ps3EntryOf(game)?.Title is { Length: > 0 } tn ? tn : game.Name), out var lk) && lk == "none")
             { AchTitle.Text = "🏆 Trophées PS3 (RPCS3)"; AchBar.Visibility = Visibility.Collapsed; AchSub.Text = "Aucun trophée (choix manuel)."; AchBox.Visibility = Visibility.Visible; AchListBox.Visibility = Visibility.Collapsed; return; }
             AchListBox.Visibility = Visibility.Visible;

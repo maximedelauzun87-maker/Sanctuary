@@ -11,8 +11,9 @@ public class EditMetaWindow : Window
     readonly Game game;
     readonly MainWindow main;
     readonly Action<MetaEdit> onSave;
-    readonly TextBox target = new(), name = new(), released = new(), genres = new(), platforms = new(), image = new(), desc = new(), playTime = new();
+    readonly TextBox target = new(), name = new(), released = new(), genres = new(), platforms = new(), image = new(), desc = new(), playTime = new(), trophy = new();
     string playTimeInit = "";
+    string TrophyKey() => Rpcs3Client.NameKey(main.Ps3EntryOf(game)?.Title is { Length: > 0 } tt ? tt : game.Name);
 
     readonly TextBlock status = new() { FontSize = 12, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
     readonly System.Windows.Controls.Image preview = new() { Stretch = Stretch.Uniform, MaxHeight = 320, HorizontalAlignment = HorizontalAlignment.Left };
@@ -53,6 +54,7 @@ public class EditMetaWindow : Window
         name.Text = game.Name; released.Text = game.Released ?? "";
         genres.Text = string.Join(", ", game.Genres); platforms.Text = string.Join(", ", game.Platforms);
         target.Text = MetaOverrides.Get(game.Id)?.Target ?? "";
+        try { if (main.Cfg.Ps3TrophyLinks != null && main.Cfg.Ps3TrophyLinks.TryGetValue(TrophyKey(), out var tl)) trophy.Text = tl == "none" ? "aucun" : tl; } catch { }
         try { if (main.Cfg.PlayManual != null && main.Cfg.PlayManual.ContainsKey(game.Id.ToString())) { var tm = main.PlayMinutesTotal(game); playTime.Text = playTimeInit = ((int)(tm / 60)) + "h" + ((int)(tm % 60)).ToString("00"); } } catch { }
         image.Text = game.Image ?? ""; desc.Text = currentDescription ?? "";
         desc.AcceptsReturn = true; desc.TextWrapping = TextWrapping.Wrap; desc.VerticalScrollBarVisibility = ScrollBarVisibility.Auto;
@@ -95,6 +97,7 @@ public class EditMetaWindow : Window
         Field(general, "Date de sortie", released, "Format AAAA-MM-JJ (vide = inconnue)");
         Field(general, "Genres", genres, "Séparés par des virgules");
         Field(general, "Plateformes", platforms, "Séparées par des virgules");
+        if (main.Ps3EntryOf(game) != null) Field(general, "Trophées RPCS3", trophy, "Chemin exact du dossier de trophées du jeu, par exemple C:\\Users\\toi\\Emulateurs\\RPCS3\\dev_hdd0\\home\\00000001\\trophy\\NPWR00661_00. Écris « aucun » si le jeu n'a pas de trophées. Vide = automatique.");
         string curPlay = ""; try { curPlay = main.PlayTimeInfo(game).Total; } catch { }
         Field(general, "Temps de jeu", playTime, "Par exemple 3h19, 45 min ou 199 (minutes). Actuellement : " + curPlay + ". Vide = temps automatique. Ce qui sera joué ensuite s'ajoutera.");
 
@@ -321,6 +324,20 @@ public class EditMetaWindow : Window
         {
             MessageBox.Show(this, "Le nom ne peut pas être vide.", "Éditer", MessageBoxButton.OK, MessageBoxImage.Warning);
             return;
+        }
+        if (main.Ps3EntryOf(game) != null)
+        {
+            var tv = trophy.Text.Trim().Trim('"');
+            main.Cfg.Ps3TrophyLinks ??= new();
+            if (tv.Length == 0) main.Cfg.Ps3TrophyLinks.Remove(TrophyKey());
+            else if (tv.Equals("aucun", StringComparison.OrdinalIgnoreCase) || tv.Equals("none", StringComparison.OrdinalIgnoreCase)) main.Cfg.Ps3TrophyLinks[TrophyKey()] = "none";
+            else
+            {
+                if ((tv.Contains('\\') || tv.Contains(':')) && !System.IO.File.Exists(System.IO.Path.Combine(tv, "TROPCONF.SFM")))
+                { MessageBox.Show(this, "Dossier de trophées introuvable : il doit contenir le fichier TROPCONF.SFM (ex. …\\trophy\\NPWR00661_00).", "Éditer", MessageBoxButton.OK, MessageBoxImage.Warning); return; }
+                main.Cfg.Ps3TrophyLinks[TrophyKey()] = tv;
+            }
+            try { main.Cfg.Save(); } catch { }
         }
         var ptxt = playTime.Text.Trim();
         double? pmin = null;

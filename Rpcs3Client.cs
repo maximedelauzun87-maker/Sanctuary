@@ -209,7 +209,9 @@ public class Rpcs3Client
         var idHit = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         if (cfg.Ps3TrophyLinks != null && cfg.Ps3TrophyLinks.TryGetValue(want, out var lnk0) && lnk0 == "none") throw new Exception("aucun trophée pour ce jeu (choix manuel)");
         if (GamePaths.TryGetValue(want, out var gp)) foreach (var id in GameTrophyIds(gp.Path, gp.Serial)) idHit.Add(id);
-        if (cfg.Ps3TrophyLinks != null && cfg.Ps3TrophyLinks.TryGetValue(want, out var linked))      // choix fait à la main par l'utilisateur
+        string forcedDir = null;
+        if (cfg.Ps3TrophyLinks != null && cfg.Ps3TrophyLinks.TryGetValue(want, out var lp) && (lp.Contains('\\') || lp.Contains('/') || lp.Contains(':')) && File.Exists(Path.Combine(lp, "TROPCONF.SFM"))) forcedDir = lp;          // chemin exact donné dans les métadonnées
+        if (forcedDir == null && cfg.Ps3TrophyLinks != null && cfg.Ps3TrophyLinks.TryGetValue(want, out var linked))      // choix fait à la main par l'utilisateur
         {
             // sauf si ce dossier de trophées est celui d'un AUTRE jeu de la liste (ancien lien erroné) : on le supprime
             bool other = false;
@@ -224,12 +226,12 @@ public class Rpcs3Client
         }
         log?.Invoke($"Trophées RPCS3 « {gameName} » : chemin {(GamePaths.TryGetValue(want, out var gpp) ? gpp.Path : "?")} · série {(GamePaths.TryGetValue(want, out var gps) ? gps.Serial : "?")} · dossiers de trophées du jeu : " + string.Join(", ", idHit));
         string bestDir = null; int bestScore = -1; var seenTitles = new List<string>();
-        foreach (var dir in TrophyDirs())
+        foreach (var dir in forcedDir != null ? new[] { forcedDir } : TrophyDirs().ToArray())
         {
             try
             {
                 var t = K(XDocument.Load(Path.Combine(dir, "TROPCONF.SFM")).Descendants("title-name").FirstOrDefault()?.Value);
-                int sc = idHit.Contains(Path.GetFileName(dir), StringComparer.OrdinalIgnoreCase) ? 200 : -1;     // même identifiant de trophées (NPWR…) que le jeu : sûr à 100 %
+                int sc = forcedDir != null ? 300 : idHit.Contains(Path.GetFileName(dir), StringComparer.OrdinalIgnoreCase) ? 200 : -1;     // même identifiant de trophées (NPWR…) que le jeu : sûr à 100 %
                 if (sc < 0) sc = t == want ? 100 : (t.Length >= 6 && want.Length >= 6 && (t.Contains(want) || want.Contains(t))) ? 50 : -1;
                 if (sc < 0) sc = WordMatch(gameName, XDocument.Load(Path.Combine(dir, "TROPCONF.SFM")).Descendants("title-name").FirstOrDefault()?.Value);   // mêmes mots-clés (édition, ponctuation, ™ différents)
                 seenTitles.Add(XDocument.Load(Path.Combine(dir, "TROPCONF.SFM")).Descendants("title-name").FirstOrDefault()?.Value?.Trim());
