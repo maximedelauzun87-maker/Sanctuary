@@ -335,6 +335,13 @@ public class EditMetaWindow : Window
             {
                 if ((tv.Contains('\\') || tv.Contains(':')) && !System.IO.File.Exists(System.IO.Path.Combine(tv, "TROPCONF.SFM")))
                 { MessageBox.Show(this, "Dossier de trophées introuvable : il doit contenir le fichier TROPCONF.SFM (ex. …\\trophy\\NPWR00661_00).", "Éditer", MessageBoxButton.OK, MessageBoxImage.Warning); return; }
+                var folder = System.IO.Path.GetFileName(tv.TrimEnd('\\', '/'));
+                var other = main.Cfg.Ps3TrophyLinks.FirstOrDefault(kv => kv.Key != TrophyKey() && kv.Value != "none" && string.Equals(System.IO.Path.GetFileName((kv.Value ?? "").TrimEnd('\\', '/')), folder, StringComparison.OrdinalIgnoreCase));
+                if (other.Key != null)
+                {
+                    if (MessageBox.Show(this, "Ce dossier de trophées est déjà attribué à un autre jeu (« " + other.Key + " »).\n\nUn dossier ne peut servir qu'à un seul jeu. Le reprendre pour celui-ci ?", "Éditer", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+                    main.Cfg.Ps3TrophyLinks.Remove(other.Key);
+                }
                 main.Cfg.Ps3TrophyLinks[TrophyKey()] = tv;
             }
             try { main.Cfg.Save(); } catch { }

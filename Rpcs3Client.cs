@@ -225,11 +225,17 @@ public class Rpcs3Client
             else idHit.Add(linked);
         }
         log?.Invoke($"Trophées RPCS3 « {gameName} » : chemin {(GamePaths.TryGetValue(want, out var gpp) ? gpp.Path : "?")} · série {(GamePaths.TryGetValue(want, out var gps) ? gps.Serial : "?")} · dossiers de trophées du jeu : " + string.Join(", ", idHit));
+        // 1 dossier = 1 jeu : un dossier choisi à la main pour un autre jeu n'est jamais attribué à celui-ci
+        var taken = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        if (cfg.Ps3TrophyLinks != null)
+            foreach (var kv in cfg.Ps3TrophyLinks)
+                if (kv.Key != want && !string.IsNullOrWhiteSpace(kv.Value) && kv.Value != "none") taken.Add(Path.GetFileName(kv.Value.TrimEnd('\\', '/')));
         string bestDir = null; int bestScore = -1; var seenTitles = new List<string>();
         foreach (var dir in forcedDir != null ? new[] { forcedDir } : TrophyDirs().ToArray())
         {
             try
             {
+                if (forcedDir == null && taken.Contains(Path.GetFileName(dir))) continue;
                 var t = K(LoadXmlTolerant(Path.Combine(dir, "TROPCONF.SFM")).Descendants("title-name").FirstOrDefault()?.Value);
                 int sc = forcedDir != null ? 300 : idHit.Contains(Path.GetFileName(dir), StringComparer.OrdinalIgnoreCase) ? 200 : -1;     // même identifiant de trophées (NPWR…) que le jeu : sûr à 100 %
                 if (sc < 0) sc = t == want ? 100 : (t.Length >= 6 && want.Length >= 6 && (t.Contains(want) || want.Contains(t))) ? 50 : -1;
