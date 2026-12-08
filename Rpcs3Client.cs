@@ -186,6 +186,21 @@ public class Rpcs3Client
         return res;
     }
 
+    /// <summary>Lit un fichier XML de RPCS3 même s'il contient des caractères interdits ou un encodage inhabituel.</summary>
+    static XDocument LoadXmlTolerant(string path)
+    {
+        try { return XDocument.Load(path); }
+        catch
+        {
+            var txt = File.ReadAllText(path);
+            var clean = new System.Text.StringBuilder(txt.Length);
+            foreach (var ch in txt) if (ch == '\t' || ch == '\n' || ch == '\r' || (ch >= ' ' && ch != '\uFFFE' && ch != '\uFFFF')) clean.Append(ch);
+            var t = clean.ToString(); int i = t.IndexOf('<'); if (i > 0) t = t.Substring(i);
+            t = System.Text.RegularExpressions.Regex.Replace(t, @"^<\?xml[^>]*\?>", "");
+            return XDocument.Parse(t);
+        }
+    }
+
     public string LastMatch = "";
     public List<AchItem> Trophies(string gameName)
     {
@@ -227,8 +242,12 @@ public class Rpcs3Client
         try { LastMatch = $"« {gameName} » → dossier {Path.GetFileName(bestDir)} « {XDocument.Load(Path.Combine(bestDir, "TROPCONF.SFM")).Descendants("title-name").FirstOrDefault()?.Value?.Trim()} » (score {bestScore})"; } catch { LastMatch = ""; }
         var french = Path.Combine(bestDir, "TROP_02.SFM");
         bool fr = File.Exists(french);
-        var doc = XDocument.Load(fr ? french : Path.Combine(bestDir, "TROPCONF.SFM"));
-        var earned = ReadEarned(Path.Combine(bestDir, "TROPUSR.DAT"));
+        XDocument doc;
+        try { doc = LoadXmlTolerant(fr ? french : Path.Combine(bestDir, "TROPCONF.SFM")); }
+        catch (Exception ex1) { log?.Invoke($"Trophées RPCS3 : {Path.GetFileName(french)} illisible ({ex1.Message}) — texte anglais utilisé"); fr = false; doc = LoadXmlTolerant(Path.Combine(bestDir, "TROPCONF.SFM")); }
+        Dictionary<int, double> earned;
+        try { earned = ReadEarned(Path.Combine(bestDir, "TROPUSR.DAT")); }
+        catch (Exception ex2) { log?.Invoke($"Trophées RPCS3 : TROPUSR.DAT illisible ({ex2.Message}) — trophées obtenus non lus"); earned = new(); }
         var res = new List<AchItem>();
         foreach (var tr in doc.Descendants("trophy"))
         {

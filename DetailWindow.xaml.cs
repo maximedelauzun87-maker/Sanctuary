@@ -1392,7 +1392,7 @@ public partial class DetailWindow : Window
             if (g.Source == "rpcs3")          // RPCS3 ne trouve pas de trophées pour ce jeu : on n'affiche plus l'ancienne liste en cache (elle venait d'un autre jeu)
             {
                 try { cache.Remove(key); lock (achFileGate) Json.Write(AchItemsFile, cache); } catch { }
-                if (IsLoaded) { achItems = new(); try { RenderAchList(null); } catch { } AchBar.Visibility = Visibility.Collapsed; AchTitle.Text = "🏆 Trophées PS3 (RPCS3)"; AchListInfo.Text = "Aucun trophée pour ce jeu dans RPCS3 (le jeu n'en a peut-être pas)."; }
+                if (IsLoaded) { achItems = new(); try { RenderAchList(null); } catch { } AchBar.Visibility = Visibility.Collapsed; AchTitle.Text = "🏆 Trophées PS3 (RPCS3)"; AchListInfo.Text = "✖ " + ex.Message; }
                 return;
             }
             if (IsLoaded) { if (achItems.Count > 0) RenderAchList("(mise à jour impossible : " + ex.Message + ")"); else AchListInfo.Text = "✖ " + ex.Message; }
