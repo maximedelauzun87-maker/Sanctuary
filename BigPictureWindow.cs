@@ -1207,7 +1207,7 @@ public partial class BigPictureWindow : Window
         {
             var n = MainWindow.NormName(g.Name);
             var a = main.AchGamesFor(g).Where(x => x.Total > 0).OrderByDescending(x => x.Earned).FirstOrDefault();          // même rapprochement que la fiche du jeu
-            if (a == null) { var ra = main.RaEmuGame(g); if (ra != null && ra.Total > 0) a = ra; }                                // jeu émulé : succès RetroAchievements
+            if (a == null && main.RaEmuGame(g) != null) _ = LoadEmuAchAsync(g, v);                                // jeu émulé (PS1, PS2…) : succès RetroAchievements lus puis affichés
             if (a != null && a.Total > 0)
             {
                 var head = new DockPanel();
@@ -1229,6 +1229,40 @@ public partial class BigPictureWindow : Window
         try { if (main.Rpcs3Ready && main.Ps3EntryOf(g) != null) _ = LoadPs3TrophiesAsync(g, v); } catch { }
 
         _ = LoadTrailerAsync(g, v);      // vidéos IGDB (puis Steam / recherche par nom à défaut)
+    }
+
+    readonly Dictionary<int, (int Earned, int Total)> emuAchSeen = new();
+    /// <summary>Jeu émulé (PCSX2, DuckStation…) : barre de progression des succès RetroAchievements, comme pour les autres jeux.</summary>
+    async Task LoadEmuAchAsync(Game g, int v)
+    {
+        try
+        {
+            if (!emuAchSeen.TryGetValue(g.Id, out var r))
+            {
+                await Task.Delay(450);          // on attend que la sélection se stabilise (défilement dans la liste)
+                if (v != sideVer) return;
+                var ra = main.RaEmuGame(g); if (ra == null) return;
+                var items = await main.LoadAchItemsAsync(ra);
+                if (items == null || items.Count == 0) return;
+                r = (items.Count(x => x.Earned == true), items.Count); emuAchSeen[g.Id] = r;
+            }
+            if (v != sideVer) return;
+            double pc = 100.0 * r.Earned / Math.Max(1, r.Total);
+            achInner.Children.Clear();
+            var head = new DockPanel();
+            var pct = new TextBlock { Text = $"{Math.Round(pc)} %", FontSize = 18, FontWeight = FontWeights.Black, Foreground = accentBrush };
+            DockPanel.SetDock(pct, Dock.Right); head.Children.Add(pct);
+            head.Children.Add(new TextBlock { Text = $"🏆  SUCCÈS   {r.Earned} / {r.Total}", FontSize = 14, FontWeight = FontWeights.Bold });
+            achInner.Children.Add(head);
+            var bar = new Grid { Height = 7, Margin = new Thickness(0, 8, 0, 8) };
+            bar.Children.Add(new Border { CornerRadius = new CornerRadius(4), Background = new SolidColorBrush(Color.FromArgb(0x50, 255, 255, 255)) });
+            var fill = new Border { CornerRadius = new CornerRadius(4), HorizontalAlignment = HorizontalAlignment.Left, Background = accentBrush };
+            bar.Children.Add(fill);
+            bar.SizeChanged += (_, ev) => fill.Width = ev.NewSize.Width * Math.Clamp(pc / 100, 0, 1);
+            achInner.Children.Add(bar);
+            achCard.Visibility = Visibility.Visible;
+        }
+        catch { }
     }
 
     /// <summary>Trophées PS3 lus dans RPCS3 : résumé, barre et icônes des derniers trophées gagnés.</summary>
