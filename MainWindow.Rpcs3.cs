@@ -341,8 +341,16 @@ public partial class MainWindow
     /// <summary>Dossier de trophées / succès donné à la main pour ce jeu (métadonnées) : chemin, identifiant NPWR… ou « none » ; null sans choix.</summary>
     internal string TrophyLinkOf(Game g)
     {
-        try { return cfg.Ps3TrophyLinks != null && cfg.Ps3TrophyLinks.TryGetValue(Rpcs3Client.NameKey(Ps3EntryOf(g)?.Title is { Length: > 0 } tt ? tt : g.Name), out var v) ? v : null; }
+        try { return cfg.Ps3TrophyLinks != null && cfg.Ps3TrophyLinks.TryGetValue(Rpcs3Client.NameKey(Ps3TrophyName(g)), out var v) ? v : null; }
         catch { return null; }
+    }
+
+    /// <summary>Nom à utiliser pour retrouver les trophées d'un jeu PS3 : le titre de l'entrée RPCS3 s'il est utilisable (« PS3 » seul = titre inconnu), sinon le nom du jeu.</summary>
+    internal string Ps3TrophyName(Game g)
+    {
+        var t = Ps3EntryOf(g)?.Title;
+        if (string.IsNullOrWhiteSpace(t) || Rpcs3Client.NameKey(t) is "ps3" or "playstation3" or "") return g.Name;
+        return t;
     }
 
     internal Rpcs3Entry Ps3EntryOf(Game g)
@@ -562,7 +570,7 @@ public partial class MainWindow
             string K(string x) => System.Text.RegularExpressions.Regex.Replace((x ?? "").ToLowerInvariant().Replace("™", "").Replace("®", ""), @"[^\p{L}\p{N}]+", "");
             foreach (var e in ps3Cache.Entries)
             {
-                if (!string.IsNullOrWhiteSpace(e.Title)) Rpcs3Client.GamePaths[K(e.Title)] = (e.Path, e.Serial);
+                if (!string.IsNullOrWhiteSpace(e.Title) && K(e.Title) is not ("ps3" or "playstation3")) Rpcs3Client.GamePaths[K(e.Title)] = (e.Path, e.Serial);
                 if (e.Game != null && !string.IsNullOrWhiteSpace(e.Game.Name)) Rpcs3Client.GamePaths[K(e.Game.Name)] = (e.Path, e.Serial);
             }
             achStore.Combine();

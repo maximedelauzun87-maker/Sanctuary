@@ -13,7 +13,7 @@ public class EditMetaWindow : Window
     readonly Action<MetaEdit> onSave;
     readonly TextBox target = new(), name = new(), released = new(), genres = new(), platforms = new(), image = new(), desc = new(), playTime = new(), trophy = new();
     string playTimeInit = "", trophyInit = "";
-    string TrophyKey() => Rpcs3Client.NameKey(main.Ps3EntryOf(game)?.Title is { Length: > 0 } tt ? tt : game.Name);
+    string TrophyKey() => Rpcs3Client.NameKey(main.Ps3TrophyName(game));
 
     readonly TextBlock status = new() { FontSize = 12, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
     readonly System.Windows.Controls.Image preview = new() { Stretch = Stretch.Uniform, MaxHeight = 320, HorizontalAlignment = HorizontalAlignment.Left };
@@ -54,7 +54,7 @@ public class EditMetaWindow : Window
         name.Text = game.Name; released.Text = game.Released ?? "";
         genres.Text = string.Join(", ", game.Genres); platforms.Text = string.Join(", ", game.Platforms);
         target.Text = MetaOverrides.Get(game.Id)?.Target ?? "";
-        try { if (main.Cfg.Ps3TrophyLinks != null && main.Cfg.Ps3TrophyLinks.TryGetValue(TrophyKey(), out var tl)) trophy.Text = tl == "none" ? "aucun" : tl; else if (main.Ps3EntryOf(game) != null) trophy.Text = main.Sources.Rpcs3DirFor(main.Ps3EntryOf(game)?.Title is { Length: > 0 } t1 ? t1 : game.Name) ?? ""; trophyInit = trophy.Text; } catch { }
+        try { if (main.Cfg.Ps3TrophyLinks != null && main.Cfg.Ps3TrophyLinks.TryGetValue(TrophyKey(), out var tl)) trophy.Text = tl == "none" ? "aucun" : tl; else if (main.Ps3EntryOf(game) != null) trophy.Text = main.Sources.Rpcs3DirFor(main.Ps3TrophyName(game)) ?? ""; trophyInit = trophy.Text; } catch { }
         try { if (main.Cfg.PlayManual != null && main.Cfg.PlayManual.ContainsKey(game.Id.ToString())) { var tm = main.PlayMinutesTotal(game); playTime.Text = playTimeInit = ((int)(tm / 60)) + "h" + ((int)(tm % 60)).ToString("00"); } } catch { }
         image.Text = game.Image ?? ""; desc.Text = currentDescription ?? "";
         desc.AcceptsReturn = true; desc.TextWrapping = TextWrapping.Wrap; desc.VerticalScrollBarVisibility = ScrollBarVisibility.Auto;

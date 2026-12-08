@@ -935,7 +935,7 @@ public partial class DetailWindow : Window
         {
             var sets = main.Rpcs3Sets();
             var menu = new ContextMenu { PlacementTarget = AchLinkBtn, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom };
-            var keyAll = Rpcs3Client.NameKey(main.Ps3EntryOf(game)?.Title is { Length: > 0 } t0 ? t0 : game.Name);
+            var keyAll = Rpcs3Client.NameKey(main.Ps3TrophyName(game));
             var none = new MenuItem { Header = "🚫  Aucun trophée pour ce jeu" };
             none.Click += (_, _) => { main.Cfg.Ps3TrophyLinks ??= new(); main.Cfg.Ps3TrophyLinks[keyAll] = "none"; main.Cfg.Save(); ShowAchievements(); };
             menu.Items.Add(none);
@@ -945,7 +945,7 @@ public partial class DetailWindow : Window
             if (sets.Count == 0) menu.Items.Add(new MenuItem { Header = "Aucun trophée trouvé dans RPCS3", IsEnabled = false });
             foreach (var (id, title, got, total) in sets.OrderBy(x => x.Title, StringComparer.CurrentCultureIgnoreCase))
             {
-                var key = Rpcs3Client.NameKey(main.Ps3EntryOf(game)?.Title is { Length: > 0 } tt ? tt : game.Name);
+                var key = Rpcs3Client.NameKey(main.Ps3TrophyName(game));
                 var item = new MenuItem { Header = $"{title}   ({got} / {total})" };
                 var dirId = id;
                 item.Click += (_, _) => { main.Cfg.Ps3TrophyLinks ??= new(); main.Cfg.Ps3TrophyLinks[key] = dirId; main.Cfg.Save(); ShowAchievements(); };
@@ -974,7 +974,7 @@ public partial class DetailWindow : Window
         if ((main.Ps3EntryOf(game) != null && main.Rpcs3Ready) || (tlink != null && tlink != "none"))
         {
             // jeu RPCS3 : trophées de RPCS3 uniquement (Exophase ne gère pas RPCS3) : trophées lus directement dans le dossier de RPCS3 (toujours à jour)
-            if (main.Cfg.Ps3TrophyLinks != null && main.Cfg.Ps3TrophyLinks.TryGetValue(Rpcs3Client.NameKey(main.Ps3EntryOf(game)?.Title is { Length: > 0 } tn ? tn : game.Name), out var lk) && lk == "none")
+            if (main.Cfg.Ps3TrophyLinks != null && main.Cfg.Ps3TrophyLinks.TryGetValue(Rpcs3Client.NameKey(main.Ps3TrophyName(game)), out var lk) && lk == "none")
             { AchTitle.Text = "🏆 Trophées PS3 (RPCS3)"; AchBar.Visibility = Visibility.Collapsed; AchSub.Text = "Aucun trophée (choix manuel)."; AchBox.Visibility = Visibility.Visible; AchListBox.Visibility = Visibility.Collapsed; return; }
             AchListBox.Visibility = Visibility.Visible;
             AchTitle.Text = "🏆 Trophées PS3 (RPCS3)";
@@ -982,7 +982,7 @@ public partial class DetailWindow : Window
             AchSub.Text = "";
             AchBox.Visibility = Visibility.Visible;
             AchListBox.Visibility = Visibility.Visible;
-            _ = LoadAchListAsync(new AchGame { Source = "rpcs3", Name = main.Ps3EntryOf(game)?.Title is { Length: > 0 } t ? t : game.Name, Detail = "PS3" });
+            _ = LoadAchListAsync(new AchGame { Source = "rpcs3", Name = main.Ps3TrophyName(game), Detail = "PS3" });
             return;
         }
         if (hits.Count == 0 && main.RaEmuGame(game) is { } raGame)

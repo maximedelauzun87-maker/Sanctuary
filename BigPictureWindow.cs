@@ -1234,7 +1234,7 @@ public partial class BigPictureWindow : Window
     {
         try
         {
-            var title = main.Ps3EntryOf(g)?.Title is { Length: > 0 } t ? t : g.Name;
+            var title = main.Ps3TrophyName(g);
             var items = await main.LoadAchItemsAsync(new AchGame { Source = "rpcs3", Name = title, Detail = "PS3" });
             if (v != sideVer || items == null || items.Count == 0) return;
             int e = items.Count(x => x.Earned == true); double pc = 100.0 * e / items.Count;
