@@ -192,6 +192,7 @@ public class Rpcs3Client
         static string K(string s) => System.Text.RegularExpressions.Regex.Replace((s ?? "").ToLowerInvariant().Replace("™", "").Replace("®", ""), @"[^\p{L}\p{N}]+", "");
         var want = K(gameName);
         var idHit = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        if (cfg.Ps3TrophyLinks != null && cfg.Ps3TrophyLinks.TryGetValue(want, out var lnk0) && lnk0 == "none") throw new Exception("aucun trophée pour ce jeu (choix manuel)");
         if (GamePaths.TryGetValue(want, out var gp)) foreach (var id in GameTrophyIds(gp.Path, gp.Serial)) idHit.Add(id);
         if (cfg.Ps3TrophyLinks != null && cfg.Ps3TrophyLinks.TryGetValue(want, out var linked))      // choix fait à la main par l'utilisateur
         {

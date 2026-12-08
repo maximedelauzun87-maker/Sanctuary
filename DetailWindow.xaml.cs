@@ -935,6 +935,13 @@ public partial class DetailWindow : Window
         {
             var sets = main.Rpcs3Sets();
             var menu = new ContextMenu { PlacementTarget = AchLinkBtn, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom };
+            var keyAll = Rpcs3Client.NameKey(main.Ps3EntryOf(game)?.Title is { Length: > 0 } t0 ? t0 : game.Name);
+            var none = new MenuItem { Header = "🚫  Aucun trophée pour ce jeu" };
+            none.Click += (_, _) => { main.Cfg.Ps3TrophyLinks ??= new(); main.Cfg.Ps3TrophyLinks[keyAll] = "none"; main.Cfg.Save(); ShowAchievements(); };
+            menu.Items.Add(none);
+            var autoI = new MenuItem { Header = "↺  Automatique" };
+            autoI.Click += (_, _) => { main.Cfg.Ps3TrophyLinks?.Remove(keyAll); main.Cfg.Save(); ShowAchievements(); };
+            menu.Items.Add(autoI); menu.Items.Add(new Separator());
             if (sets.Count == 0) menu.Items.Add(new MenuItem { Header = "Aucun trophée trouvé dans RPCS3", IsEnabled = false });
             foreach (var (id, title, got, total) in sets.OrderBy(x => x.Title, StringComparer.CurrentCultureIgnoreCase))
             {
@@ -966,6 +973,10 @@ public partial class DetailWindow : Window
         if (main.Ps3EntryOf(game) != null && main.Rpcs3Ready)
         {
             // jeu RPCS3 : trophées de RPCS3 uniquement (Exophase ne gère pas RPCS3) : trophées lus directement dans le dossier de RPCS3 (toujours à jour)
+            AchLinkBtn.Visibility = Visibility.Visible;          // choix manuel : un jeu de la liste, ou « aucun trophée »
+            if (main.Cfg.Ps3TrophyLinks != null && main.Cfg.Ps3TrophyLinks.TryGetValue(Rpcs3Client.NameKey(main.Ps3EntryOf(game)?.Title is { Length: > 0 } tn ? tn : game.Name), out var lk) && lk == "none")
+            { AchTitle.Text = "🏆 Trophées PS3 (RPCS3)"; AchBar.Visibility = Visibility.Collapsed; AchSub.Text = "Aucun trophée (choix manuel)."; AchBox.Visibility = Visibility.Visible; AchListBox.Visibility = Visibility.Collapsed; return; }
+            AchListBox.Visibility = Visibility.Visible;
             AchTitle.Text = "🏆 Trophées PS3 (RPCS3)";
             AchBar.Visibility = Visibility.Collapsed;
             AchSub.Text = "";
