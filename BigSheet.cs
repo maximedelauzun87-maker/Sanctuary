@@ -552,7 +552,6 @@ public class BigSheet : Grid
             var headTxt = new TextBlock { Text = $"🏆  {a.Earned} / {a.Total}  ({Math.Round(a.Percent)} %)", FontSize = 18, FontWeight = FontWeights.Bold, VerticalAlignment = VerticalAlignment.Center };
             head.Children.Add(headTxt);
             if (!string.IsNullOrEmpty(a.Badge)) head.Children.Add(Pill(a.Badge, Color.FromArgb(0x80, 234, 179, 8)));
-            achBox.Children.Add(head);
             var bar = new Grid { Height = 8, Margin = new Thickness(0, 0, 0, 12), MaxWidth = 700, HorizontalAlignment = HorizontalAlignment.Left, Width = 700 };
             bar.Children.Add(new Border { CornerRadius = new CornerRadius(4), Background = new SolidColorBrush(Color.FromArgb(0x50, 255, 255, 255)) });
             var barFill = new Border { CornerRadius = new CornerRadius(4), HorizontalAlignment = HorizontalAlignment.Left, Width = 700 * Math.Clamp(a.Percent / 100, 0, 1), Background = new SolidColorBrush(accent) };
@@ -561,22 +560,43 @@ public class BigSheet : Grid
 
             var key = MainWindow.NormName(a.Name) + "|" + MainWindow.NormName(a.Detail ?? "");
             var file = System.IO.Path.Combine(Paths.Data, "ach_items.json");
-            var items = a.Source == "rpcs3" ? null : await Task.Run(() => (Json.Read<Dictionary<string, List<AchItem>>>(file) ?? new()).GetValueOrDefault(key));      // trophées RPCS3 : toujours relus (état à jour)
+            var items = (a.Source == "rpcs3" || a.Source == "ra") ? null : await Task.Run(() => (Json.Read<Dictionary<string, List<AchItem>>>(file) ?? new()).GetValueOrDefault(key));      // trophées RPCS3 : toujours relus (état à jour)
             if (items == null || items.Count == 0)
             {
                 try
                 {
                     items = await main.LoadAchItemsAsync(a);
                     main.LogAdd($"Fiche Big Picture, succès : {items?.Count ?? 0} élément(s) lus (" + main.Sources.LastSource + ")");
-                    if (items != null && items.Count > 0 && a.Source != "rpcs3")
+                    if (items != null && items.Count > 0 && a.Source != "rpcs3" && a.Source != "ra")
                         await Task.Run(() => { var c = Json.Read<Dictionary<string, List<AchItem>>>(file) ?? new(); c[key] = items; Json.Write(file, c); });
                 }
                 catch (Exception ex) { main.LogAdd("Fiche Big Picture, succès : " + ex.Message); }
             }
-            if (items == null || items.Count == 0) { achBox.Children.Add(new TextBlock { Text = "Liste détaillée indisponible.", Foreground = Muted }); return; }
+            void ShowCard(int cardE, int cardT)
+            {
+                // même carte de progression que pour les trophées PS3 : « 🏆 SUCCÈS 11 / 43 », pourcentage à droite et barre
+                double cardPc = 100.0 * cardE / Math.Max(1, cardT);
+                var accentBrush = new SolidColorBrush(accent);
+                var card = new StackPanel();
+                var hd = new DockPanel();
+                var pctTx = new TextBlock { Text = $"{Math.Round(cardPc)} %", FontSize = 18, FontWeight = FontWeights.Black, Foreground = accentBrush };
+                DockPanel.SetDock(pctTx, Dock.Right); hd.Children.Add(pctTx);
+                hd.Children.Add(new TextBlock { Text = $"🏆  SUCCÈS   {cardE} / {cardT}", FontSize = 14, FontWeight = FontWeights.Bold, Foreground = Brushes.White });
+                card.Children.Add(hd);
+                var bar2 = new Grid { Height = 7, Margin = new Thickness(0, 8, 0, 2) };
+                bar2.Children.Add(new Border { CornerRadius = new CornerRadius(4), Background = new SolidColorBrush(Color.FromArgb(0x50, 255, 255, 255)) });
+                var fill2 = new Border { CornerRadius = new CornerRadius(4), HorizontalAlignment = HorizontalAlignment.Left, Background = accentBrush };
+                bar2.Children.Add(fill2);
+                bar2.SizeChanged += (_, ev) => fill2.Width = ev.NewSize.Width * Math.Clamp(cardPc / 100, 0, 1);
+                card.Children.Add(bar2);
+                headHost.Children.Clear();
+                headHost.Children.Add(new Border { Child = card, CornerRadius = new CornerRadius(16), Padding = new Thickness(18, 14, 18, 12), Margin = new Thickness(0, 0, 0, 10), HorizontalAlignment = HorizontalAlignment.Left, MinWidth = 520, MaxWidth = 900,
+                    Background = new SolidColorBrush(Color.FromArgb(0x70, 10, 12, 20)), BorderBrush = new SolidColorBrush(Color.FromArgb(0x38, 255, 255, 255)), BorderThickness = new Thickness(1) });
+            }
+            if (items == null || items.Count == 0) { ShowCard(a.Earned, a.Total); achBox.Children.Add(new TextBlock { Text = "Liste détaillée indisponible.", Foreground = Muted }); return; }
 
             int nEarned = items.Count(i => i.Earned == true), nTotal = items.Count;
-            if (ps3Only || a.Total == 0) { double pc = 100.0 * nEarned / Math.Max(1, nTotal); headTxt.Text = $"🏆  {nEarned} / {nTotal}  ({Math.Round(pc)} %)"; barFill.Width = 700 * Math.Clamp(pc / 100, 0, 1); }
+            ShowCard(nEarned, nTotal);
             var unlocked = items.Where(i => i.Earned == true).OrderByDescending(i => i.Date).ToList();
             var locked = items.Where(i => i.Earned != true).ToList();
             Func<AchItem, FrameworkElement> cell = it =>
