@@ -363,6 +363,7 @@ public partial class MainWindow
     {
         try
         {
+            if (!MyXboxList) return;          // ma liste Rockstar est personnelle : jamais ajoutée chez quelqu'un d'autre
             var f = System.IO.Path.Combine(Paths.Data, "rock_seed3.done");
             if (File.Exists(f)) return;
             AddEaGames(RockOwnedSeed.ToList(), false, "Rockstar Games");
