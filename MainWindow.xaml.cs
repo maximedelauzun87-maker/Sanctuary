@@ -449,6 +449,17 @@ public partial class MainWindow : Window
             }
         }
         var list = platKeyMap.TryGetValue(g.Id, out var v) ? v : new List<string>();
+        // jeu d'émulation reconnu par son nom (fiche IGDB d'un autre numéro que celle de la collection) : logo de sa console quand même
+        try
+        {
+            var ee = EmuEntryOf(g);
+            if (ee != null && !list.Any(n => PlatformIcons.KeyOf(n) == ee.Console))
+            {
+                var cn = colStore.Collections.FirstOrDefault(k => PlatformIcons.KeyOf(k.Name) == ee.Console)?.Name;
+                if (cn != null) { list = list.ToList(); list.Add(cn); }
+            }
+        }
+        catch { }
         if (list.Any(n => n.Trim().Equals("Xbox PC", StringComparison.OrdinalIgnoreCase)) && XboxCloudOk(g)) { list = list.ToList(); list.Add("Xbox Cloud"); }          // petit nuage : jouable avec Xbox Cloud Gaming
         // jeu Abandonware : logo disquette en bas à gauche de la jaquette
         if (IsAbanGame(g) && !list.Any(n => n.Trim().Equals("Abandonware", StringComparison.OrdinalIgnoreCase)))
@@ -1204,7 +1215,7 @@ public partial class MainWindow : Window
         if (libFilter != "hidden" && libFilter != "toplay")
         {
             var haveIds = all.Select(x0 => x0.Id).ToHashSet(); var haveNames = all.Select(x0 => NormName(x0.Name)).ToHashSet();
-            foreach (var eg in detected) if (!all.Any(x0 => x0.Id == eg.Id || (NormName(x0.Name) == NormName(eg.Name) && IsEmuG(x0))) && haveIds.Add(eg.Id)) { ApplyLibStatus(eg); emuExtra.Add(eg); }
+            foreach (var eg in detected) if (!all.Any(x0 => x0.Id == eg.Id || (NormName(x0.Name) == NormName(eg.Name) && IsEmuG(x0))) && haveIds.Add(eg.Id)) { ApplyLibStatus(eg); ApplyPlats(eg); emuExtra.Add(eg); }          // ApplyPlats : le logo de la console (PS2…) sur la jaquette
         }
         // abonnements : tout le catalogue de la collection (pas seulement les jeux déjà dans la bibliothèque)
         var subExtra = new List<Game>();
