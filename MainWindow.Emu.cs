@@ -272,9 +272,10 @@ public partial class MainWindow
         if (!OtherEmulators || emuBusy) return; emuBusy = true;
         try
         {
-            // dossiers habituels : tout ce qui est dans F:\Emulation\PS2 est un jeu PCSX2, tout ce qui est dans F:\Emulation\PS1 un jeu DuckStation
-            foreach (var (k0, d0) in new[] { ("ps2", @"F:\Emulation\PS2"), ("ps1", @"F:\Emulation\PS1") })
-                if (!cfg.RomDirs.TryGetValue(k0, out var cur0) || !Directory.Exists(cur0)) { if (Directory.Exists(d0)) { cfg.RomDirs[k0] = d0; cfg.Save(); } }
+            // dossiers habituels : tout ce qui est dans le dossier PS2 est un jeu PCSX2, tout ce qui est dans le dossier PS1 un jeu DuckStation
+            foreach (var (k0, cands0) in new[] { ("ps2", new[] { @"F:\Emulation\PS2", @"F:\PS2" }), ("ps1", new[] { @"F:\Emulation\PS1", @"F:\Emulation\PSX", @"F:\PS1", @"F:\PSX" }) })
+                if (!cfg.RomDirs.TryGetValue(k0, out var cur0) || !Directory.Exists(cur0))
+                { var d0 = cands0.FirstOrDefault(Directory.Exists); if (d0 != null) { cfg.RomDirs[k0] = d0; cfg.Save(); } }
             var root = Emulators.RomRoot(cfg.RomRoot);
             if (root.Length == 0) return;
             var ps3 = Rpcs3Library.IsoFolder(cfg.Rpcs3IsoPath);
