@@ -61,33 +61,6 @@
 
     <StackPanel Grid.ColumnSpan="2" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top"
                 Margin="0,-22,0,0" Panel.ZIndex="10">
-      <Button x:Name="BackBtn" Click="Back_Click" Cursor="Hand" Margin="0,0,18,0" Height="34" Foreground="White" FontSize="13" FontWeight="SemiBold" Focusable="False"
-              ToolTip="Revenir à la fiche précédente, ou fermer s'il n'y en a pas (bouton « précédent » de la souris)">
-        <Button.Template>
-          <ControlTemplate TargetType="Button">
-            <Border x:Name="pill" CornerRadius="17" Padding="14,0,18,0" BorderThickness="1" BorderBrush="#55ffffff" Background="#33ffffff">
-              <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                <Border Width="22" Height="22" CornerRadius="11" Background="#8b6bff" Margin="0,0,9,0">
-                  <TextBlock x:Name="arrow" Text="‹" FontSize="19" FontWeight="Bold" Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,-3,1,0"/>
-                </Border>
-                <TextBlock Text="Retour" VerticalAlignment="Center" Foreground="White"/>
-              </StackPanel>
-            </Border>
-            <ControlTemplate.Triggers>
-              <Trigger Property="IsMouseOver" Value="True">
-                <Setter TargetName="pill" Property="Background" Value="#668b6bff"/>
-                <Setter TargetName="pill" Property="BorderBrush" Value="#cc8b6bff"/>
-                <Setter TargetName="pill" Property="Effect">
-                  <Setter.Value><DropShadowEffect Color="#8b6bff" BlurRadius="16" ShadowDepth="0" Opacity="0.9"/></Setter.Value>
-                </Setter>
-              </Trigger>
-              <Trigger Property="IsPressed" Value="True">
-                <Setter TargetName="pill" Property="Background" Value="#998b6bff"/>
-              </Trigger>
-            </ControlTemplate.Triggers>
-          </ControlTemplate>
-        </Button.Template>
-      </Button>
       <TextBlock x:Name="NavInfo" Visibility="Collapsed" Foreground="{StaticResource MutedBrush}" FontSize="12"
                  VerticalAlignment="Center" Margin="0,0,8,0"/>
       <Button x:Name="PrevBtn" Style="{StaticResource ArrowBtn}" FontSize="20" FontWeight="Bold" Content="‹" Visibility="Collapsed" Margin="0,0,6,0" Click="Prev_Click"
@@ -115,6 +88,33 @@
 
       <ScrollViewer Grid.Row="1" x:Name="InfoScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
         <StackPanel Margin="0,0,14,16">
+        <Button x:Name="BackBtn" Click="Back_Click" Cursor="Hand" Margin="0,0,0,12" Height="34" HorizontalAlignment="Left" Foreground="White" FontSize="13" FontWeight="SemiBold" Focusable="False"
+                ToolTip="Revenir à la fiche précédente, ou fermer s'il n'y en a pas (bouton « précédent » de la souris)">
+          <Button.Template>
+            <ControlTemplate TargetType="Button">
+              <Border x:Name="pill" CornerRadius="17" Padding="14,0,18,0" BorderThickness="1" BorderBrush="#55ffffff" Background="#33ffffff">
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                  <Border Width="22" Height="22" CornerRadius="11" Background="#8b6bff" Margin="0,0,9,0">
+                    <TextBlock x:Name="arrow" Text="‹" FontSize="19" FontWeight="Bold" Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,-3,1,0"/>
+                  </Border>
+                  <TextBlock Text="Retour" VerticalAlignment="Center" Foreground="White"/>
+                </StackPanel>
+              </Border>
+              <ControlTemplate.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                  <Setter TargetName="pill" Property="Background" Value="#668b6bff"/>
+                  <Setter TargetName="pill" Property="BorderBrush" Value="#cc8b6bff"/>
+                  <Setter TargetName="pill" Property="Effect">
+                    <Setter.Value><DropShadowEffect Color="#8b6bff" BlurRadius="16" ShadowDepth="0" Opacity="0.9"/></Setter.Value>
+                  </Setter>
+                </Trigger>
+                <Trigger Property="IsPressed" Value="True">
+                  <Setter TargetName="pill" Property="Background" Value="#998b6bff"/>
+                </Trigger>
+              </ControlTemplate.Triggers>
+            </ControlTemplate>
+          </Button.Template>
+        </Button>
         <Border Background="#CC151922" BorderBrush="#2EFFFFFF" BorderThickness="1" CornerRadius="12" Padding="22,18" Margin="0,0,0,12">
 <StackPanel>
         <DockPanel Margin="0,0,0,10">

@@ -374,12 +374,7 @@ public partial class MainWindow
                 {
                     var keep = games.Select(g => g.Id).ToHashSet(); var names = games.Select(g => NormName(g.Name)).ToHashSet();
                     if (!backedUp) { BackupUserData(); backedUp = true; }
-                    // seuls les jeux ajoutés par le scan sont retirés quand leur ROM disparaît : ceux que tu ajoutes à la main restent
-                    var syncF = Path.Combine(Paths.Data, "emu_synced_" + def.Key + ".txt");
-                    HashSet<int> prev = null;
-                    try { if (File.Exists(syncF)) prev = File.ReadAllLines(syncF).Select(l => int.TryParse(l, out var iv) ? iv : 0).Where(iv => iv != 0).ToHashSet(); } catch { }
-                    c.Games.RemoveAll(x => !keep.Contains(x.Id) && (prev == null || prev.Contains(x.Id)));
-                    try { File.WriteAllLines(syncF, keep.Select(i => i.ToString())); } catch { }
+                    c.Games.RemoveAll(x => !keep.Contains(x.Id));          // la collection = exactement les ROM du dossier (rien d'autre)
                     BulkAddToCollection(c, games);
                 }
                 // jeux émulés détectés : classés tout de suite dans « Pas joué » (sauf ceux que tu as retirés à la main)
