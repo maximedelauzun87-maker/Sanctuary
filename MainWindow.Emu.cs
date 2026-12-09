@@ -281,6 +281,21 @@ public partial class MainWindow
                 var extra = await Task.Run(() => Emulators.ScanDir(kv.Value, kv.Key));
                 foreach (var x in extra) if (!found.Any(f => f.Console == x.Console && NormName(f.Title) == NormName(x.Title))) found.Add(x);
             }
+            foreach (var ck in new[] { "ps1", "ps2" })          // jeux de la liste de l'émulateur lui-même (PCSX2 / DuckStation), où qu'ils soient rangés
+            {
+                if (!EmuEnabled.Contains(ck)) continue;
+                try
+                {
+                    foreach (var pth in EmuGameList(ck).Keys.ToList())
+                    {
+                        if (!File.Exists(pth) || found.Any(x => string.Equals(x.Path, pth, StringComparison.OrdinalIgnoreCase))) continue;
+                        var ttl = Emulators.CleanTitle(pth);
+                        if (ttl.Length < 2 || IsJunkName(ttl) || found.Any(x => x.Console == ck && NormName(x.Title) == NormName(ttl))) continue;
+                        found.Add(new EmuEntry { Console = ck, Title = ttl, Path = pth });
+                    }
+                }
+                catch { }
+            }
             foreach (var f in found) { var old = emuCache.Entries.FirstOrDefault(x => string.Equals(x.Path, f.Path, StringComparison.OrdinalIgnoreCase)); if (old != null && old.Searched) { f.Game = old.Game; f.Searched = true; } }
             foreach (var f2 in found.Where(x => x.Searched && x.Game != null).ToList())
                 if (!SameEpisode(f2.Title, f2.Game.Name)) { f2.Game = null; f2.Searched = false; }          // ancienne association erronée (autre épisode)
@@ -359,7 +374,12 @@ public partial class MainWindow
                 {
                     var keep = games.Select(g => g.Id).ToHashSet(); var names = games.Select(g => NormName(g.Name)).ToHashSet();
                     if (!backedUp) { BackupUserData(); backedUp = true; }
-                    c.Games.RemoveAll(x => !keep.Contains(x.Id) && !names.Contains(NormName(x.Name)) || (!keep.Contains(x.Id) && names.Contains(NormName(x.Name))));      // la collection = les ROM détectées de cette console
+                    // seuls les jeux ajoutés par le scan sont retirés quand leur ROM disparaît : ceux que tu ajoutes à la main restent
+                    var syncF = Path.Combine(Paths.Data, "emu_synced_" + def.Key + ".txt");
+                    HashSet<int> prev = null;
+                    try { if (File.Exists(syncF)) prev = File.ReadAllLines(syncF).Select(l => int.TryParse(l, out var iv) ? iv : 0).Where(iv => iv != 0).ToHashSet(); } catch { }
+                    c.Games.RemoveAll(x => !keep.Contains(x.Id) && (prev == null || prev.Contains(x.Id)));
+                    try { File.WriteAllLines(syncF, keep.Select(i => i.ToString())); } catch { }
                     BulkAddToCollection(c, games);
                 }
                 // jeux émulés détectés : classés tout de suite dans « Pas joué » (sauf ceux que tu as retirés à la main)
