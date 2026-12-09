@@ -732,7 +732,8 @@ public partial class DetailWindow : Window
         // une ligne par collection, pleine largeur : logo, nom, et une pastille ronde à cocher à droite
         Border Row(CollectionData c, string fam)
         {
-            bool on = c.Games.Any(x => x.Id == game.Id);
+            bool emuCol = fam == "Émulation"; var gnm = MainWindow.NormName(game.Name);
+            bool on = c.Games.Any(x => x.Id == game.Id) || (emuCol && gnm.Length > 2 && c.Games.Any(x => MainWindow.NormName(x.Name) == gnm));          // émulation : reconnu aussi par le nom
             var dock = new DockPanel { LastChildFill = true };
             var logo = PlatformIcons.Create(PlatformIcons.KeyOf(c.Name) != "pad" ? c.Name : (fam == "Rétro" ? "sega" : fam), 18, text);
             logo.Margin = new Thickness(0, 0, 9, 0); logo.VerticalAlignment = VerticalAlignment.Center;
@@ -756,7 +757,7 @@ public partial class DetailWindow : Window
             row.MouseLeave += (_, _) => { hover = false; Paint(); };
             row.MouseLeftButtonUp += async (_, _) =>
             {
-                if (busy) return;
+                if (busy || emuCol) return;          // collections d'émulation : tenues à jour toutes seules d'après les dossiers de ROM
                 busy = true; row.IsEnabled = false; row.Opacity = 0.6;
                 bool want = !on;
                 bool ok = await main.SetInCollectionAsync(c, game, want);
@@ -764,6 +765,7 @@ public partial class DetailWindow : Window
                 row.IsEnabled = true; row.Opacity = 1; Paint(); busy = false;
                 UpdateCollSummary();
             };
+            if (emuCol) row.ToolTip = "Géré automatiquement d'après tes dossiers de ROM";
             rows.Add((row, c.Shown ?? c.Name));
             return row;
         }
