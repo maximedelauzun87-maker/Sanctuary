@@ -31,6 +31,10 @@ public class BigSheet : Grid
     readonly Border trailerCard = new();
     readonly Image trailerImg = new() { Stretch = Stretch.UniformToFill };
     readonly StackPanel gamesBox = new();
+    readonly StackPanel ttbBox = new();
+    readonly WrapPanel guidesBox = new();
+    readonly TextBlock playTotal = new() { FontSize = 30, FontWeight = FontWeights.Black, Foreground = Brushes.White };
+    readonly TextBlock playDetail = new() { FontSize = 13, Foreground = Muted, TextWrapping = TextWrapping.Wrap, LineHeight = 20, Margin = new Thickness(0, 2, 0, 10) };
     readonly Border videoHost = new() { Height = 460, Visibility = Visibility.Collapsed, Background = Brushes.Black, CornerRadius = new CornerRadius(14), ClipToBounds = true, Margin = new Thickness(0, 0, 0, 14) };
     readonly Grid videoGrid = new();
     Microsoft.Web.WebView2.Wpf.WebView2 videoWv;
@@ -60,6 +64,12 @@ public class BigSheet : Grid
         left.Children.Add(new TextBlock { Text = "PLATEFORMES", FontSize = 13, FontWeight = FontWeights.Bold, Foreground = Muted, Margin = new Thickness(2, 22, 0, 6) });
         BuildLaunchers();
         left.Children.Add(launchRow);
+        // informations : temps de jeu (avec ses sources) puis développeur, éditeur, sortie, note, genres, plateformes
+        try { var (pt, pd) = main.PlayTimeInfo(game); playTotal.Text = pt; playDetail.Text = pd; } catch { playTotal.Text = "—"; }
+        var infoPanel = new StackPanel();
+        infoPanel.Children.Add(new TextBlock { Text = "TEMPS DE JEU", FontSize = 12, FontWeight = FontWeights.Bold, Foreground = Muted });
+        infoPanel.Children.Add(playTotal); infoPanel.Children.Add(playDetail); infoPanel.Children.Add(info);
+        left.Children.Add(Card("INFORMATIONS", infoPanel, new Thickness(0, 18, 0, 6)));
         var editRow = new StackPanel { Orientation = Orientation.Horizontal };
         editRow.Children.Add(new TextBlock { Text = "✏  Éditer les métadonnées", FontSize = 15, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center });
         var editBtn = new Border { CornerRadius = new CornerRadius(22), Padding = new Thickness(18, 8, 18, 8), Margin = new Thickness(0, 4, 0, 0), Cursor = Cursors.Hand, HorizontalAlignment = HorizontalAlignment.Left, Child = editRow,
@@ -82,11 +92,13 @@ public class BigSheet : Grid
         if (!string.IsNullOrEmpty(game.Status)) { Color sc; try { sc = (Color)ColorConverter.ConvertFromString(Statuts.Color(game.Status)); } catch { sc = Colors.Gray; } pills.Children.Add(Pill(Statuts.Label(game.Status), Color.FromArgb(0x90, sc.R, sc.G, sc.B))); }
         body.Children.Add(pills);
 
-        body.Children.Add(Section("INFOS DU JEU")); body.Children.Add(info);
-        body.Children.Add(Section("DESCRIPTION")); body.Children.Add(desc);
-        body.Children.Add(Section("SUCCÈS ET GUIDES PAR TROPHÉE")); body.Children.Add(achBox);
-        body.Children.Add(Section("CAPTURES ET VIDÉOS")); body.Children.Add(mediaBox);
-        body.Children.Add(Section("JEUX SIMILAIRES")); body.Children.Add(gamesBox);
+        BuildGuides();
+        body.Children.Add(Card("À PROPOS DE CE JEU", desc));
+        body.Children.Add(Card("MES SUCCÈS ET TROPHÉES", achBox));
+        body.Children.Add(Card("DURÉE POUR FINIR LE JEU", ttbBox));
+        body.Children.Add(Card("SOLUCE ET GUIDES", guidesBox));
+        body.Children.Add(Card("CAPTURES ET VIDÉOS", mediaBox));
+        body.Children.Add(Card("JEUX SIMILAIRES", gamesBox));
         scroll.Content = body;
         var right = new Grid { Margin = new Thickness(20, 70, 50, 20) };
         right.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
@@ -100,7 +112,7 @@ public class BigSheet : Grid
         SetColumnSpan(hint, 2); Children.Add(hint);
 
         Action onPs3Exit = () => { try { achBox.Children.Clear(); LoadAch(); } catch { } };          // jeu RPCS3 fermé : trophées relus
-        Loaded += (_, _) => { _ = LoadAsync(); LoadAch(); BuildGames(); main.Ps3Exited += onPs3Exit; };
+        Loaded += (_, _) => { _ = LoadAsync(); _ = LoadTtbAsync(); LoadAch(); BuildGames(); main.Ps3Exited += onPs3Exit; };
         Unloaded += (_, _) => { cts.Cancel(); StopInline(); main.Ps3Exited -= onPs3Exit; };
     }
 
@@ -116,6 +128,16 @@ public class BigSheet : Grid
             win.ShowDialog();
         }
         catch (Exception ex) { main.LogAdd("Éditer (Big Picture) : " + ex.Message); }
+    }
+
+    /// <summary>Bloc arrondi de la fiche, comme sur la fiche du bureau : un titre discret puis le contenu.</summary>
+    static Border Card(string title, UIElement content, Thickness? margin = null)
+    {
+        var sp = new StackPanel();
+        sp.Children.Add(new TextBlock { Text = title, FontSize = 13, FontWeight = FontWeights.SemiBold, Foreground = Muted, Margin = new Thickness(0, 0, 0, 10) });
+        sp.Children.Add(content);
+        return new Border { Child = sp, CornerRadius = new CornerRadius(14), Padding = new Thickness(22, 16, 22, 16), Margin = margin ?? new Thickness(0, 0, 0, 14),
+            Background = new SolidColorBrush(Color.FromArgb(0xCC, 0x15, 0x19, 0x22)), BorderBrush = new SolidColorBrush(Color.FromArgb(0x2E, 255, 255, 255)), BorderThickness = new Thickness(1) };
     }
 
     static TextBlock Section(string s) => new() { Text = s, FontSize = 13, FontWeight = FontWeights.Bold, Foreground = Muted, Margin = new Thickness(2, 24, 0, 8) };
@@ -203,6 +225,52 @@ public class BigSheet : Grid
             else if (n.Contains("microsoft") || n.Contains("xbox")) main.InstallXbox(game);          // Xbox PC : installation lancée par Sanctuary
         }
         catch { }
+    }
+
+    /// <summary>Soluces et guides : mêmes liens que sur la fiche du bureau, navigables à la manette.</summary>
+    void BuildGuides()
+    {
+        string q = Uri.EscapeDataString(game.Name);
+        string G(string extra, string site) => "https://www.google.com/search?q=" + Uri.EscapeDataString(game.Name + " " + extra + " site:" + site);
+        void Add(string label, string url)
+        {
+            var b = new Border { CornerRadius = new CornerRadius(10), Padding = new Thickness(16, 9, 16, 9), Margin = new Thickness(0, 0, 10, 10), Cursor = Cursors.Hand,
+                Background = new SolidColorBrush(Color.FromArgb(0x40, 255, 255, 255)), BorderBrush = new SolidColorBrush(Color.FromArgb(0x38, 255, 255, 255)), BorderThickness = new Thickness(1),
+                Child = new TextBlock { Text = label, FontSize = 15, FontWeight = FontWeights.SemiBold } };
+            b.MouseLeftButtonUp += (_, _) => MainWindow.OpenUrl(url);
+            guidesBox.Children.Add(b); Register(b);
+        }
+        Add("Jeuxvideo.com", G("soluce", "jeuxvideo.com"));
+        Add("Gamekult", G("guide", "gamekult.com"));
+        Add("GameFAQs", "https://gamefaqs.gamespot.com/search?game=" + q);
+        Add("IGN Guides", "https://www.ign.com/search?q=" + Uri.EscapeDataString(game.Name + " walkthrough"));
+        Add("PowerPyx", G("guide", "powerpyx.com"));
+        Add("Fandom Wiki", "https://www.fandom.com/?s=" + q);
+        Add("▶  YouTube", "https://www.youtube.com/results?search_query=" + Uri.EscapeDataString(game.Name + " walkthrough"));
+    }
+
+    /// <summary>Durée pour finir le jeu (IGDB) : histoire, histoire + extras, 100 %.</summary>
+    async Task LoadTtbAsync()
+    {
+        try
+        {
+            ttbBox.Children.Add(new TextBlock { Text = "Recherche de la durée…", Foreground = Muted });
+            var r = await main.Igdb.TimeToBeatAsync(game.Id);
+            ttbBox.Children.Clear();
+            if (r == null) { ttbBox.Children.Add(new TextBlock { Text = "Pas de durée connue pour ce jeu.", Foreground = Muted }); return; }
+            static string F(int sec) => sec <= 0 ? "—" : sec < 3600 ? $"{Math.Max(1, sec / 60)} min" : $"{Math.Round(sec / 3600.0 * 2) / 2:0.#} h";
+            var row = new StackPanel { Orientation = Orientation.Horizontal };
+            void Tile(string value, string label)
+            {
+                var sp = new StackPanel { Margin = new Thickness(0, 0, 40, 0) };
+                sp.Children.Add(new TextBlock { Text = value, FontSize = 30, FontWeight = FontWeights.Black });
+                sp.Children.Add(new TextBlock { Text = label, FontSize = 14, Foreground = Muted });
+                row.Children.Add(sp);
+            }
+            Tile(F(r.Value.Fast), "Histoire principale"); Tile(F(r.Value.Normal), "Histoire + extras"); Tile(F(r.Value.Full), "100 % (complétiste)");
+            ttbBox.Children.Add(row);
+        }
+        catch { try { ttbBox.Children.Clear(); } catch { } }
     }
 
     // ---------------------------------------------------------------- navigation à la manette / au clavier
@@ -354,6 +422,15 @@ public class BigSheet : Grid
             try { d = await main.Igdb.GameAsync(game.Id); } catch { }
         }
         var sb = new System.Text.StringBuilder();
+        try
+        {
+            var gn = MainWindow.NormName(game.Name);
+            var cols = main.CollectionsData.Collections.Where(c => c.Games.Any(x => x.Id == game.Id) || (MainWindow.FamilyOf(c.Name) == "Émulation" && gn.Length > 2 && c.Games.Any(x => MainWindow.NormName(x.Name) == gn)))
+                .Select(c => MainWindow.EmuChipName(c.Shown)).Distinct().ToList();
+            if (cols.Count > 0) sb.AppendLine("Plateformes : " + string.Join(", ", cols));
+        }
+        catch { }
+        if (game.Rating.GetValueOrDefault() > 0) sb.AppendLine($"Note IGDB : {game.Rating * 20:0}/100");
         string Names(JsonNode n) => string.Join(", ", (n as JsonArray ?? new JsonArray()).Select(x => IgdbClient.S(x?["name"])).Where(x => x != null));
         if (d != null)
         {
@@ -534,8 +611,7 @@ public class BigSheet : Grid
             }
             box.Children.Add(icons);
             achBox.Children.Clear();
-            achBox.Children.Add(new Border { Child = box, CornerRadius = new CornerRadius(16), Padding = new Thickness(18, 14, 18, 12), HorizontalAlignment = HorizontalAlignment.Left, MinWidth = 520, MaxWidth = 900,
-                Background = new SolidColorBrush(Color.FromArgb(0x70, 10, 12, 20)), BorderBrush = new SolidColorBrush(Color.FromArgb(0x38, 255, 255, 255)), BorderThickness = new Thickness(1) });
+            achBox.Children.Add(box);
     }
 
     /// <summary>Jeu émulé (PCSX2, DuckStation…) : même carte que pour les trophées PS3, avec les succès RetroAchievements.</summary>
