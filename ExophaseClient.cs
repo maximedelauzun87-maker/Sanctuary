@@ -119,7 +119,6 @@ public class ExophaseClient
             var links = new Dictionary<string, string>();
             CollectLinks(o, "", links, 0);
             double playMin = FindPlayMinutes(o, 0);
-            if (title.Contains("god of war", StringComparison.OrdinalIgnoreCase)) log?.Invoke($"Exophase « {title} » ({platform}) temps lu : {playMin:0} min · fiche : " + Cut(o.ToJsonString(), 700));
             list.Add(new AchGame
             {
                 Source = "exo", Name = title, Icon = Image(meta) ?? Image(o), Earned = earned, Total = total,

@@ -72,24 +72,6 @@ public partial class MainWindow
             }
         }
         catch (Exception ex) { LogAdd("Xbox Game Pass : " + ex.Message); }
-        try      // la PSP n'est plus gérée : on retire sa collection (une seule fois, avec sauvegarde)
-        {
-            var pm = Path.Combine(Paths.Data, "psp_removed.ok");
-            if (!File.Exists(pm))
-            {
-                var pc = colStore.Collections.Where(k => PlatformIcons.KeyOf(k.Name) == "psp").ToList();
-                if (pc.Count > 0)
-                {
-                    BackupUserData();
-                    foreach (var k in pc) colStore.Collections.Remove(k);
-                    colStore.Updated = Fr.Now; colStore.Save();
-                    await Dispatcher.InvokeAsync(() => { BuildColList(); BuildLibPlats(); RefreshLibrary(); });
-                    LogAdd($"PSP : {pc.Count} collection(s) retirée(s) (sauvegarde dans le dossier « sauvegardes »).");
-                }
-                File.WriteAllText(pm, DateTime.Now.ToString("s"));
-            }
-        }
-        catch (Exception ex) { LogAdd("Retrait PSP : " + ex.Message); }
 
         if (!string.Equals(Environment.UserName, "maxim", StringComparison.OrdinalIgnoreCase))
         {

@@ -90,7 +90,7 @@ public partial class MainWindow
         var haveIds = all.Select(g => g.Id).ToHashSet(); var emuPool = new List<Game>();
         try
         {
-            foreach (var ec in colStore.Collections.Where(k => IsEmuName(k.Name)))
+            foreach (var ec in colStore.Collections.Where(k => IsEmuName(k.Name) && EmuColActive(k)))
                 foreach (var eg in ec.Games) if (haveIds.Add(eg.Id)) emuPool.Add(eg);
             foreach (var pg in Ps3Games()) if (haveIds.Add(pg.Id)) emuPool.Add(pg);
             foreach (var pe in ps3Cache.Entries.Where(x => x.Game == null)) { var lg = Ps3GameOfEntry(pe); if (lg != null && haveIds.Add(lg.Id)) emuPool.Add(lg); }

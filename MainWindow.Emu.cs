@@ -145,13 +145,23 @@ public partial class MainWindow
         catch (Exception ex) { return ex.Message; }
     }
 
+    /// <summary>Une collection « PlayStation 2 » / « PS1 »… ne compte comme émulation que si l'émulateur a vraiment trouvé des jeux chez cet utilisateur (ses jeux PS2 physiques ne sont pas de l'émulation).</summary>
+    internal bool EmuColActive(CollectionData c)
+    {
+        if (string.Equals(Environment.UserName, "maxim", StringComparison.OrdinalIgnoreCase)) return true;
+        var k = PlatformIcons.KeyOf(c.Name);
+        if (k == "rpcs3") return ps3Cache.Entries.Count > 0;
+        k = k == "pcsx2" ? "ps2" : k == "duckstation" ? "ps1" : k;
+        return (k == "ps1" || k == "ps2") && emuCache.Entries.Any(x => x.Console == k);
+    }
+
     /// <summary>Console d'un jeu d'émulation détecté : ps1, ps2, psp, snes, wii ou ps3 (RPCS3) ; null sinon.</summary>
     internal string EmuConsoleOf(Game g)
     {
         var e = EmuEntryOf(g); if (e != null) return e.Console;
         if (Ps3EntryOf(g) != null) return "ps3";
         var n = NormName(g.Name);
-        foreach (var c in colStore.Collections.Where(k => IsEmuName(k.Name)))
+        foreach (var c in colStore.Collections.Where(k => IsEmuName(k.Name) && EmuColActive(k)))
             if (c.Games.Any(x => x.Id == g.Id || NormName(x.Name) == n)) { var k = PlatformIcons.KeyOf(c.Name); return k == "rpcs3" ? "ps3" : k; }
         return null;
     }
@@ -168,7 +178,7 @@ public partial class MainWindow
             var id = LocalId(e.Title);
             Add(lib.Games.TryGetValue(id.ToString(), out var lg) ? lg : new Game { Id = id, Name = e.Title, Slug = "loc-" + Math.Abs(id), Platforms = new List<string> { "PlayStation 3" } });
         }
-        foreach (var ec in colStore.Collections.Where(k => IsEmuName(k.Name)))          // PS1, PS2, PSP, SNES, Wii : jeux des collections d'émulation
+        foreach (var ec in colStore.Collections.Where(k => IsEmuName(k.Name) && EmuColActive(k)))          // PS1, PS2, PSP, SNES, Wii : jeux des collections d'émulation
             foreach (var cg in ec.Games) Add(cg);
         foreach (var e in OtherEmulators ? emuCache.Entries.Where(x => EmuEnabled.Contains(x.Console)).ToList() : new List<EmuEntry>())
         {
@@ -357,8 +367,6 @@ public partial class MainWindow
         try
         {
             bool backedUp = false;
-            // Xenia n'est plus géré : on retire son ancienne plateforme
-            if (colStore.Collections.RemoveAll(k => System.Text.RegularExpressions.Regex.IsMatch(k.Name ?? "", @"^xenia", System.Text.RegularExpressions.RegexOptions.IgnoreCase)) > 0) { colStore.Save(); BuildColList(); BuildLibPlats(); }
             foreach (var def in Emulators.All.Where(d => EmuEnabled.Contains(d.Key)))
             {
                 var games = new List<Game>();

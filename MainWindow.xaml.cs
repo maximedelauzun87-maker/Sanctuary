@@ -1204,7 +1204,7 @@ public partial class MainWindow : Window
             if (fam == "Abonnement") foreach (var x in c.Games) inSub.Add(x.Id);
             else if (fam == "Recompilation") foreach (var x in c.Games) inRec.Add(x.Id);
             else if (fam == "PC") foreach (var x in c.Games) inPc.Add(x.Id);
-            else if (IsEmuName(c.Name)) foreach (var x in c.Games) inEmu.Add(x.Id);
+            else if (IsEmuName(c.Name)) { if (EmuColActive(c)) foreach (var x in c.Games) inEmu.Add(x.Id); else foreach (var x in c.Games) inCon.Add(x.Id); }          // sans jeu détecté : collection de console ordinaire
             else if (fam != "Autres") foreach (var x in c.Games) inCon.Add(x.Id);
         }
         var detected = EmuDetectedGames();          // émulation = uniquement les jeux détectés (RPCS3 + ROM PS1 / PS2 / PSP / SNES / Wii)

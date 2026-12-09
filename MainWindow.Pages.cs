@@ -283,110 +283,12 @@ public partial class MainWindow
         return set;
     }
 
-    readonly List<UIElement> platTiles = new();
-
     /// <summary>À droite des cartes de statut : une vignette par boutique PC (Steam, Epic…) et une par marque de console ; la marque déplie ses consoles en dessous.</summary>
     void BuildLibPlats()
     {
         // vignettes de collections retirées de Ma bibliothèque (les collections restent dans leur section)
         LibPlats.Children.Clear(); LibConsoles.Children.Clear(); LibConsolesLabel.Visibility = Visibility.Collapsed;
-        if (libKind == "" || true) return;
-#pragma warning disable CS0162
-        foreach (var t in platTiles) LibPlats.Children.Remove(t);
-        platTiles.Clear(); LibConsoles.Children.Clear(); LibConsolesLabel.Visibility = Visibility.Collapsed;
-        List<Game> all; lock (lib.Lock) all = lib.Games.Values.Where(g => g.Status != "toplay").ToList();   // ma collection : sans la liste de souhaits
-        var pcGames = all.Where(g => g.Platforms.Any(p => FamilyOf(p) == "PC")).ToList();
-        string curPlat = FPlat.SelectedIndex > 0 ? FPlat.SelectedItem as string : null;
-
-        Border Tile(string name, int count, string iconName, Action click, bool selected, List<(string Name, string Icon, Action Click)> drop = null)
-        {
-            var row = new StackPanel { Orientation = Orientation.Horizontal };
-            var logo = PlatformIcons.Create(iconName, 18, Res("TextBrush"));
-            logo.Margin = new Thickness(0, 0, 7, 0);
-            row.Children.Add(logo);
-            row.Children.Add(new TextBlock { Text = name, FontSize = 12, FontWeight = FontWeights.SemiBold, Foreground = Res("TextBrush"), VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 130 });
-            var t = new Border
-            {
-                CornerRadius = new CornerRadius(8), Padding = new Thickness(10, 5, 12, 5), Margin = new Thickness(0, 0, 8, 6),
-                Cursor = Cursors.Hand, Child = row,
-                Background = selected ? Res("AccentBrush") : Res("CardBrush"), BorderThickness = new Thickness(0, 0, 0, 2), BorderBrush = Res("AccentBrush"),
-            };
-            t.MouseLeftButtonUp += (_, _) => click();
-            if (drop != null && drop.Count > 0)
-            {
-                // menu déroulant au survol : les consoles de la marque sur lesquelles j'ai des jeux
-                var list = new StackPanel();
-                var pop = new System.Windows.Controls.Primitives.Popup
-                {
-                    PlacementTarget = t, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom, StaysOpen = true, AllowsTransparency = true,
-                    Child = new Border { Background = Res("PanelBrush"), BorderBrush = Res("AccentBrush"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(8), Padding = new Thickness(4), Margin = new Thickness(0, 4, 8, 8), Child = list,
-                        Effect = new System.Windows.Media.Effects.DropShadowEffect { BlurRadius = 12, ShadowDepth = 2, Opacity = 0.5 } }
-                };
-                var closeTimer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
-                closeTimer.Tick += (_, _) => { closeTimer.Stop(); pop.IsOpen = false; };
-                void Keep() { closeTimer.Stop(); }
-                void Leave() { closeTimer.Stop(); closeTimer.Start(); }
-                foreach (var d in drop)
-                {
-                    var line = new StackPanel { Orientation = Orientation.Horizontal };
-                    line.Children.Add(PlatformIcons.Create(d.Icon, 16, Res("TextBrush")));
-                    line.Children.Add(new TextBlock { Text = d.Name, FontSize = 12, Foreground = Res("TextBrush"), VerticalAlignment = VerticalAlignment.Center });
-                    var item = new Border { Padding = new Thickness(10, 6, 14, 6), CornerRadius = new CornerRadius(6), Cursor = Cursors.Hand, Background = Brushes.Transparent, Child = line };
-                    item.MouseEnter += (_, _) => { item.Background = Res("CardBrush"); Keep(); };
-                    item.MouseLeave += (_, _) => { item.Background = Brushes.Transparent; Leave(); };
-                    var act = d.Click;
-                    item.MouseLeftButtonUp += (_, _) => { pop.IsOpen = false; act(); };
-                    list.Children.Add(item);
-                }
-                t.MouseEnter += (_, _) => { Keep(); pop.IsOpen = true; };
-                t.MouseLeave += (_, _) => Leave();
-                t.Unloaded += (_, _) => pop.IsOpen = false;
-            }
-            return t;
-        }
-        void Add(Border t) { platTiles.Add(t); LibPlats.Children.Add(t); }
-        void SetPlat(string n)
-        {
-            var prev = suppress; suppress = true;
-            try { FPlat.SelectedIndex = n != null && FPlat.ItemsSource is System.Collections.IList l && l.Contains(n) ? l.IndexOf(n) : 0; }
-            finally { suppress = prev; }
-        }
-        void Go() { BuildLibPlats(); RefreshLibrary(); }
-
-        // tout vient de mes collections (une collection = une boutique PC ou une console)
-        var cols = colStore.Collections.Select(c => (C: c, Fam: FamilyOf(c.Name))).Where(x => x.Fam != "Autres").ToList();
-        foreach (var x in cols.Where(x => x.Fam == "PC").OrderBy(x => x.C.Name, StringComparer.CurrentCultureIgnoreCase))
-        {
-            var slug = x.C.Slug;
-            var pcTile = Tile(x.C.Shown, x.C.Games.Count, x.C.Name,
-                () => { bool same = libKind == "pc" && libStore == slug; libKind = same ? "" : "pc"; libStore = same ? "" : slug; libBrand = ""; SetPlat(null); Go(); },
-                libKind == "pc" && libStore == slug);
-            AttachColMenu(pcTile, x.C); Add(pcTile);
-        }
-        foreach (var grp in cols.Where(x => x.Fam != "PC").GroupBy(x => x.Fam).OrderBy(x => FamilyOrder(x.Key)))
-        {
-            var fam = grp.Key;
-            Add(Tile(fam, 0, fam == "Rétro" ? "sega" : fam,
-                () => { bool same = libKind == "con" && libBrand == fam && libStore == ""; libKind = same ? "" : "con"; libBrand = same ? "" : fam; libStore = ""; SetPlat(null); Go(); },
-                libKind == "con" && libBrand == fam,
-                grp.OrderBy(x => x.C.Name, StringComparer.CurrentCultureIgnoreCase).Select(x => { var sl = x.C.Slug; return (x.C.Shown, x.C.Name, (Action)(() => { libKind = "con"; libBrand = fam; libStore = sl; SetPlat(null); Go(); })); }).ToList()));
-        }
-        Add(Tile("➕ Nouvelle collection", 0, "pad", () => NewCollection(), false));
-        // la marque choisie déplie ses consoles (mes collections) en dessous
-        if (libKind == "con" && libBrand != "")
-        {
-            LibConsolesLabel.Text = $"CONSOLES {libBrand.ToUpperInvariant()}";
-            LibConsolesLabel.Visibility = Visibility.Visible;
-            foreach (var x in cols.Where(x => x.Fam == libBrand).OrderBy(x => x.C.Name, StringComparer.CurrentCultureIgnoreCase))
-            {
-                var sl = x.C.Slug;
-                var ct = Tile(x.C.Shown, x.C.Games.Count, x.C.Name, () => { libStore = libStore == sl ? "" : sl; Go(); }, libStore == sl);
-                AttachColMenu(ct, x.C); LibConsoles.Children.Add(ct);
-            }
-        }
     }
-
-#pragma warning restore CS0162
 
     /// <summary>Crée une collection sur ce PC (ex. « Steam », « PlayStation 5 », « Xbox 360 »).</summary>
     internal CollectionData NewCollection(string name = null)
