@@ -340,6 +340,16 @@ public partial class MainWindow
                 var ee = emuCache.Entries.FirstOrDefault(x => EmuEnabled.Contains(x.Console) && (ck == "pad" || x.Console == ck) && (NormName(x.Title) == nn || (x.Game != null && NormName(x.Game.Name) == nn)));
                 if (ee != null)
                 {
+                    // d'abord la fiche de la collection de la console (PCSX2 / DuckStation) : c'est celle que la bibliothèque affiche, avec sa jaquette
+                    var ecol = colStore.Collections.FirstOrDefault(k => PlatformIcons.KeyOf(k.Name) == ee.Console);
+                    if (ecol != null)
+                    {
+                        var cids = ecol.Games.Where(x => NormName(x.Name) == nn).Select(x => x.Id).ToHashSet();
+                        Game cg = null;
+                        lock (lib.Lock) cg = lib.Games.Values.FirstOrDefault(x => cids.Contains(x.Id));
+                        cg ??= ecol.Games.FirstOrDefault(x => NormName(x.Name) == nn);
+                        if (cg != null) { lock (achMap) achMap[key] = cg; return cg; }
+                    }
                     Game eg = ee.Game;
                     if (eg == null) { var lid = LocalId(ee.Title + "|" + ee.Console).ToString(); lock (lib.Lock) lib.Games.TryGetValue(lid, out eg); }
                     if (eg != null) { lock (lib.Lock) if (lib.Games.TryGetValue(eg.Id.ToString(), out var inLib2)) eg = inLib2; lock (achMap) achMap[key] = eg; return eg; }
