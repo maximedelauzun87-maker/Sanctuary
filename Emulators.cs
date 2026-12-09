@@ -32,7 +32,7 @@ public static class Emulators
         new("ps1", "PS1", "PlayStation 1 (DuckStation)", "7", new[] { "duckstation-qt-x64-ReleaseLTCG.exe", "duckstation-qt-x64-ReleaseLTCG-SSE2.exe", "duckstation-nogui-x64-ReleaseLTCG.exe", "duckstation-qt.exe" },
             new[] { ".cue", ".chd", ".pbp", ".ecm", ".m3u" }, p => new[] { "-batch", "-fullscreen", "--", p }),
         new("ps2", "PS2", "PlayStation 2 (PCSX2)", "8", new[] { "pcsx2-qt.exe", "pcsx2-qtx64-avx2.exe", "pcsx2-qtx64.exe", "pcsx2.exe" },
-            new[] { ".iso", ".chd", ".cso", ".gz", ".mdf" }, p => new[] { "-batch", "-fullscreen", "--", p }),
+            new[] { ".iso", ".chd", ".cso", ".gz", ".mdf", ".zso", ".img", ".bin" }, p => new[] { "-batch", "-fullscreen", "--", p }),
         new("psp", "PSP", "PSP (PPSSPP)", "38", new[] { "PPSSPPWindows64.exe", "PPSSPPWindows.exe", "PPSSPPSDL.exe" },
             new[] { ".iso", ".cso", ".pbp" }, p => new[] { p, "--fullscreen" }),
         new("snes", "SNES", "Super Nintendo (Snes9x)", "19", new[] { "snes9x-x64.exe", "snes9x.exe", "bsnes.exe", "Mesen.exe", "higan.exe" },

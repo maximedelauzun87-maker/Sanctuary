@@ -272,6 +272,9 @@ public partial class MainWindow
         if (!OtherEmulators || emuBusy) return; emuBusy = true;
         try
         {
+            // dossiers habituels : tout ce qui est dans F:\Emulation\PS2 est un jeu PCSX2, tout ce qui est dans F:\Emulation\PS1 un jeu DuckStation
+            foreach (var (k0, d0) in new[] { ("ps2", @"F:\Emulation\PS2"), ("ps1", @"F:\Emulation\PS1") })
+                if (!cfg.RomDirs.TryGetValue(k0, out var cur0) || !Directory.Exists(cur0)) { if (Directory.Exists(d0)) { cfg.RomDirs[k0] = d0; cfg.Save(); } }
             var root = Emulators.RomRoot(cfg.RomRoot);
             if (root.Length == 0) return;
             var ps3 = Rpcs3Library.IsoFolder(cfg.Rpcs3IsoPath);
@@ -374,7 +377,13 @@ public partial class MainWindow
                 {
                     var keep = games.Select(g => g.Id).ToHashSet(); var names = games.Select(g => NormName(g.Name)).ToHashSet();
                     if (!backedUp) { BackupUserData(); backedUp = true; }
-                    c.Games.RemoveAll(x => !keep.Contains(x.Id));          // la collection = exactement les ROM du dossier (rien d'autre)
+                    // seuls les jeux ajoutés par le scan sont retirés quand leur ROM disparaît : ceux que tu ajoutes à la main restent
+                    var syncF = Path.Combine(Paths.Data, "emu_synced_" + def.Key + ".txt");
+                    HashSet<int> prev = null;
+                    try { if (File.Exists(syncF)) prev = File.ReadAllLines(syncF).Select(l => int.TryParse(l, out var iv) ? iv : 0).Where(iv => iv != 0).ToHashSet(); } catch { }
+                    bool strict = cfg.RomDirs.TryGetValue(def.Key, out var sdir) && Directory.Exists(sdir);          // dossier de ROM choisi pour cette console : la collection en est le reflet exact
+                    c.Games.RemoveAll(x => !keep.Contains(x.Id) && (strict || prev == null || prev.Contains(x.Id)));
+                    try { File.WriteAllLines(syncF, keep.Select(i => i.ToString())); } catch { }
                     BulkAddToCollection(c, games);
                 }
                 // jeux émulés détectés : classés tout de suite dans « Pas joué » (sauf ceux que tu as retirés à la main)
@@ -382,7 +391,7 @@ public partial class MainWindow
                 {
                     bool added = false;
                     lock (lib.Lock)
-                        foreach (var g in games)
+                        foreach (var g in games.Concat(c?.Games ?? new List<Game>()).GroupBy(x0 => x0.Id).Select(x0 => x0.First()).ToList())          // aussi les jeux ajoutés à la main à la collection
                         {
                             if (lib.Tombstones.Contains(g.Id)) { LogAdd($"Émulation : « {g.Name} » ({def.Key.ToUpperInvariant()}) est dans la liste des jeux retirés à la main : non affiché."); continue; }
                             if (!lib.Games.TryGetValue(g.Id.ToString(), out var le)) { le = g.CloneForLibrary(); le.Status = "owned"; le.Added = le.Added > 0 ? le.Added : Fr.Now; le.Dirty = true; lib.Games[g.Id.ToString()] = le; added = true; }

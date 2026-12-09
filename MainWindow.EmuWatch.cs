@@ -22,7 +22,7 @@ public partial class MainWindow
         {
             if (!OtherEmulators) return;
             RebuildEmuWatchers();
-            EmuWatchKick();          // un premier passage au démarrage
+            _ = Task.Run(async () => { try { await EmuScanAsync(); LogAdd("Surveillance ROM : scan au démarrage terminé"); } catch (Exception ex) { LogAdd("Surveillance ROM : " + ex.Message); } });          // scan complet dès le démarrage
             _ = EmuWatchLoopAsync();
         }
         catch (Exception ex) { LogAdd("Surveillance ROM : " + ex.Message); }
