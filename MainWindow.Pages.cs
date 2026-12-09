@@ -209,7 +209,7 @@ public partial class MainWindow
     internal static string EmuLogoName(string console)
     {
         var c = (console ?? "").Trim().ToLowerInvariant();
-        return c switch { "ps1" => "DuckStation", "ps2" => "PCSX2", "ps3" => "RPCS3", _ => (console ?? "").ToUpperInvariant() };
+        return c switch { "ps1" => "PlayStation 1", "ps2" => "PCSX2", "ps3" => "RPCS3", _ => (console ?? "").ToUpperInvariant() };
     }
 
     /// <summary>Nom affiché d'une collection d'émulation, sous le nom de son émulateur : « DuckStation » (PS1), « PCSX2 » (PS2).</summary>
