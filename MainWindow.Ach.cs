@@ -330,6 +330,23 @@ public partial class MainWindow
     {
         var key = AchKey(a);
         achMap ??= Json.Read<Dictionary<string, Game>>(AchMapFile) ?? new Dictionary<string, Game>();
+        // jeu émulé (RetroAchievements PS1 / PS2) : c'est la fiche du jeu détecté dans le dossier de ROM, pas un homonyme plus récent (« God of War » 2005, pas 2018)
+        try
+        {
+            if (a.Source == "ra")
+            {
+                var ck = PlatformIcons.KeyOf(a.Detail ?? "");
+                var nn = NormName(a.Name);
+                var ee = emuCache.Entries.FirstOrDefault(x => EmuEnabled.Contains(x.Console) && (ck == "pad" || x.Console == ck) && (NormName(x.Title) == nn || (x.Game != null && NormName(x.Game.Name) == nn)));
+                if (ee != null)
+                {
+                    Game eg = ee.Game;
+                    if (eg == null) { var lid = LocalId(ee.Title + "|" + ee.Console).ToString(); lock (lib.Lock) lib.Games.TryGetValue(lid, out eg); }
+                    if (eg != null) { lock (lib.Lock) if (lib.Games.TryGetValue(eg.Id.ToString(), out var inLib2)) eg = inLib2; lock (achMap) achMap[key] = eg; return eg; }
+                }
+            }
+        }
+        catch { }
         lock (achMap) if (achMap.TryGetValue(key, out var cached) && cached != null)
         {
             // si le jeu est dans la bibliothèque, on reprend l'objet de la bibliothèque (jaquette déjà chargée, statut à jour)
