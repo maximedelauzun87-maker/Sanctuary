@@ -1029,6 +1029,11 @@ public partial class MainWindow : Window
                 if (colIdsCache.TryGetValue(name, out var set)) return set;
                 var c = colStore.Collections.FirstOrDefault(x => x.Shown == name || x.Name == name);
                 set = c?.Games.Select(x => x.Id).ToHashSet();
+                if (c != null && set != null && FamilyOf(c.Name) == "Émulation")          // collection d'émulation : les jeux de la bibliothèque de même nom comptent aussi (fiche IGDB d'un autre numéro)
+                {
+                    var nm = c.Games.Select(x => NormName(x.Name)).Where(x => x.Length > 2).ToHashSet();
+                    lock (lib.Lock) foreach (var lg in lib.Games.Values) if (nm.Contains(NormName(lg.Name))) set.Add(lg.Id);
+                }
                 colIdsCache[name] = set;
                 return set;
             };
