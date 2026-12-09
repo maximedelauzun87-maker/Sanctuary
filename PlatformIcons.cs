@@ -125,6 +125,15 @@ public static class PlatformIcons
         if (key == "xboxpc") return Create("Xbox", size, fill);          // Xbox PC : le logo Xbox
         if (key == "ra") return RaLogo(size, fill);
         if (key == "rpcs3") return Rpcs3Logo(size, fill);
+        if (key == "duckstation")          // logo (canard) embarqué dans l'application : plus de pastille « DS » hors ligne
+        {
+            try
+            {
+                var bd = new System.Windows.Media.Imaging.BitmapImage(new Uri("pack://application:,,,/logos/duckstation.png"));
+                return new System.Windows.Controls.Image { Source = bd, Width = size, Height = size, Stretch = Stretch.Uniform, Margin = new Thickness(0, 0, 6, 0), VerticalAlignment = VerticalAlignment.Center };
+            }
+            catch { }
+        }
         if (key == "duckstation") return WebLogo("duckstation_logo.ico", "DS", size, fill, "https://raw.githubusercontent.com/stenzek/duckstation/master/scripts/packaging/org.duckstation.DuckStation.png", "https://www.duckstation.org/favicon.ico");
         if (key == "pcsx2") return WebLogo("pcsx2_logo.ico", "PCSX2", size, fill, "https://raw.githubusercontent.com/PCSX2/pcsx2/master/pcsx2-qt/resources/icons/AppIcon64.png", "https://pcsx2.net/favicon.ico");
         if (key is "ps1" or "ps2" or "ps3" or "ps4" or "ps5" or "psp")

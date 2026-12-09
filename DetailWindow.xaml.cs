@@ -232,7 +232,7 @@ public partial class DetailWindow : Window
     void AddEmuButton()
     {
         if (emuBtn) return; emuBtn = true;
-        var e = main.EmuEntryOf(game); var lbl = Emulators.Of(e.Console)?.Label ?? "émulateur";
+        var e = main.EmuEntryOf(game); var lbl = e.Console is "ps1" or "ps2" or "ps3" ? MainWindow.EmuLogoName(e.Console) : (Emulators.Of(e.Console)?.Label ?? "émulateur");          // « DuckStation », « PCSX2 » (pas « PlayStation 1 (DuckStation) », coupé)
         var emuBtnCtl = MakeStoreButton(new LaunchOption { Store = "RPCS3" }, "JOUER", "VIA " + lbl.ToUpperInvariant(), () =>
         {
             var err = main.LaunchEmu(game);
