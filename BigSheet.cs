@@ -17,7 +17,7 @@ public class BigSheet : Grid
     readonly Action close;
     readonly ScrollViewer scroll = new() { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
     readonly StackPanel body = new() { Margin = new Thickness(0, 0, 30, 40) };
-    readonly StackPanel launchRow = new() { Orientation = Orientation.Vertical, Margin = new Thickness(0, 18, 0, 0) };
+    readonly StackPanel launchRow = new() { Orientation = Orientation.Vertical, Margin = new Thickness(0, 18, 0, 0), HorizontalAlignment = HorizontalAlignment.Center };
     readonly TextBlock info = new() { FontSize = 15, Foreground = new SolidColorBrush(Color.FromRgb(200, 205, 222)), TextWrapping = TextWrapping.Wrap, LineHeight = 24 };
     readonly TextBlock desc = new() { FontSize = 16, Foreground = new SolidColorBrush(Color.FromRgb(225, 228, 238)), TextWrapping = TextWrapping.Wrap, LineHeight = 25, Text = "Chargement de la description…" };
     readonly StackPanel achBox = new();
@@ -61,7 +61,6 @@ public class BigSheet : Grid
         left.Children.Add(new Border { CornerRadius = new CornerRadius(16), ClipToBounds = true, Child = img, Background = Brushes.Black, HorizontalAlignment = HorizontalAlignment.Left,
             BorderBrush = new SolidColorBrush(Color.FromArgb(0x90, accent.R, accent.G, accent.B)), BorderThickness = new Thickness(2),
             Effect = new DropShadowEffect { Color = accent, BlurRadius = 40, ShadowDepth = 0, Opacity = 0.6 } });
-        left.Children.Add(new TextBlock { Text = "PLATEFORMES", FontSize = 13, FontWeight = FontWeights.Bold, Foreground = Muted, Margin = new Thickness(2, 22, 0, 6) });
         BuildLaunchers();
         left.Children.Add(launchRow);
         // informations : temps de jeu (avec ses sources) puis développeur, éditeur, sortie, note, genres, plateformes
@@ -190,11 +189,11 @@ public class BigSheet : Grid
         foreach (var (store, name, run) in list)
         {
             launchers.Add(install ? run : () => { main.MarkPlayed(game); run(); });
-            var row = new StackPanel { Orientation = Orientation.Horizontal };
+            var row = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center };
             var logo = PlatformIcons.Create(store, 26, Brushes.White); logo.Margin = new Thickness(0, 0, 12, 0); logo.VerticalAlignment = VerticalAlignment.Center;
             row.Children.Add(logo);
             row.Children.Add(new TextBlock { Text = (install ? "INSTALLER via " : "JOUER via ") + name, FontSize = 16, FontWeight = FontWeights.Bold, VerticalAlignment = VerticalAlignment.Center });
-            var b = new Border { CornerRadius = new CornerRadius(26), Padding = new Thickness(20, 10, 20, 10), Margin = new Thickness(0, 0, 0, 10), Cursor = Cursors.Hand, Child = row, HorizontalAlignment = HorizontalAlignment.Left,
+            var b = new Border { CornerRadius = new CornerRadius(26), Padding = new Thickness(20, 10, 20, 10), Margin = new Thickness(0, 0, 0, 10), Cursor = Cursors.Hand, Child = row, HorizontalAlignment = HorizontalAlignment.Stretch,
                 Background = launchers.Count == 1
                     ? new LinearGradientBrush(accent, Color.FromRgb((byte)(accent.R * 0.5), (byte)(accent.G * 0.5), (byte)(accent.B * 0.5)), 0)
                     : new SolidColorBrush(Color.FromArgb(0x50, 255, 255, 255)),
