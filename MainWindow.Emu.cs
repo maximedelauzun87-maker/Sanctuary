@@ -369,10 +369,15 @@ public partial class MainWindow
                     lock (lib.Lock)
                         foreach (var g in games)
                         {
-                            if (lib.Tombstones.Contains(g.Id)) continue;
+                            if (lib.Tombstones.Contains(g.Id)) { LogAdd($"Émulation : « {g.Name} » ({def.Key.ToUpperInvariant()}) est dans la liste des jeux retirés à la main : non affiché."); continue; }
                             if (!lib.Games.TryGetValue(g.Id.ToString(), out var le)) { le = g.CloneForLibrary(); le.Status = "owned"; le.Added = le.Added > 0 ? le.Added : Fr.Now; le.Dirty = true; lib.Games[g.Id.ToString()] = le; added = true; }
-                            else if (string.IsNullOrEmpty(le.Status)) { le.Status = "owned"; le.Dirty = true; added = true; }
+                            else if (string.IsNullOrEmpty(le.Status) || le.Status == "toplay") { if (le.Status == "toplay") LogAdd($"Émulation : « {g.Name} » était en liste de souhaits alors que la ROM est là → « Pas joué »."); le.Status = "owned"; le.Dirty = true; added = true; }          // une ROM présente = le jeu est à moi (sinon il restait caché hors de « Ma collection »)
                         }
+                    foreach (var g in games)
+                    {
+                        Game lg2; lock (lib.Lock) lib.Games.TryGetValue(g.Id.ToString(), out lg2);
+                        if (lg2 != null && lg2.Hidden) LogAdd($"Émulation : « {g.Name} » ({def.Key.ToUpperInvariant()}) est masqué (dans « Masqués »).");
+                    }
                     if (added) lib.Save();
                 }
                 catch (Exception ex) { LogAdd("Émulation (Pas joué) : " + ex.Message); }
