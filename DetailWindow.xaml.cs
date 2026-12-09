@@ -816,7 +816,7 @@ public partial class DetailWindow : Window
         {
             CollSummary.Children.Clear();
             var text = (Brush)FindResource("TextBrush"); var muted = (Brush)FindResource("MutedBrush");
-            var mine = main.CollectionsData.Collections.Where(c => c.Games.Any(x => x.Id == game.Id)).OrderBy(c => c.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
+            var gn = MainWindow.NormName(game.Name); var mine = main.CollectionsData.Collections.Where(c => c.Games.Any(x => x.Id == game.Id) || (MainWindow.FamilyOf(c.Name) == "Émulation" && gn.Length > 2 && c.Games.Any(x => MainWindow.NormName(x.Name) == gn))).OrderBy(c => c.Name, StringComparer.CurrentCultureIgnoreCase).ToList();          // collection d'émulation reconnue aussi par le nom du jeu (fiche IGDB d'un autre numéro)
             if (mine.Count == 0) { CollSummary.Children.Add(new TextBlock { Text = "Aucune plateforme choisie : clique sur « Modifier ».", Foreground = muted, FontSize = 13 }); return; }
             foreach (var c in mine)
             {
