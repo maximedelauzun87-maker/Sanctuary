@@ -120,13 +120,27 @@ public class Game : INotifyPropertyChanged
     public static Func<Game, bool> IsEmulated;
     bool _emuSeen;
     [JsonIgnore] public bool NotInstalled => !string.IsNullOrEmpty(Status) && LaunchVisibility == Visibility.Collapsed && IsPcGame && !Emulated;
-    bool Emulated { get { if (_emuSeen) return true; try { if (IsEmulated?.Invoke(this) == true) _emuSeen = true; } catch { } return _emuSeen; } }
+    long _emuAt;
+    /// <summary>Le résultat « non émulé » est gardé 20 s : la vérification parcourt toutes les ROM détectées et était refaite à chaque affichage de jaquette (saccades du défilement).</summary>
+    bool Emulated
+    {
+        get
+        {
+            if (_emuSeen) return true;
+            long now = Environment.TickCount64;
+            if (_emuAt != 0 && now - _emuAt < 20000) return false;
+            _emuAt = now;
+            try { if (IsEmulated?.Invoke(this) == true) _emuSeen = true; } catch { }
+            return _emuSeen;
+        }
+    }
+    static readonly System.Text.RegularExpressions.Regex PcRx = new(@"\bpc\b|windows|\bmac|linux|steam|epic|gog|ubisoft|\bea\b|origin|battle|xbox pc|amazon|stove", System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.Compiled);
     /// <summary>Jeu PC : plateforme PC / Windows / Steam / Epic…, ou jeu importé d'un launcher sans plateforme enregistrée.</summary>
     [JsonIgnore] bool IsPcGame
     {
         get
         {
-            static bool Pc(string p) => p != null && System.Text.RegularExpressions.Regex.IsMatch(p, @"\bpc\b|windows|\bmac|linux|steam|epic|gog|ubisoft|\bea\b|origin|battle|xbox pc|amazon|stove", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+            static bool Pc(string p) => p != null && PcRx.IsMatch(p);
             if ((Platforms ?? new()).Any(Pc) || (PlatKeys ?? new()).Any(Pc)) return true;
             return (Platforms == null || Platforms.Count == 0) && ((Slug ?? "").StartsWith("loc-") || SteamApp > 0);
         }
