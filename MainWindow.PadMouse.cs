@@ -16,7 +16,7 @@ public partial class MainWindow
     const uint MOUSEEVENTF_LEFTDOWN = 0x2, MOUSEEVENTF_LEFTUP = 0x4, MOUSEEVENTF_RIGHTDOWN = 0x8, MOUSEEVENTF_RIGHTUP = 0x10, MOUSEEVENTF_WHEEL = 0x800;
 
     readonly DispatcherTimer padMouseTimer = new() { Interval = TimeSpan.FromMilliseconds(6) };      // ~160 Hz : mouvement fluide
-    double padFx, padFy; ushort padMouseBtns; double padWheel;
+    double padFx, padFy; ushort padMouseBtns; double padWheel; double wiiPx = -1, wiiPy;
     readonly Stopwatch padClock = Stopwatch.StartNew();
     double padLastMs; int padIdle;
 
@@ -121,6 +121,25 @@ public partial class MainWindow
             XPadState st = default; bool found = false;
             for (uint u = 0; u < 4 && !found; u++) found = XInputState(u, out st) == 0;
             if (!found && ShieldBridge.TryGetState(out var shb, out var shlt, out var shrt, out var shlx, out var shly, out var shrx, out var shry)) { st = default; st.Buttons = shb; st.LT = shlt; st.RT = shrt; st.LX = shlx; st.LY = shly; st.RX = shrx; st.RY = shry; found = true; }      // SHIELD lue directement
+            bool wiiDesk = false, wiiPtr = false;
+            if (!found && WiimotePad.TryGetDesk(out var wdb, out var wlx, out var wly))          // Wiimote (+ Nunchuk) : pointeur infrarouge, ou stick du Nunchuk
+            {
+                st = default; found = true; wiiDesk = true;
+                ushort wb2 = (ushort)(wdb & 0x1000);          // A / Z = clic gauche
+                if ((wdb & 0x2000) != 0) wb2 |= 0x4000;          // B (gâchette) / C = clic droit
+                if ((wdb & 0x1) != 0) wb2 |= 0x1; if ((wdb & 0x2) != 0) wb2 |= 0x2;          // haut / bas de la croix = molette
+                st.Buttons = wb2; st.LX = wlx; st.LY = wly;
+                if (WiimotePad.TryPointer(out var pnx, out var pny))
+                {
+                    wiiPtr = true;
+                    double tx0 = pnx * GetSystemMetrics(0), ty0 = pny * GetSystemMetrics(1);
+                    if (wiiPx < 0) { wiiPx = tx0; wiiPy = ty0; }
+                    wiiPx += (tx0 - wiiPx) * 0.4; wiiPy += (ty0 - wiiPy) * 0.4;
+                    SetCursorPos((int)Math.Round(wiiPx), (int)Math.Round(wiiPy));
+                    st.LX = 0; st.LY = 0;
+                }
+            }
+            if (!wiiPtr) wiiPx = -1;
             if (!found) { padMouseBtns = 0; padIdle = 160; return; }
 
             // durée réelle écoulée : la vitesse du pointeur ne dépend plus des à-coups du timer

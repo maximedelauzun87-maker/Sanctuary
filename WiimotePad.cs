@@ -14,6 +14,15 @@ public static class WiimotePad
     static Thread th; static volatile bool stop;
     public static bool Connected => connected;
     static volatile bool nunchuk, zHeld, wiiA;
+    static volatile int deskBtns, stickRx = 128, stickRy = 128;
+    /// <summary>Pour piloter la souris de Windows : boutons sans la croix fictive du stick, et stick du Nunchuk analogique (±32767 façon XInput).</summary>
+    public static bool TryGetDesk(out ushort b, out short lx, out short ly)
+    {
+        b = (ushort)deskBtns; lx = ly = 0;
+        if (!connected) return false;
+        if (nunchuk) { lx = (short)Math.Clamp((stickRx - 128) * 256, -32767, 32767); ly = (short)Math.Clamp((stickRy - 128) * 256, -32767, 32767); }
+        return true;
+    }
     /// <summary>Un Nunchuk est branché sur la Wiimote.</summary>
     public static bool Nunchuk => connected && nunchuk;
     /// <summary>Bouton Z du Nunchuk enfoncé (compte comme A).</summary>
@@ -119,11 +128,14 @@ public static class WiimotePad
                         if (buf[0] == 0x37 && n >= 22 && nunchuk)          // Nunchuk : stick = croix, Z = A, C = B
                         {
                             int sx = buf[16], sy = buf[17], nb = buf[21];
-                            if (sx < 70) m |= Left; else if (sx > 186) m |= Right;
-                            if (sy > 186) m |= Up; else if (sy < 70) m |= Down;
+                            stickRx = sx; stickRy = sy;
                             if ((nb & 0x01) == 0) { m |= BtnA; z = true; }
                             if ((nb & 0x02) == 0) m |= BtnB;
+                            deskBtns = m;
+                            if (sx < 70) m |= Left; else if (sx > 186) m |= Right;
+                            if (sy > 186) m |= Up; else if (sy < 70) m |= Down;
                         }
+                        else { deskBtns = m; stickRx = stickRy = 128; }
                         zHeld = z; buttons = m; home = (b2 & 0x80) != 0;
                         if (buf[0] == 0x37 && n >= 16)          // IR basic : 2 points par 5 octets (x, y sur 10 bits)
                         {
