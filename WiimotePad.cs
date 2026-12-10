@@ -13,6 +13,23 @@ public static class WiimotePad
     static volatile int buttons; static volatile bool home, connected;
     static Thread th; static volatile bool stop;
     public static bool Connected => connected;
+    static volatile bool nunchuk, zHeld, wiiA;
+    /// <summary>Un Nunchuk est branché sur la Wiimote.</summary>
+    public static bool Nunchuk => connected && nunchuk;
+    /// <summary>Bouton Z du Nunchuk enfoncé (compte comme A).</summary>
+    public static bool ZHeld => zHeld;
+    /// <summary>Bouton A de la Wiimote elle-même (clic du pointeur).</summary>
+    public static bool WiimoteA => wiiA;
+
+    static void InitExtension(SafeFileHandle h)
+    {
+        try
+        {
+            WriteMem(h, 0xA400F0, 0x55); WriteMem(h, 0xA400FB, 0x00);          // extension non chiffrée
+            var m = new byte[22]; m[0] = 0x12; m[1] = 0x04; m[2] = 0x37; HidD_SetOutputReport(h, m, 22);
+        }
+        catch { }
+    }
 
     // pointeur infrarouge (barre de capteur) : position normalisée 0..1 à l'écran, valable ~0,5 s après la dernière détection
     static volatile int ptrX = -1, ptrY = -1; static long ptrTick;
@@ -41,9 +58,10 @@ public static class WiimotePad
             WriteMem(h, 0xB00030, 0x01);
             WriteMem(h, 0xB00000, 0x02, 0x00, 0x00, 0x71, 0x01, 0x00, 0xAA, 0x00, 0x64);
             WriteMem(h, 0xB0001A, 0x63, 0x03);
-            WriteMem(h, 0xB00033, 0x03);
+            WriteMem(h, 0xB00033, 0x01);          // IR « basic » : 10 octets, laisse la place aux 6 octets du Nunchuk
             WriteMem(h, 0xB00030, 0x08);
-            var m = new byte[22]; m[0] = 0x12; m[1] = 0x04; m[2] = 0x33; HidD_SetOutputReport(h, m, 22);       // rapports continus, mode 0x33
+            var m = new byte[22]; m[0] = 0x12; m[1] = 0x04; m[2] = 0x37; HidD_SetOutputReport(h, m, 22);       // rapports continus : boutons + accéléromètre + IR + extension (Nunchuk)
+            var st = new byte[22]; st[0] = 0x15; HidD_SetOutputReport(h, st, 22);       // état : une extension est-elle branchée ?
         }
         catch { }
     }
@@ -85,25 +103,40 @@ public static class WiimotePad
                 {
                     int n = fs.Read(buf, 0, 22);               // bloquant : un rapport à chaque changement de bouton
                     if (n < 3) break;
+                    if (buf[0] == 0x20 && n >= 4)          // état : extension branchée / retirée
+                    {
+                        bool ext = (buf[3] & 0x02) != 0;
+                        if (ext != nunchuk) { nunchuk = ext; if (ext) InitExtension(h); else { var mm = new byte[22]; mm[0] = 0x12; mm[1] = 0x04; mm[2] = 0x37; HidD_SetOutputReport(h, mm, 22); } }
+                        continue;
+                    }
                     if (buf[0] >= 0x30 && buf[0] <= 0x3F)
                     {
                         byte b1 = buf[1], b2 = buf[2]; int m = 0;
                         if ((b1 & 0x08) != 0) m |= Up; if ((b1 & 0x04) != 0) m |= Down; if ((b1 & 0x01) != 0) m |= Left; if ((b1 & 0x02) != 0) m |= Right;
                         if ((b1 & 0x10) != 0) m |= Menu; if ((b2 & 0x10) != 0) m |= View;
                         if ((b2 & 0x08) != 0) m |= BtnA; if ((b2 & 0x04) != 0) m |= BtnB; if ((b2 & 0x02) != 0) m |= BtnX; if ((b2 & 0x01) != 0) m |= BtnY;
-                        buttons = m; home = (b2 & 0x80) != 0;
-                        if (buf[0] == 0x33 && n >= 18)          // 4 points infrarouges de 3 octets : x (10 bits), y (10 bits), taille
+                        wiiA = (b2 & 0x08) != 0; bool z = false;
+                        if (buf[0] == 0x37 && n >= 22 && nunchuk)          // Nunchuk : stick = croix, Z = A, C = B
                         {
-                            double sx = 0, sy = 0; int cnt = 0;
-                            for (int d = 0; d < 4 && cnt < 2; d++)
+                            int sx = buf[16], sy = buf[17], nb = buf[21];
+                            if (sx < 70) m |= Left; else if (sx > 186) m |= Right;
+                            if (sy > 186) m |= Up; else if (sy < 70) m |= Down;
+                            if ((nb & 0x01) == 0) { m |= BtnA; z = true; }
+                            if ((nb & 0x02) == 0) m |= BtnB;
+                        }
+                        zHeld = z; buttons = m; home = (b2 & 0x80) != 0;
+                        if (buf[0] == 0x37 && n >= 16)          // IR basic : 2 points par 5 octets (x, y sur 10 bits)
+                        {
+                            double px = 0, py = 0; int cnt = 0;
+                            for (int g = 0; g < 2; g++)
                             {
-                                int o = 6 + d * 3; int x = buf[o] | ((buf[o + 2] >> 4) & 3) << 8, y = buf[o + 1] | ((buf[o + 2] >> 6) & 3) << 8;
-                                if (x >= 1023 && y >= 1023) continue;
-                                sx += x; sy += y; cnt++;
+                                int o = 6 + g * 5; int hi = buf[o + 2];
+                                (int x, int y)[] pts = { (buf[o] | ((hi >> 4) & 3) << 8, buf[o + 1] | ((hi >> 6) & 3) << 8), (buf[o + 3] | (hi & 3) << 8, buf[o + 4] | ((hi >> 2) & 3) << 8) };
+                                foreach (var (x, y) in pts) { if (x >= 1023 && y >= 1023) continue; if (cnt < 2) { px += x; py += y; cnt++; } }
                             }
                             if (cnt > 0)
                             {
-                                double nxx = Math.Clamp(1 - sx / cnt / 1023.0, 0, 1), nyy = Math.Clamp(sy / cnt / 767.0, 0, 1);
+                                double nxx = Math.Clamp(1 - px / cnt / 1023.0, 0, 1), nyy = Math.Clamp(py / cnt / 767.0, 0, 1);
                                 ptrX = (int)(nxx * 1000); ptrY = (int)(nyy * 1000); Interlocked.Exchange(ref ptrTick, Environment.TickCount64);
                             }
                         }
@@ -111,7 +144,7 @@ public static class WiimotePad
                 }
             }
             catch { }
-            finally { connected = false; buttons = 0; home = false; try { h?.Dispose(); } catch { } }
+            finally { connected = false; buttons = 0; home = false; nunchuk = false; zHeld = false; wiiA = false; try { h?.Dispose(); } catch { } }
             Thread.Sleep(2000);
         }
     }

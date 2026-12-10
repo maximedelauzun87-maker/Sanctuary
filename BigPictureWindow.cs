@@ -19,20 +19,45 @@ public partial class BigPictureWindow : Window
     [DllImport("user32.dll")] static extern bool SetCursorPos(int x, int y);
     [DllImport("user32.dll")] static extern void mouse_event(uint flags, int dx, int dy, int data, UIntPtr extra);
     readonly DispatcherTimer wiiPtr = new() { Interval = TimeSpan.FromMilliseconds(12) };
-    double wiiSx = -1, wiiSy; bool wiiAWas;
+    double wiiSx = -1, wiiSy; bool wiiAWas; bool wiiUsed; string wiiSig = "";
+
+    /// <summary>Wiimote : − et + deviennent LB / RB (catégories) ; le reste garde la correspondance habituelle (croix, A, B, 1 = X, 2 = Y).</summary>
+    static ushort WiiToBig(ushort b)
+    {
+        ushort r = (ushort)(b & ~0x30);
+        if ((b & 0x20) != 0) r |= 0x0100;          // − → LB
+        if ((b & 0x10) != 0) r |= 0x0200;          // + → RB
+        return r;
+    }
+
+    /// <summary>Boutons en bas d'écran quand une Wiimote (avec ou sans Nunchuk) est connectée.</summary>
+    void BuildWiiHints()
+    {
+        hints.Children.Clear();
+        bool nun = WiimotePad.Nunchuk;
+        XHint(nun ? "A / Z" : "A", Color.FromRgb(16, 185, 70), "Valider");
+        XHint(nun ? "B / C" : "B", Color.FromRgb(239, 68, 68), "Retour");
+        XHint("1", Color.FromRgb(59, 130, 246), "Son");
+        XHint("2", Color.FromRgb(250, 204, 21), "Éditer les métadonnées");
+        XHint("−", null, "◀ Catégorie"); XHint("+", null, "Catégorie ▶");
+        XHint(nun ? "Stick / ✚" : "✚", null, "Naviguer");
+        XHint("🎯", null, "Viser l'écran : curseur, A = clic");
+        XHint("⌂", null, "Fermer le Big Picture");
+    }
 
     void WiimotePointerStep()
     {
         try
         {
+            var sig = WiimotePad.Connected ? (WiimotePad.Nunchuk ? "wn" : "w") : "";
+            if (sig != wiiSig) { wiiSig = sig; if (sig != "") BuildWiiHints(); else BuildHints(padWas); }
             if (!IsActive || !IsVisible || main.GameRunningNow || !WiimotePad.TryPointer(out var nx, out var ny)) { wiiSx = -1; wiiAWas = false; return; }
             var target = PointToScreen(new Point(nx * ActualWidth, ny * ActualHeight));
             if (wiiSx < 0) { wiiSx = target.X; wiiSy = target.Y; }
             wiiSx += (target.X - wiiSx) * 0.4; wiiSy += (target.Y - wiiSy) * 0.4;          // lissage : la main tremble
             SetCursorPos((int)Math.Round(wiiSx), (int)Math.Round(wiiSy));
-            if (WiimotePad.TryGet(out var wb, out _))
             {
-                bool a = (wb & 0x1000) != 0;
+                bool a = WiimotePad.WiimoteA;
                 if (a && !wiiAWas) mouse_event(0x2, 0, 0, 0, UIntPtr.Zero);          // bouton gauche enfoncé
                 if (!a && wiiAWas) mouse_event(0x4, 0, 0, 0, UIntPtr.Zero);
                 wiiAWas = a;
@@ -339,6 +364,7 @@ public partial class BigPictureWindow : Window
 
     void BuildHints(bool pad)
     {
+        if (wiiSig != "") { BuildWiiHints(); return; }
         hints.Children.Clear();
         // boutons Xbox toujours affichés en bas, manette connectée ou non
         XHint("A", Color.FromRgb(16, 185, 70), "Afficher");
@@ -1742,7 +1768,7 @@ public partial class BigPictureWindow : Window
             if (!found && RawPad.TryGet(out var rb, out var rlx, out var rly, out var rrx, out var rry, out var rlt, out var rrt))      // manette HID moderne (NVIDIA SHIELD...)
             { st = default; st.Buttons = rb; st.LX = rlx; st.LY = rly; st.RX = rrx; st.RY = rry; st.LT = rlt; st.RT = rrt; found = true; }
             if (!found && ShieldBridge.TryGetState(out var sb, out var slt, out var srt, out var slx, out var sly, out var srx, out var sry)) { st = default; st.Buttons = sb; st.LT = slt; st.RT = srt; st.LX = slx; st.LY = sly; st.RX = srx; st.RY = sry; found = true; }      // manette SHIELD lue directement (sans ViGEmBus)
-            if (!found && WiimotePad.TryGet(out var wb, out _)) { if (WiimotePad.PointerActive) wb = (ushort)(wb & ~0x1000); st = default; st.Buttons = wb; found = true; }          // pointeur actif : A sert de clic (WiimotePointerStep), pas de validation en double      // Wiimote (Bluetooth)      // manette « DirectInput » (génériques, sans-fil…) : convertie en boutons Xbox
+            if (!found && WiimotePad.TryGet(out var wb, out _)) { if (WiimotePad.PointerActive && !WiimotePad.ZHeld) wb = (ushort)(wb & ~0x1000); wiiUsed = true; wb = WiiToBig(wb); st = default; st.Buttons = wb; found = true; }          // pointeur actif : A sert de clic (WiimotePointerStep), pas de validation en double      // Wiimote (Bluetooth)      // manette « DirectInput » (génériques, sans-fil…) : convertie en boutons Xbox
             if (found != padWas)
             {
                 padWas = found;
