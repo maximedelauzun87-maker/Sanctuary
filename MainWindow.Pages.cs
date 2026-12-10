@@ -203,13 +203,13 @@ public partial class MainWindow
     static readonly string[] Families = { "PC", "Abonnement", "PlayStation", "Xbox", "Nintendo", "Rétro", "Autres", "Émulation", "Recompilation" };
     static int FamilyOrder(string f) => Array.IndexOf(Families, f);
     /// <summary>Collection d'émulation (RPCS3, PS1, PS2, PSP) : rangée avec PlayStation, mais ses jeux restent ceux de l'émulation détectée.</summary>
-    internal static bool IsEmuName(string name) => System.Text.RegularExpressions.Regex.IsMatch((name ?? "").ToLowerInvariant(), @"\brpcs3\b|émulat|emulat|\bps\s?[12]\b|playstation\s?[12]\b|^playstation$");
+    internal static bool IsEmuName(string name) => System.Text.RegularExpressions.Regex.IsMatch((name ?? "").ToLowerInvariant(), @"\brpcs3\b|émulat|emulat|\bps\s?[12]\b|playstation\s?[12]\b|^playstation$|^wii$|dolphin");
 
     /// <summary>Nom du logo à afficher sur le bouton JOUER d'un jeu émulé : celui de l'émulateur (PCSX2, DuckStation…).</summary>
     internal static string EmuLogoName(string console)
     {
         var c = (console ?? "").Trim().ToLowerInvariant();
-        return c switch { "ps1" => "PlayStation 1", "ps2" => "PCSX2", "ps3" => "RPCS3", _ => (console ?? "").ToUpperInvariant() };
+        return c switch { "ps1" => "PlayStation 1", "ps2" => "PCSX2", "ps3" => "RPCS3", "wii" => "Dolphin", _ => (console ?? "").ToUpperInvariant() };
     }
 
     /// <summary>Nom affiché d'une collection d'émulation, sous le nom de son émulateur : « DuckStation » (PS1), « PCSX2 » (PS2).</summary>
@@ -218,6 +218,7 @@ public partial class MainWindow
         var n = (shown ?? "").ToLowerInvariant();
         if (System.Text.RegularExpressions.Regex.IsMatch(n, @"\bps\s?1\b|playstation\s?1\b|^playstation$") && !n.Contains("duckstation")) return "DuckStation";
         if (System.Text.RegularExpressions.Regex.IsMatch(n, @"\bps\s?2\b|playstation\s?2\b") && !n.Contains("pcsx2")) return "PCSX2";
+        if (System.Text.RegularExpressions.Regex.IsMatch(n, @"^wii$|dolphin")) return "Dolphin";
         return shown;
     }
 

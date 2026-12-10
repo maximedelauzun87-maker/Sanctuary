@@ -162,7 +162,7 @@ public class BigSheet : Grid
             list.Add((st, st == "Rockstar" ? "Rockstar Games" : st == "Stove" ? "STOVE" : st, () => oo.Launch()));
         }
         if (main.Ps3EntryOf(game) != null && main.Rpcs3Ready) list.Add(("RPCS3", "RPCS3", () => { var err = main.LaunchPs3(game); if (err != null) main.SetStatusText("✖ " + err); }));
-        if (main.EmuEntryOf(game) is { } ee) list.Add((MainWindow.EmuLogoName(ee.Console), ee.Console.ToUpperInvariant(), () => { var err = main.LaunchEmu(game); if (err != null) main.SetStatusText("✖ " + err); }));
+        if (main.EmuEntryOf(game) is { } ee) list.Add((MainWindow.EmuLogoName(ee.Console), MainWindow.EmuLogoName(ee.Console), () => { var err = main.LaunchEmu(game); if (err != null) main.SetStatusText("✖ " + err); }));
         bool install = false;
         if (list.Count == 0 && game.SteamApp > 0 && !main.CollectionsData.Collections.Any(c => MainWindow.FamilyOf(c.Name) == "PC" && c.Name.Contains("Steam", StringComparison.OrdinalIgnoreCase) && c.Games.Any(x => x.Id == game.Id)))
         {

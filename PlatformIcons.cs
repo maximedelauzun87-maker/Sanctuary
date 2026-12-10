@@ -60,6 +60,7 @@ public static class PlatformIcons
         if (R(@"retroachievements|retro\s?achiev|^retro$")) return "ra";
         if (R(@"rpcs3")) return "rpcs3";
         if (R(@"duckstation")) return "duckstation";
+        if (R(@"dolphin")) return "dolphin";
         if (R(@"pcsx2")) return "pcsx2";
         if (R(@"playstation\s?(vita|portable)|\bps\s?vita\b|\bvita\b")) return "vita";
         if (R(@"\bpsp\b|playstation\s?portable")) return "psp";
@@ -125,11 +126,11 @@ public static class PlatformIcons
         if (key == "xboxpc") return Create("Xbox", size, fill);          // Xbox PC : le logo Xbox
         if (key == "ra") return RaLogo(size, fill);
         if (key == "rpcs3") return Rpcs3Logo(size, fill);
-        if (key == "duckstation")          // logo (canard) embarqué dans l'application : plus de pastille « DS » hors ligne
+        if (key == "duckstation" || key == "dolphin")          // logo (canard / dauphin) embarqué dans l'application : plus de pastille « DS » hors ligne
         {
             try
             {
-                var bd = new System.Windows.Media.Imaging.BitmapImage(new Uri("pack://application:,,,/logos/duckstation.png"));
+                var bd = new System.Windows.Media.Imaging.BitmapImage(new Uri("pack://application:,,,/logos/" + key + ".png"));
                 return new System.Windows.Controls.Image { Source = bd, Width = size, Height = size, Stretch = Stretch.Uniform, Margin = new Thickness(0, 0, 6, 0), VerticalAlignment = VerticalAlignment.Center };
             }
             catch { }

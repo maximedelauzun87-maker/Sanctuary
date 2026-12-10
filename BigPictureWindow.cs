@@ -15,6 +15,31 @@ namespace RAWGame;
 public partial class BigPictureWindow : Window
 {
     readonly MainWindow main;
+    // pointeur de la Wiimote (barre de capteur) : déplace le curseur Windows, A = clic
+    [DllImport("user32.dll")] static extern bool SetCursorPos(int x, int y);
+    [DllImport("user32.dll")] static extern void mouse_event(uint flags, int dx, int dy, int data, UIntPtr extra);
+    readonly DispatcherTimer wiiPtr = new() { Interval = TimeSpan.FromMilliseconds(12) };
+    double wiiSx = -1, wiiSy; bool wiiAWas;
+
+    void WiimotePointerStep()
+    {
+        try
+        {
+            if (!IsActive || !IsVisible || main.GameRunningNow || !WiimotePad.TryPointer(out var nx, out var ny)) { wiiSx = -1; wiiAWas = false; return; }
+            var target = PointToScreen(new Point(nx * ActualWidth, ny * ActualHeight));
+            if (wiiSx < 0) { wiiSx = target.X; wiiSy = target.Y; }
+            wiiSx += (target.X - wiiSx) * 0.4; wiiSy += (target.Y - wiiSy) * 0.4;          // lissage : la main tremble
+            SetCursorPos((int)Math.Round(wiiSx), (int)Math.Round(wiiSy));
+            if (WiimotePad.TryGet(out var wb, out _))
+            {
+                bool a = (wb & 0x1000) != 0;
+                if (a && !wiiAWas) mouse_event(0x2, 0, 0, 0, UIntPtr.Zero);          // bouton gauche enfoncé
+                if (!a && wiiAWas) mouse_event(0x4, 0, 0, 0, UIntPtr.Zero);
+                wiiAWas = a;
+            }
+        }
+        catch { }
+    }
     readonly ListBox shelf = new();
     readonly StackPanel tabsRow = new() { Orientation = Orientation.Horizontal };
     readonly TextBlock title = new(), clock = new(), empty = new(), counter = new(), sub = new();
@@ -287,9 +312,10 @@ public partial class BigPictureWindow : Window
             SelectTab(0);
             UpdateClock(); clockTimer.Tick += (_, _) => UpdateClock(); clockTimer.Start();
             pad.Tick += (_, _) => PollPad(); pad.Start(); PollPad();
+            wiiPtr.Tick += (_, _) => WiimotePointerStep(); wiiPtr.Start();
             Focus();
         };
-        Closed += (_, _) => { StopTrailer(); cursorTimer.Stop(); pad.Stop(); clockTimer.Stop(); CompositionTarget.Rendering -= ScrollStep; try { music?.Stop(); music?.Close(); } catch { } };
+        Closed += (_, _) => { StopTrailer(); cursorTimer.Stop(); pad.Stop(); wiiPtr.Stop(); clockTimer.Stop(); CompositionTarget.Rendering -= ScrollStep; try { music?.Stop(); music?.Close(); } catch { } };
     }
 
     /// <summary>Boutons Xbox en avant (A vert, B rouge, X bleu, Y jaune…) ; l'aide clavier s'affiche seulement si aucune manette n'est détectée.</summary>
@@ -1716,7 +1742,7 @@ public partial class BigPictureWindow : Window
             if (!found && RawPad.TryGet(out var rb, out var rlx, out var rly, out var rrx, out var rry, out var rlt, out var rrt))      // manette HID moderne (NVIDIA SHIELD...)
             { st = default; st.Buttons = rb; st.LX = rlx; st.LY = rly; st.RX = rrx; st.RY = rry; st.LT = rlt; st.RT = rrt; found = true; }
             if (!found && ShieldBridge.TryGetState(out var sb, out var slt, out var srt, out var slx, out var sly, out var srx, out var sry)) { st = default; st.Buttons = sb; st.LT = slt; st.RT = srt; st.LX = slx; st.LY = sly; st.RX = srx; st.RY = sry; found = true; }      // manette SHIELD lue directement (sans ViGEmBus)
-            if (!found && WiimotePad.TryGet(out var wb, out _)) { st = default; st.Buttons = wb; found = true; }      // Wiimote (Bluetooth)      // manette « DirectInput » (génériques, sans-fil…) : convertie en boutons Xbox
+            if (!found && WiimotePad.TryGet(out var wb, out _)) { if (WiimotePad.PointerActive) wb = (ushort)(wb & ~0x1000); st = default; st.Buttons = wb; found = true; }          // pointeur actif : A sert de clic (WiimotePointerStep), pas de validation en double      // Wiimote (Bluetooth)      // manette « DirectInput » (génériques, sans-fil…) : convertie en boutons Xbox
             if (found != padWas)
             {
                 padWas = found;
