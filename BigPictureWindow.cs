@@ -18,7 +18,7 @@ public partial class BigPictureWindow : Window
     // pointeur de la Wiimote (barre de capteur) : déplace le curseur Windows, A = clic
     [DllImport("user32.dll")] static extern bool SetCursorPos(int x, int y);
     [DllImport("user32.dll")] static extern void mouse_event(uint flags, int dx, int dy, int data, UIntPtr extra);
-    readonly DispatcherTimer wiiPtr = new() { Interval = TimeSpan.FromMilliseconds(12) };
+    readonly DispatcherTimer wiiPtr = new() { Interval = TimeSpan.FromMilliseconds(16) };
     double wiiSx = -1, wiiSy; bool wiiAWas; bool wiiUsed; string padKind = "";          // manette utilisée : xbox, generic, shield, wii, wiin
 
     /// <summary>Wiimote : − / + changent de groupe (PC ◀ ▶ Émulation), 1 / 2 changent de plateforme (LB / RB) ; croix, A, B inchangés.</summary>
@@ -404,8 +404,7 @@ public partial class BigPictureWindow : Window
         FrameworkElement icon;
         if (color is Color c)
             icon = new Border { Width = 30, Height = 30, CornerRadius = new CornerRadius(15), Background = new SolidColorBrush(c), Margin = new Thickness(0, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center,
-                Effect = new DropShadowEffect { Color = c, BlurRadius = 14, ShadowDepth = 0, Opacity = 0.6 },
-                Child = new TextBlock { Text = glyph, FontSize = 16, FontWeight = FontWeights.Black, Foreground = Brushes.Black, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center } };
+                                Child = new TextBlock { Text = glyph, FontSize = 16, FontWeight = FontWeights.Black, Foreground = Brushes.Black, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center } };
         else
             icon = new Border { MinWidth = 38, Height = 28, CornerRadius = new CornerRadius(14), Padding = new Thickness(8, 0, 8, 0), Margin = new Thickness(0, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center,
                 Background = new SolidColorBrush(Color.FromRgb(70, 76, 92)), BorderBrush = new SolidColorBrush(Color.FromRgb(150, 156, 175)), BorderThickness = new Thickness(1.5),

@@ -215,7 +215,10 @@
 
     <!-- Jaquette : image verticale, ou capture floutée + titre, avec note et bandeau de statut -->
     <DataTemplate x:Key="CoverTemplate">
-      <Grid Width="180" Height="270">
+      <Grid Width="180" Height="270" SnapsToDevicePixels="True">
+        <Grid.CacheMode>
+          <BitmapCache RenderAtScale="1.2" SnapsToDevicePixels="True"/>
+        </Grid.CacheMode>
         <Grid.Clip>
           <RectangleGeometry Rect="0,0,180,270" RadiusX="12" RadiusY="12"/>
         </Grid.Clip>
