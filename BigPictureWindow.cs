@@ -35,14 +35,16 @@ public partial class BigPictureWindow : Window
     {
         hints.Children.Clear();
         bool nun = WiimotePad.Nunchuk;
-        XHint(nun ? "A / Z" : "A", Color.FromRgb(16, 185, 70), "Valider");
-        XHint(nun ? "B / C" : "B", Color.FromRgb(239, 68, 68), "Retour");
+        HintRow(nun ? "WIIMOTE + NUNCHUK" : "WIIMOTE");
+        XHint(nun ? "A · Z" : "A", Color.FromRgb(16, 185, 70), "Valider");
+        XHint(nun ? "B · C" : "B", Color.FromRgb(239, 68, 68), "Retour");
         XHint("1", Color.FromRgb(59, 130, 246), "Son");
-        XHint("2", Color.FromRgb(250, 204, 21), "Éditer les métadonnées");
+        XHint("2", Color.FromRgb(250, 204, 21), "Éditer");
         XHint("−", null, "◀ Catégorie"); XHint("+", null, "Catégorie ▶");
-        XHint(nun ? "Stick / ✚" : "✚", null, "Naviguer");
-        XHint("🎯", null, "Viser l'écran : curseur, A = clic");
-        XHint("⌂", null, "Fermer le Big Picture");
+        XHint(nun ? "Stick" : "✚", null, "Naviguer");
+        XHint("🎯", null, "Viser = curseur · A = clic");
+        XHint("⌂", null, "Quitter");
+        HintRow("XBOX"); XboxHints();
     }
 
     void WiimotePointerStep()
@@ -50,7 +52,7 @@ public partial class BigPictureWindow : Window
         try
         {
             var sig = WiimotePad.Connected ? (WiimotePad.Nunchuk ? "wn" : "w") : "";
-            if (sig != wiiSig) { wiiSig = sig; if (sig != "") BuildWiiHints(); else BuildHints(padWas); }
+            if (sig != wiiSig) { wiiSig = sig; if (sig != "") { BuildWiiHints(); padStatus.Text = sig == "wn" ? "🎮  Wiimote + Nunchuk connectés" : "🎮  Wiimote connectée"; padStatus.Foreground = new SolidColorBrush(Color.FromRgb(90, 220, 140)); } else BuildHints(padWas); }
             if (!IsActive || !IsVisible || main.GameRunningNow || !WiimotePad.TryPointer(out var nx, out var ny)) { wiiSx = -1; wiiAWas = false; return; }
             var target = PointToScreen(new Point(nx * ActualWidth, ny * ActualHeight));
             if (wiiSx < 0) { wiiSx = target.X; wiiSy = target.Y; }
@@ -75,7 +77,18 @@ public partial class BigPictureWindow : Window
     readonly Image bgA = new(), bgB = new();
     readonly Grid bgHost = new();
     readonly Border tint = new();
-    readonly StackPanel hints = new() { Orientation = Orientation.Horizontal };
+    readonly StackPanel hints = new() { Orientation = Orientation.Vertical, VerticalAlignment = VerticalAlignment.Center };
+    WrapPanel hintRow;
+
+    /// <summary>Nouvelle ligne de boutons en bas d'écran, avec une étiquette (« XBOX », « WIIMOTE »…) si plusieurs manettes sont montrées.</summary>
+    void HintRow(string title)
+    {
+        hintRow = new WrapPanel { Margin = new Thickness(0, 2, 0, 2) };
+        if (!string.IsNullOrEmpty(title))
+            hintRow.Children.Add(new Border { CornerRadius = new CornerRadius(6), Padding = new Thickness(9, 3, 9, 3), Margin = new Thickness(0, 0, 14, 0), VerticalAlignment = VerticalAlignment.Center,
+                Background = new SolidColorBrush(Color.FromArgb(0x55, 124, 92, 255)), Child = new TextBlock { Text = title, FontSize = 11, FontWeight = FontWeights.Black, Foreground = Brushes.White } });
+        hints.Children.Add(hintRow);
+    }
     readonly List<(string Name, Func<List<Game>> Items)> tabs = new();
     readonly List<Border> tabChips = new();
     readonly SolidColorBrush accentBrush = new(Color.FromRgb(124, 92, 255));
@@ -366,6 +379,11 @@ public partial class BigPictureWindow : Window
     {
         if (wiiSig != "") { BuildWiiHints(); return; }
         hints.Children.Clear();
+        HintRow(null); XboxHints();
+    }
+
+    void XboxHints()
+    {
         // boutons Xbox toujours affichés en bas, manette connectée ou non
         XHint("A", Color.FromRgb(16, 185, 70), "Afficher");
         XHint("Y", Color.FromRgb(250, 204, 21), "Éditer les métadonnées");
@@ -386,8 +404,9 @@ public partial class BigPictureWindow : Window
             icon = new Border { MinWidth = 38, Height = 28, CornerRadius = new CornerRadius(14), Padding = new Thickness(8, 0, 8, 0), Margin = new Thickness(0, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center,
                 Background = new SolidColorBrush(Color.FromRgb(70, 76, 92)), BorderBrush = new SolidColorBrush(Color.FromRgb(150, 156, 175)), BorderThickness = new Thickness(1.5),
                 Child = new TextBlock { Text = glyph, FontSize = 13, FontWeight = FontWeights.Bold, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center } };
-        hints.Children.Add(icon);
-        hints.Children.Add(new TextBlock { Text = label, FontSize = 15, FontWeight = FontWeights.SemiBold, Foreground = new SolidColorBrush(Color.FromRgb(215, 219, 232)), Margin = new Thickness(0, 0, 26, 0), VerticalAlignment = VerticalAlignment.Center });
+        if (hintRow == null) HintRow(null);
+        hintRow.Children.Add(icon);
+        hintRow.Children.Add(new TextBlock { Text = label, FontSize = 15, FontWeight = FontWeights.SemiBold, Foreground = new SolidColorBrush(Color.FromRgb(215, 219, 232)), Margin = new Thickness(0, 0, 26, 0), VerticalAlignment = VerticalAlignment.Center });
     }
 
 
