@@ -249,8 +249,8 @@ public partial class BigPictureWindow : Window
         <Trigger Property='IsSelected' Value='True'>
           <Setter TargetName='Bd' Property='BorderBrush' Value='White'/>
           <Trigger.EnterActions><BeginStoryboard><Storyboard>
-            <DoubleAnimation Storyboard.TargetName='Bd' Storyboard.TargetProperty='(UIElement.RenderTransform).(ScaleTransform.ScaleX)' To='1.12' Duration='0:0:0.25'><DoubleAnimation.EasingFunction><CubicEase EasingMode='EaseOut'/></DoubleAnimation.EasingFunction></DoubleAnimation>
-            <DoubleAnimation Storyboard.TargetName='Bd' Storyboard.TargetProperty='(UIElement.RenderTransform).(ScaleTransform.ScaleY)' To='1.12' Duration='0:0:0.25'><DoubleAnimation.EasingFunction><CubicEase EasingMode='EaseOut'/></DoubleAnimation.EasingFunction></DoubleAnimation>
+            <DoubleAnimation Storyboard.TargetName='Bd' Storyboard.TargetProperty='(UIElement.RenderTransform).(ScaleTransform.ScaleX)' To='1.12' Duration='0:0:0.15'><DoubleAnimation.EasingFunction><CubicEase EasingMode='EaseOut'/></DoubleAnimation.EasingFunction></DoubleAnimation>
+            <DoubleAnimation Storyboard.TargetName='Bd' Storyboard.TargetProperty='(UIElement.RenderTransform).(ScaleTransform.ScaleY)' To='1.12' Duration='0:0:0.15'><DoubleAnimation.EasingFunction><CubicEase EasingMode='EaseOut'/></DoubleAnimation.EasingFunction></DoubleAnimation>
           </Storyboard></BeginStoryboard></Trigger.EnterActions>
           <Trigger.ExitActions><BeginStoryboard><Storyboard>
             <DoubleAnimation Storyboard.TargetName='Bd' Storyboard.TargetProperty='(UIElement.RenderTransform).(ScaleTransform.ScaleX)' To='1' Duration='0:0:0.2'/>
@@ -1133,7 +1133,7 @@ public partial class BigPictureWindow : Window
     {
         var sv = FindScroll(shelf);
         if (sv == null) { CompositionTarget.Rendering -= ScrollStep; scrolling = false; return; }
-        scrollCur += (scrollTarget - scrollCur) * 0.2;
+        scrollCur += (scrollTarget - scrollCur) * 0.34;
         if (Math.Abs(scrollTarget - scrollCur) < 0.5) { scrollCur = scrollTarget; CompositionTarget.Rendering -= ScrollStep; scrolling = false; }
         sv.ScrollToHorizontalOffset(scrollCur);
     }
@@ -1846,7 +1846,7 @@ public partial class BigPictureWindow : Window
                 return;
             }
             bool repeat = false;
-            if ((b & 0xC) != 0 && b == lastButtons) { holdTicks++; repeat = holdTicks > 7 && holdTicks % 2 == 0; } else holdTicks = 0;
+            if ((b & 0xC) != 0 && b == lastButtons) { holdTicks++; repeat = holdTicks > 5 && (holdTicks < 12 ? holdTicks % 2 == 0 : true); } else holdTicks = 0;          // maintenu : répétition de plus en plus rapide
             lastButtons = b;
             if ((b & 0x30) != 0 && (Math.Abs((int)st.RX) > 20000 || Math.Abs((int)st.RY) > 20000)) return;      // Menu + stick droit poussé : changement d'écran (géré par Sanctuary), rien d'autre ici
             if ((pressed & 0x20) != 0) { if (filterOn) CloseFilter(); ToggleSearch(); return; }          // Vue : rechercher
