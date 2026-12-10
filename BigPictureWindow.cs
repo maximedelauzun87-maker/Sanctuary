@@ -883,7 +883,7 @@ public partial class BigPictureWindow : Window
                 return Sorted(LibGames().Where(g => ids.Contains(g.Id)));
             }));
         }
-        foreach (var (cname, ckey) in new[] { ("PS1", "ps1"), ("PS2", "ps2"), ("PS3", "ps3") })
+        foreach (var (cname, ckey) in new[] { ("PS1", "ps1"), ("PS2", "ps2"), ("PS3", "ps3"), ("Wii", "wii") })
         {
             var k = ckey;
             tabs.Add((cname, () => Sorted(EmuGames().Where(g => main.EmuConsoleOf(g) == k))));
@@ -926,7 +926,7 @@ public partial class BigPictureWindow : Window
     readonly List<string> tabGroup = new();
     readonly List<(string Key, Border Chip)> groupChips = new();
     string bgGroup = "all";
-    static readonly HashSet<string> EmuTabNames = new() { "PS1", "PS2", "PS3" };
+    static readonly HashSet<string> EmuTabNames = new() { "PS1", "PS2", "PS3", "Wii" };
 
     void RefreshGroupUi()
     {
@@ -951,10 +951,10 @@ public partial class BigPictureWindow : Window
         var tb = new TextBlock { Text = name, FontSize = 18, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center };
         if (!PcStores.Contains(name) && !EmuTabNames.Contains(name)) return tb;
         // plateformes : le logo seul (le nom reste en infobulle) ; l'onglet PS3 montre le logo RPCS3
-        var logo = PlatformIcons.Create(name == "PS3" ? "RPCS3" : name == "PS2" ? "PCSX2" : name, 28, Brushes.White); logo.Margin = new Thickness(4, 0, 4, 0); logo.VerticalAlignment = VerticalAlignment.Center; logo.ToolTip = name;          // DuckStation : le logo PS1 devant le nom
+        var logo = PlatformIcons.Create(name == "PS3" ? "RPCS3" : name == "PS2" ? "PCSX2" : name == "Wii" ? "Dolphin" : name, 28, Brushes.White); logo.Margin = new Thickness(4, 0, 4, 0); logo.VerticalAlignment = VerticalAlignment.Center; logo.ToolTip = name;          // DuckStation : le logo PS1 devant le nom
         if (EmuTabNames.Contains(name))          // émulation : le nom de l'émulateur (pas celui de la console)
         {
-            var emu = name == "PS1" ? "DuckStation" : name == "PS2" ? "PCSX2" : "RPCS3";
+            var emu = name == "PS1" ? "DuckStation" : name == "PS2" ? "PCSX2" : name == "Wii" ? "Dolphin" : "RPCS3";
             var sp = new StackPanel { Orientation = Orientation.Horizontal, ToolTip = emu };
             sp.Children.Add(logo);
             sp.Children.Add(new TextBlock { Text = emu, FontSize = 18, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(2, 0, 4, 0) });
@@ -1790,11 +1790,11 @@ public partial class BigPictureWindow : Window
             }
             if (!active) { if (haveKeep) { st = keep; found = true; } else if (haveFirst) { st = first; padUser = firstU; found = true; } }
             string kind = found ? "xbox" : "";
+            if (!found && WiimotePad.TryGet(out var wb, out _)) { if (WiimotePad.PointerActive && !WiimotePad.ZHeld) wb = (ushort)(wb & ~0x1000); wiiUsed = true; kind = WiimotePad.Nunchuk ? "wiin" : "wii"; wb = WiiToBig(wb); st = default; st.Buttons = wb; found = true; }          // pointeur actif : A sert de clic (WiimotePointerStep), pas de validation en double      // Wiimote (Bluetooth)      // manette « DirectInput » (génériques, sans-fil…) : convertie en boutons Xbox
             if (!found && JoyFallback(out st)) { found = true; kind = "generic"; }
             if (!found && RawPad.TryGet(out var rb, out var rlx, out var rly, out var rrx, out var rry, out var rlt, out var rrt))      // manette HID moderne (NVIDIA SHIELD...)
             { st = default; st.Buttons = rb; st.LX = rlx; st.LY = rly; st.RX = rrx; st.RY = rry; st.LT = rlt; st.RT = rrt; found = true; kind = "shield"; }
             if (!found && ShieldBridge.TryGetState(out var sb, out var slt, out var srt, out var slx, out var sly, out var srx, out var sry)) { st = default; st.Buttons = sb; st.LT = slt; st.RT = srt; st.LX = slx; st.LY = sly; st.RX = srx; st.RY = sry; found = true;  kind = "shield"; }      // manette SHIELD lue directement (sans ViGEmBus)
-            if (!found && WiimotePad.TryGet(out var wb, out _)) { if (WiimotePad.PointerActive && !WiimotePad.ZHeld) wb = (ushort)(wb & ~0x1000); wiiUsed = true; kind = WiimotePad.Nunchuk ? "wiin" : "wii"; wb = WiiToBig(wb); st = default; st.Buttons = wb; found = true; }          // pointeur actif : A sert de clic (WiimotePointerStep), pas de validation en double      // Wiimote (Bluetooth)      // manette « DirectInput » (génériques, sans-fil…) : convertie en boutons Xbox
             if (found != padWas || kind != padKind)
             {
                 padWas = found; padKind = kind;
