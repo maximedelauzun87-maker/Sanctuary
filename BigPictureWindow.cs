@@ -19,7 +19,7 @@ public partial class BigPictureWindow : Window
     [DllImport("user32.dll")] static extern bool SetCursorPos(int x, int y);
     [DllImport("user32.dll")] static extern void mouse_event(uint flags, int dx, int dy, int data, UIntPtr extra);
     readonly DispatcherTimer wiiPtr = new() { Interval = TimeSpan.FromMilliseconds(16) };
-    double wiiSx = -1, wiiSy; bool wiiAWas; bool wiiUsed; string padKind = "";          // manette utilisée : xbox, generic, shield, wii, wiin
+    double wiiSx = -1, wiiSy; bool wiiAWas; bool wiiUsed; string padKind = ""; bool joyHad; long joyScanAt;          // manette utilisée : xbox, generic, shield, wii, wiin
 
     /// <summary>Wiimote : − / + changent de groupe (PC ◀ ▶ Émulation), 1 / 2 changent de plateforme (LB / RB) ; croix, A, B inchangés.</summary>
     static ushort WiiToBig(ushort b)
@@ -205,6 +205,7 @@ public partial class BigPictureWindow : Window
         title.FontSize = 62; title.FontWeight = FontWeights.Black; title.TextWrapping = TextWrapping.Wrap; title.MaxHeight = 150;
         title.Effect = new DropShadowEffect { BlurRadius = 22, ShadowDepth = 3, Opacity = 0.85 };
         title.RenderTransform = new TranslateTransform();
+        title.CacheMode = new BitmapCache();          // le titre (avec son ombre) est dessiné une fois puis seulement déplacé pendant l'animation
         playLabel.FontSize = 21; playLabel.FontWeight = FontWeights.Black;
         playBtn.CornerRadius = new CornerRadius(30); playBtn.Padding = new Thickness(38, 11, 38, 11); playBtn.Child = playLabel; playBtn.Cursor = Cursors.Hand; playBtn.Margin = new Thickness(0, 0, 14, 0);
         playBtn.MouseLeftButtonUp += (_, _) => Activate_Selected();
@@ -229,7 +230,7 @@ public partial class BigPictureWindow : Window
         VirtualizingPanel.SetIsVirtualizing(shelf, true);
         VirtualizingPanel.SetVirtualizationMode(shelf, VirtualizationMode.Standard);     // pas de recyclage : un conteneur recyclé garde son zoom / son état de sélection et fait clignoter les jaquettes
         VirtualizingPanel.SetScrollUnit(shelf, ScrollUnit.Pixel);             // défilement fluide au pixel malgré la virtualisation
-        VirtualizingPanel.SetCacheLength(shelf, new VirtualizationCacheLength(10));
+        VirtualizingPanel.SetCacheLength(shelf, new VirtualizationCacheLength(5));
         VirtualizingPanel.SetCacheLengthUnit(shelf, VirtualizationCacheLengthUnit.Item);
         RenderOptions.SetBitmapScalingMode(shelf, BitmapScalingMode.LowQuality);
         shelf.ItemsPanel = (ItemsPanelTemplate)XamlReader.Parse(
@@ -1790,10 +1791,12 @@ public partial class BigPictureWindow : Window
             if (!active) { if (haveKeep) { st = keep; found = true; } else if (haveFirst) { st = first; padUser = firstU; found = true; } }
             string kind = found ? "xbox" : "";
             if (!found && WiimotePad.TryGet(out var wb, out _)) { if (WiimotePad.PointerActive && !WiimotePad.ZHeld) wb = (ushort)(wb & ~0x1000); wiiUsed = true; kind = WiimotePad.Nunchuk ? "wiin" : "wii"; wb = WiiToBig(wb); st = default; st.Buttons = wb; found = true; }          // pointeur actif : A sert de clic (WiimotePointerStep), pas de validation en double      // Wiimote (Bluetooth)      // manette « DirectInput » (génériques, sans-fil…) : convertie en boutons Xbox
-            if (!found && JoyFallback(out st)) { found = true; kind = "generic"; }
-            if (!found && RawPad.TryGet(out var rb, out var rlx, out var rly, out var rrx, out var rry, out var rlt, out var rrt))      // manette HID moderne (NVIDIA SHIELD...)
+            bool joyScan = joyHad || Environment.TickCount64 >= joyScanAt;          // sans manette générique : on ne les cherche que deux fois par seconde (moins de travail à chaque tic)
+            if (!found && joyScan && JoyFallback(out st)) { found = true; kind = "generic"; }
+            if (!found && joyScan && RawPad.TryGet(out var rb, out var rlx, out var rly, out var rrx, out var rry, out var rlt, out var rrt))      // manette HID moderne (NVIDIA SHIELD...)
             { st = default; st.Buttons = rb; st.LX = rlx; st.LY = rly; st.RX = rrx; st.RY = rry; st.LT = rlt; st.RT = rrt; found = true; kind = "shield"; }
-            if (!found && ShieldBridge.TryGetState(out var sb, out var slt, out var srt, out var slx, out var sly, out var srx, out var sry)) { st = default; st.Buttons = sb; st.LT = slt; st.RT = srt; st.LX = slx; st.LY = sly; st.RX = srx; st.RY = sry; found = true;  kind = "shield"; }      // manette SHIELD lue directement (sans ViGEmBus)
+            if (!found && joyScan && ShieldBridge.TryGetState(out var sb, out var slt, out var srt, out var slx, out var sly, out var srx, out var sry)) { st = default; st.Buttons = sb; st.LT = slt; st.RT = srt; st.LX = slx; st.LY = sly; st.RX = srx; st.RY = sry; found = true;  kind = "shield"; }      // manette SHIELD lue directement (sans ViGEmBus)
+            if (found && (kind == "generic" || kind == "shield")) joyHad = true; else { joyHad = false; joyScanAt = Environment.TickCount64 + 500; }
             if (found != padWas || kind != padKind)
             {
                 padWas = found; padKind = kind;
