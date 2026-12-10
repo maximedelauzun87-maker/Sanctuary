@@ -46,7 +46,7 @@ public partial class MainWindow
             double ep = EpicMinutes(g); if (ep > 0) src.Add("Epic " + PlayFmt(ep));
             double xb = XboxMinutes(g); if (xb > 0) src.Add("Xbox " + PlayFmt(xb));
             double ex = ExoMinutes(g); if (ex > 0) src.Add("Exophase " + PlayFmt(ex));
-            if (EmuEntryOf(g) != null || EmuConsoleOf(g) == "wii") { double rtm = RetroMinutes(g); if (rtm > 0) src.Add("Exophase Retro " + PlayFmt(rtm)); }
+            if (EmuEntryOf(g) != null || EmuConsoleOf(g) == "wii") { double rtm = RetroMinutes(g); if (rtm > 0) src.Add("Exophase RA " + PlayFmt(rtm)); }
             double rp = Rpcs3Minutes(g); if (rp > 0) src.Add("RPCS3 " + PlayFmt(rp));
             double em = EmuMinutes(g); if (em > 0) src.Add((EmuEntryOf(g)?.Console == "ps1" ? "DuckStation " : "PCSX2 ") + PlayFmt(em));
             if (cfg.PlayMin != null && cfg.PlayMin.TryGetValue(key, out var own0) && own0 >= 1 && (EmuEntryOf(g) != null || src.Count == 0)) src.Add("Sanctuary " + PlayFmt(own0));

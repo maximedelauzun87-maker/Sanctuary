@@ -62,7 +62,7 @@ public class ExophaseWindow : Window
 
     async Task<string> RetroPageAsync()
     {
-        await Task.Delay(2500);
+        await Task.Delay(6000);          // la liste des jeux est chargée après la page
         string last = ""; int stable = 0;
         for (int i = 0; i < 60 && IsLoaded; i++)
         {

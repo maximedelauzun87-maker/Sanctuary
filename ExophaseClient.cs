@@ -99,19 +99,25 @@ public class ExophaseClient
         var url = $"https://www.exophase.com/retro/user/{Uri.EscapeDataString(UserName())}/";
         var text = await await System.Windows.Application.Current.Dispatcher.InvokeAsync(
             () => ExophaseWindow.GetRetroTextAsync(url, System.Windows.Application.Current.MainWindow, log));
-        var lines = (text ?? "").Split('\n').Select(l => l.Trim()).Where(l => l.Length > 0).ToList();
-        var rx = new Regex(@"^(?:(\d+)\s?h)?\s*(?:(\d+)\s?m)?$", RegexOptions.IgnoreCase);
+        var lines = (text ?? "").Replace("\r", "").Split('\n').Select(l => Regex.Replace(l, @"\s+", " ").Trim()).Where(l => l.Length > 0).ToList();
+        var tm = new Regex(@"(?:^|\s)(?:(\d+)\s?h(?:\s*(\d+)\s?m)?|(\d+)\s?m)$", RegexOptions.IgnoreCase);          // « 44h 57m », « 14h », « 39m » en fin de ligne
         var res = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
-        for (int i = 2; i < lines.Count; i++)
+        for (int i = 1; i < lines.Count; i++)
         {
-            var m = rx.Match(lines[i]);
-            if (!m.Success || (!m.Groups[1].Success && !m.Groups[2].Success)) continue;
-            double min = (m.Groups[1].Success ? double.Parse(m.Groups[1].Value) * 60 : 0) + (m.Groups[2].Success ? double.Parse(m.Groups[2].Value) : 0);
-            if (min <= 0 || lines[i - 1].Length > 25 || rx.IsMatch(lines[i - 1])) continue;          // la ligne d'avant est la console (Wii, PS2…)
-            var title = lines[i - 2]; if (title.Equals("RA", StringComparison.OrdinalIgnoreCase) && i >= 3) title = lines[i - 3];
-            if (title.Length < 2 || rx.IsMatch(title)) continue;
+            var m = tm.Match(lines[i]);
+            if (!m.Success) continue;
+            double min = m.Groups[3].Success ? double.Parse(m.Groups[3].Value)
+                : double.Parse(m.Groups[1].Value) * 60 + (m.Groups[2].Success ? double.Parse(m.Groups[2].Value) : 0);
+            if (min <= 0) continue;
+            var before = lines[i].Substring(0, m.Index).Trim();          // texte avant la durée sur la même ligne (console), sinon la console est sur la ligne précédente
+            string title;
+            if (before.Length > 0) title = lines[i - 1];
+            else { if (i < 2 || lines[i - 1].Length > 25) continue; title = lines[i - 2]; }
+            if (title.Equals("RA", StringComparison.OrdinalIgnoreCase) && i >= 3) title = lines[i - (before.Length > 0 ? 2 : 3)];
+            if (title.Length < 2 || title.Length > 120 || tm.IsMatch(title)) continue;
             if (!res.TryGetValue(title, out var old) || min > old) res[title] = min;
         }
+        if (res.Count == 0) log?.Invoke("Exophase Retro : page lue (" + lines.Count + " lignes), aucune durée reconnue. Début : " + string.Join(" | ", lines.Take(70)).Substring(0, Math.Min(1800, string.Join(" | ", lines.Take(70)).Length)));
         log?.Invoke($"Exophase Retro : {res.Count} jeux avec un temps de jeu" + (res.Count > 0 ? " · ex. " + string.Join(", ", res.Take(3).Select(x => $"{x.Key} {x.Value / 60:0.#} h")) : ""));
         return res;
     }
