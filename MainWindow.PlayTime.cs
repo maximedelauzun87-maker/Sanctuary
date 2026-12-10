@@ -106,7 +106,7 @@ public partial class MainWindow
             double xbx = XboxMinutes(g); if (xbx > 0) return xbx;
             double rp3 = Rpcs3Minutes(g); if (rp3 > 0) return rp3;
             double exo = ExoMinutes(g);
-            if (EmuEntryOf(g) != null)          // jeu d'émulateur : la plus grande valeur entre PCSX2, Sanctuary (depuis qu'il suit le jeu) et Exophase
+            if (EmuEntryOf(g) != null || EmuConsoleOf(g) == "wii")          // jeu d'émulateur (Wii compris, même s'il n'est que dans la collection) : la plus grande valeur entre PCSX2, Sanctuary (depuis qu'il suit le jeu) et Exophase
             {
                 double own = cfg.PlayMin.TryGetValue(g.Id.ToString(), out var o2) ? o2 : 0;
                 return Math.Max(Math.Max(EmuMinutes(g), own), exo);
