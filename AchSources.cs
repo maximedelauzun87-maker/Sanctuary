@@ -452,6 +452,8 @@ public class AchSources
         if (System.Text.RegularExpressions.Regex.IsMatch(t, @"psp|portable")) return 41;
         if (System.Text.RegularExpressions.Regex.IsMatch(t, @"ps1|psx|playstation( ?1)?$|playstation$")) return 12;
         if (System.Text.RegularExpressions.Regex.IsMatch(t, @"snes|super nintendo|super famicom")) return 3;
+        if (System.Text.RegularExpressions.Regex.IsMatch(t, @"gamecube")) return 16;
+        if (System.Text.RegularExpressions.Regex.IsMatch(t, @"wii(?!\s?u)")) return 19;
         return 0;
     }
 
@@ -459,13 +461,17 @@ public class AchSources
     async Task<int> RaFindInConsoleAsync(AchGame g, string u, string k)
     {
         int cid = RaConsoleId(g.Detail); if (cid == 0) return 0;
-        var j = Parse(await GetAsync($"https://retroachievements.org/API/API_GetGameList.php?z={u}&y={k}&i={cid}&f=1"));
-        var arr = j as JsonArray ?? j?["Results"] as JsonArray; if (arr == null) return 0;
         var want = Loose(g.Name);
-        var hit = arr.Where(x => x != null).Select(x => (x, l: Loose(Str(x["Title"]))))
-            .Where(t => t.l == want || (t.l.Length >= 6 && want.Length >= 6 && (t.l.Length <= want.Length ? ContainsSameGame(t.l, want) : ContainsSameGame(want, t.l))))
-            .OrderByDescending(t => t.l == want ? 1 : 0).ThenByDescending(t => Num(t.x["NumAchievements"])).FirstOrDefault();
-        return hit.x != null ? (int)Num(hit.x["ID"]) : 0;
+        foreach (int c in cid == 19 ? new[] { 19, 16 } : new[] { cid })          // Dolphin : jeux Wii puis GameCube
+        {
+            var j = Parse(await GetAsync($"https://retroachievements.org/API/API_GetGameList.php?z={u}&y={k}&i={c}&f=1"));
+            var arr = j as JsonArray ?? j?["Results"] as JsonArray; if (arr == null) continue;
+            var hit = arr.Where(x => x != null).Select(x => (x, l: Loose(Str(x["Title"]))))
+                .Where(t => t.l == want || (t.l.Length >= 6 && want.Length >= 6 && (t.l.Length <= want.Length ? ContainsSameGame(t.l, want) : ContainsSameGame(want, t.l))))
+                .OrderByDescending(t => t.l == want ? 1 : 0).ThenByDescending(t => Num(t.x["NumAchievements"])).FirstOrDefault();
+            if (hit.x != null) return (int)Num(hit.x["ID"]);
+        }
+        return 0;
     }
 
     async Task<List<AchItem>> RetroAsync(AchGame g)
