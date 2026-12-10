@@ -116,7 +116,7 @@ public static class BigSound
     {
         if (!Enabled || MusicPlaying || moves == null) return;
         long now = Environment.TickCount64;
-        if (now - last < 35) return;           // maintenir une direction : pas de mitraillette
+        if (now - last < 90) return;           // maintenir une direction : pas de mitraillette
         last = now;
         try
         {

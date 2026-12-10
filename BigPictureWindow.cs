@@ -19,7 +19,7 @@ public partial class BigPictureWindow : Window
     [DllImport("user32.dll")] static extern bool SetCursorPos(int x, int y);
     [DllImport("user32.dll")] static extern void mouse_event(uint flags, int dx, int dy, int data, UIntPtr extra);
     readonly DispatcherTimer wiiPtr = new() { Interval = TimeSpan.FromMilliseconds(16) };
-    double wiiSx = -1, wiiSy; bool wiiAWas; bool wiiUsed; string padKind = ""; bool joyHad; long joyScanAt;          // manette utilisée : xbox, generic, shield, wii, wiin
+    double wiiSx = -1, wiiSy; bool wiiAWas; bool wiiUsed; string padKind = ""; bool joyHad; long joyScanAt, xiScanAt; uint xiMask;          // manette utilisée : xbox, generic, shield, wii, wiin
 
     /// <summary>Wiimote : − / + changent de groupe (PC ◀ ▶ Émulation), 1 / 2 changent de plateforme (LB / RB) ; croix, A, B inchangés.</summary>
     static ushort WiiToBig(ushort b)
@@ -59,7 +59,7 @@ public partial class BigPictureWindow : Window
     {
         try
         {
-            if (!IsActive || !IsVisible || main.GameRunningNow || !WiimotePad.TryPointer(out var nx, out var ny)) { wiiSx = -1; wiiAWas = false; return; }
+            if (!wiiUsed || !IsActive || !IsVisible || main.GameRunningNow || !WiimotePad.TryPointer(out var nx, out var ny)) { wiiSx = -1; wiiAWas = false; return; }          // sans Wiimote : rien à faire
             var target = PointToScreen(new Point(nx * ActualWidth, ny * ActualHeight));
             if (wiiSx < 0) { wiiSx = target.X; wiiSy = target.Y; }
             wiiSx += (target.X - wiiSx) * 0.4; wiiSy += (target.Y - wiiSy) * 0.4;          // lissage : la main tremble
@@ -205,7 +205,6 @@ public partial class BigPictureWindow : Window
         title.FontSize = 62; title.FontWeight = FontWeights.Black; title.TextWrapping = TextWrapping.Wrap; title.MaxHeight = 150;
         title.Effect = new DropShadowEffect { BlurRadius = 22, ShadowDepth = 3, Opacity = 0.85 };
         title.RenderTransform = new TranslateTransform();
-        title.CacheMode = new BitmapCache();          // le titre (avec son ombre) est dessiné une fois puis seulement déplacé pendant l'animation
         playLabel.FontSize = 21; playLabel.FontWeight = FontWeights.Black;
         playBtn.CornerRadius = new CornerRadius(30); playBtn.Padding = new Thickness(38, 11, 38, 11); playBtn.Child = playLabel; playBtn.Cursor = Cursors.Hand; playBtn.Margin = new Thickness(0, 0, 14, 0);
         playBtn.MouseLeftButtonUp += (_, _) => Activate_Selected();
@@ -230,7 +229,7 @@ public partial class BigPictureWindow : Window
         VirtualizingPanel.SetIsVirtualizing(shelf, true);
         VirtualizingPanel.SetVirtualizationMode(shelf, VirtualizationMode.Standard);     // pas de recyclage : un conteneur recyclé garde son zoom / son état de sélection et fait clignoter les jaquettes
         VirtualizingPanel.SetScrollUnit(shelf, ScrollUnit.Pixel);             // défilement fluide au pixel malgré la virtualisation
-        VirtualizingPanel.SetCacheLength(shelf, new VirtualizationCacheLength(5));
+        VirtualizingPanel.SetCacheLength(shelf, new VirtualizationCacheLength(8));
         VirtualizingPanel.SetCacheLengthUnit(shelf, VirtualizationCacheLengthUnit.Item);
         RenderOptions.SetBitmapScalingMode(shelf, BitmapScalingMode.LowQuality);
         shelf.ItemsPanel = (ItemsPanelTemplate)XamlReader.Parse(
@@ -1410,17 +1409,26 @@ public partial class BigPictureWindow : Window
         title.Text = g.Name;
         sub.Text = tabs[tab].Name.ToUpperInvariant();
 
-        // petite entrée du titre : fondu + glissement
-        title.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(320)));
-        ((TranslateTransform)title.RenderTransform).BeginAnimation(TranslateTransform.XProperty,
-            new DoubleAnimation(-28, 0, TimeSpan.FromMilliseconds(380)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } });
+        // petite entrée du titre : fondu + glissement (sautée quand on défile vite : le titre avec son ombre est coûteux à redessiner à chaque pas)
+        long nowSel = Environment.TickCount64; bool fast = nowSel - lastSelAt < 200; lastSelAt = nowSel;
+        if (fast)
+        {
+            title.BeginAnimation(OpacityProperty, null); title.Opacity = 1;
+            ((TranslateTransform)title.RenderTransform).BeginAnimation(TranslateTransform.XProperty, null); ((TranslateTransform)title.RenderTransform).X = 0;
+        }
+        else
+        {
+            title.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(320)));
+            ((TranslateTransform)title.RenderTransform).BeginAnimation(TranslateTransform.XProperty,
+                new DoubleAnimation(-28, 0, TimeSpan.FromMilliseconds(380)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } });
+        }
 
         // le reste (pastilles, logos, couleur d'accent, succès, vidéo…) attend que le défilement se calme : en tournant vite, plus de petits blocages
         if (selTimer == null) { selTimer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(140) }; selTimer.Tick += (_, _) => { selTimer.Stop(); OnSelectedDeferred(); }; }
         selTimer.Stop(); selTimer.Start();
     }
 
-    System.Windows.Threading.DispatcherTimer selTimer;
+    System.Windows.Threading.DispatcherTimer selTimer; long lastSelAt;
 
     void OnSelectedDeferred()
     {
@@ -1780,9 +1788,12 @@ public partial class BigPictureWindow : Window
             // n'importe laquelle des 4 manettes : celle qui est utilisée en ce moment pilote le Big Picture (sinon la dernière utilisée)
             XState st = default; bool found = false, active = false;
             XState first = default, keep = default; uint firstU = 0; bool haveFirst = false, haveKeep = false;
+            long xiNow = Environment.TickCount64; bool xiRescan = xiNow >= xiScanAt; if (xiRescan) xiScanAt = xiNow + 2000;          // les emplacements vides coûtent cher : on ne les interroge que toutes les 2 s
             for (uint u = 0; u < 4; u++)
             {
-                if (XInputGetState(u, out var cs) != 0) continue;
+                if (!xiRescan && (xiMask & (1u << (int)u)) == 0) continue;
+                if (XInputGetState(u, out var cs) != 0) { xiMask &= ~(1u << (int)u); continue; }
+                xiMask |= 1u << (int)u;
                 if (!haveFirst) { first = cs; firstU = u; haveFirst = true; }
                 if (u == padUser) { keep = cs; haveKeep = true; }
                 bool act = cs.Buttons != 0 || cs.LT > 120 || cs.RT > 120 || Math.Abs((int)cs.LX) > 14000 || Math.Abs((int)cs.LY) > 14000 || Math.Abs((int)cs.RX) > 12000 || Math.Abs((int)cs.RY) > 12000;
