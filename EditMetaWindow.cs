@@ -98,6 +98,8 @@ public class EditMetaWindow : Window
         Field(general, "Genres", genres, "Séparés par des virgules");
         Field(general, "Plateformes", platforms, "Séparées par des virgules");
         Field(general, "Succès / trophées (dossier)", trophy, "Chemin exact du dossier de trophées du jeu, par exemple C:\\Users\\toi\\Emulateurs\\RPCS3\\dev_hdd0\\home\\00000001\\trophy\\NPWR00661_00. Écris « aucun » si le jeu n'a pas de trophées. Vide = automatique.");
+        string curPlay = ""; try { curPlay = main.PlayTimeInfo(game).Total; } catch { }
+        Field(general, "Temps de jeu", playTime, "Par exemple 3h19, 45 min ou 199 (minutes). Actuellement : " + curPlay + ". Vide = temps automatique. Ce qui sera joué ensuite s'ajoutera.");
 
         // ---------- Description
         var descPage = new DockPanel { Margin = new Thickness(28, 22, 28, 22) };

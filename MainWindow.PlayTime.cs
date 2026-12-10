@@ -50,6 +50,7 @@ public partial class MainWindow
             double rp = Rpcs3Minutes(g); if (rp > 0) src.Add("RPCS3 " + PlayFmt(rp));
             double em = EmuMinutes(g); if (em > 0) src.Add((EmuEntryOf(g)?.Console == "ps1" ? "DuckStation " : "PCSX2 ") + PlayFmt(em));
             if (cfg.PlayMin != null && cfg.PlayMin.TryGetValue(key, out var own0) && own0 >= 1 && (EmuEntryOf(g) != null || src.Count == 0)) src.Add("Sanctuary " + PlayFmt(own0));
+            if (cfg.PlayManual != null && cfg.PlayManual.ContainsKey(key)) { src.Clear(); src.Add("Sanctuary " + PlayFmt(total)); }          // temps saisi à la main : affiché comme temps Sanctuary
             if (src.Count > 0) parts.Add("Sources : " + string.Join("  ·  ", src));
             return (total >= 1 ? PlayFmt(total) : "—", string.Join("\n", parts));
         }
@@ -62,7 +63,9 @@ public partial class MainWindow
         double auto = PlayMinutesAuto(g);
         try
         {
-            // plus de correction à la main : seul le temps automatique compte (anciennes valeurs saisies ignorées)
+            var k = g.Id.ToString();
+            if (cfg.PlayManual != null && cfg.PlayManual.TryGetValue(k, out var man))          // temps saisi : on repart de cette valeur et on ajoute ce qui est joué ensuite
+                return man + Math.Max(0, auto - (cfg.PlayManualBase != null && cfg.PlayManualBase.TryGetValue(k, out var b0) ? b0 : 0));
         }
         catch { }
         return auto;
