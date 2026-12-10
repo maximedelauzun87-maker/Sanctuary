@@ -46,6 +46,7 @@ public partial class MainWindow
             double ep = EpicMinutes(g); if (ep > 0) src.Add("Epic " + PlayFmt(ep));
             double xb = XboxMinutes(g); if (xb > 0) src.Add("Xbox " + PlayFmt(xb));
             double ex = ExoMinutes(g); if (ex > 0) src.Add("Exophase " + PlayFmt(ex));
+            if (EmuEntryOf(g) != null || EmuConsoleOf(g) == "wii") { double rtm = RetroMinutes(g); if (rtm > 0) src.Add("Exophase Retro " + PlayFmt(rtm)); }
             double rp = Rpcs3Minutes(g); if (rp > 0) src.Add("RPCS3 " + PlayFmt(rp));
             double em = EmuMinutes(g); if (em > 0) src.Add((EmuEntryOf(g)?.Console == "ps1" ? "DuckStation " : "PCSX2 ") + PlayFmt(em));
             if (cfg.PlayMin != null && cfg.PlayMin.TryGetValue(key, out var own0) && own0 >= 1 && (EmuEntryOf(g) != null || src.Count == 0)) src.Add("Sanctuary " + PlayFmt(own0));
@@ -109,9 +110,20 @@ public partial class MainWindow
             if (EmuEntryOf(g) != null || EmuConsoleOf(g) == "wii")          // jeu d'émulateur (Wii compris, même s'il n'est que dans la collection) : la plus grande valeur entre PCSX2, Sanctuary (depuis qu'il suit le jeu) et Exophase
             {
                 double own = cfg.PlayMin.TryGetValue(g.Id.ToString(), out var o2) ? o2 : 0;
-                return Math.Max(Math.Max(EmuMinutes(g), own), exo);
+                return Math.Max(Math.Max(Math.Max(EmuMinutes(g), own), exo), RetroMinutes(g));
             }
             return Math.Max(exo, mine);          // jeux sans plateforme (Recompilation, abandonware, exe seuls) : Exophase, sinon le temps mesuré par Sanctuary
+        }
+        catch { return 0; }
+    }
+
+    /// <summary>Temps de jeu d'un jeu émulé lu sur ton profil Exophase Retro, 0 si absent.</summary>
+    double RetroMinutes(Game g)
+    {
+        try
+        {
+            var ln = AchLoose(g.Name);
+            return (achStore?.RetroTimes ?? new()).Where(kv => AchLoose(kv.Key) == ln).Select(kv => kv.Value).DefaultIfEmpty(0).Max();
         }
         catch { return 0; }
     }

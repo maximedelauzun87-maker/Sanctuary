@@ -71,6 +71,7 @@ public class AchStore
     [JsonPropertyName("rpcs3")] public List<AchGame> Rpcs3 { get; set; } = new();
     [JsonPropertyName("rpcs3_updated")] public double Rpcs3Updated { get; set; }
     [JsonPropertyName("ra")] public List<AchGame> Ra { get; set; } = new();
+    [JsonPropertyName("retro_times")] public Dictionary<string, double> RetroTimes { get; set; } = new();      // temps de jeu (minutes) lus sur le profil Exophase Retro : titre -> minutes
 
     List<AchGame> combined;
     /// <summary>Tous les jeux, Exophase et RPCS3 combinés : un jeu PS3 présent dans les deux sources n'apparaît qu'une fois.</summary>

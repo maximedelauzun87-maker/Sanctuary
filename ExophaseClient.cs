@@ -93,6 +93,29 @@ public class ExophaseClient
         return (total, parts.OrderByDescending(p => p.Item2).ToList());
     }
 
+    /// <summary>Profil Exophase Retro (exophase.com/retro/user/...) : temps de jeu par jeu (titre -> minutes). Lit le texte de la page : titre, console, puis durée « 44h 57m ».</summary>
+    public async Task<Dictionary<string, double>> RetroTimesAsync()
+    {
+        var url = $"https://www.exophase.com/retro/user/{Uri.EscapeDataString(UserName())}/";
+        var text = await await System.Windows.Application.Current.Dispatcher.InvokeAsync(
+            () => ExophaseWindow.GetRetroTextAsync(url, System.Windows.Application.Current.MainWindow, log));
+        var lines = (text ?? "").Split('\n').Select(l => l.Trim()).Where(l => l.Length > 0).ToList();
+        var rx = new Regex(@"^(?:(\d+)\s?h)?\s*(?:(\d+)\s?m)?$", RegexOptions.IgnoreCase);
+        var res = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
+        for (int i = 2; i < lines.Count; i++)
+        {
+            var m = rx.Match(lines[i]);
+            if (!m.Success || (!m.Groups[1].Success && !m.Groups[2].Success)) continue;
+            double min = (m.Groups[1].Success ? double.Parse(m.Groups[1].Value) * 60 : 0) + (m.Groups[2].Success ? double.Parse(m.Groups[2].Value) : 0);
+            if (min <= 0 || lines[i - 1].Length > 25 || rx.IsMatch(lines[i - 1])) continue;          // la ligne d'avant est la console (Wii, PS2…)
+            var title = lines[i - 2]; if (title.Equals("RA", StringComparison.OrdinalIgnoreCase) && i >= 3) title = lines[i - 3];
+            if (title.Length < 2 || rx.IsMatch(title)) continue;
+            if (!res.TryGetValue(title, out var old) || min > old) res[title] = min;
+        }
+        log?.Invoke($"Exophase Retro : {res.Count} jeux avec un temps de jeu" + (res.Count > 0 ? " · ex. " + string.Join(", ", res.Take(3).Select(x => $"{x.Key} {x.Value / 60:0.#} h")) : ""));
+        return res;
+    }
+
     /// <summary>Liste des jeux du profil (succès obtenus / total), lue depuis l'API interne d'Exophase via le navigateur intégré.</summary>
     public async Task<List<AchGame>> GamesAsync()
     {

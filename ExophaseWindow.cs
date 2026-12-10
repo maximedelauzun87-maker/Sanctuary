@@ -50,6 +50,32 @@ public class ExophaseWindow : Window
 
     string fetchUrl;
 
+    /// <summary>Profil Exophase Retro : charge la page, la fait défiler jusqu'au bout et renvoie tout son texte.</summary>
+    public static async Task<string> GetRetroTextAsync(string url, Window owner, Action<string> log)
+    {
+        var w = new ExophaseWindow(url) { mode = "retro", log = log };
+        if (!Silent && owner != null && owner.IsVisible) w.Owner = owner;
+        w.Show();
+        try { return await w.tcs.Task; }
+        finally { w.Close(); }
+    }
+
+    async Task<string> RetroPageAsync()
+    {
+        await Task.Delay(2500);
+        string last = ""; int stable = 0;
+        for (int i = 0; i < 60 && IsLoaded; i++)
+        {
+            await wv.CoreWebView2.ExecuteScriptAsync("window.scrollTo(0,document.body.scrollHeight)");
+            await Task.Delay(1200);
+            var raw = await wv.CoreWebView2.ExecuteScriptAsync("document.body ? document.body.innerText : ''");
+            var t = JsonSerializer.Deserialize<string>(raw) ?? "";
+            if (t.Length == last.Length) { if (++stable >= 3) break; } else stable = 0;
+            last = t;
+        }
+        return last;
+    }
+
     /// <summary>Ouvre la page des succès d'un jeu sur Exophase et renvoie les lignes lues (JSON) une fois la page remplie.</summary>
     public static async Task<string> GetAchPageAsync(string url, Window owner, Action<string> log, int seconds)
     {
@@ -162,6 +188,13 @@ return JSON.stringify(rows);})()";
                 if (mode == "ach" && text.Contains("Just a moment", StringComparison.OrdinalIgnoreCase) == false
                     && await wv.CoreWebView2.ExecuteScriptAsync("document.querySelectorAll('a[href*=\\\"/achievement/\\\"]').length") is var cnt && cnt != "0" && cnt != "null")
                 { tcs.TrySetResult(await AchPageAsync()); return; }
+                if (mode == "retro")
+                {
+                    if (!text.Contains("Just a moment", StringComparison.OrdinalIgnoreCase) && !text.Contains("Verify you are human", StringComparison.OrdinalIgnoreCase)
+                        && System.Text.RegularExpressions.Regex.IsMatch(text, @"\b\d+\s?[hm]\b"))
+                    { tcs.TrySetResult(await RetroPageAsync()); return; }
+                    continue;
+                }
                 if (mode == "ach") continue;
                 if (text.Length > 300 && text.Contains("achievements", StringComparison.OrdinalIgnoreCase)
                     && !text.Contains("Just a moment", StringComparison.OrdinalIgnoreCase)

@@ -284,6 +284,8 @@ public partial class MainWindow
                             achStore.ExoSummary = $"{fromGames:N0} trophées/succès  ·  " + string.Join("  ·  ", byPlat.Select(x => $"{x.Label} {x.Count:N0}"));
                     }
                     catch (Exception gx) { LogAdd("Exophase (jeux) : " + gx.Message); }
+                    try { var rt = await exo.RetroTimesAsync(); if (rt.Count > 0) achStore.RetroTimes = rt; }          // temps de jeu des jeux émulés (profil Exophase Retro)
+                    catch (Exception rx2) { LogAdd("Exophase Retro : " + rx2.Message); }
                 }
                 catch (Exception ex) { LogAdd("Exophase : " + ex.Message); }
                 finally { ExophaseWindow.Silent = false; }
