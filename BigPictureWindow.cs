@@ -1801,7 +1801,7 @@ public partial class BigPictureWindow : Window
             }
             if (!active) { if (haveKeep) { st = keep; found = true; } else if (haveFirst) { st = first; padUser = firstU; found = true; } }
             string kind = found ? "xbox" : "";
-            if (!found && WiimotePad.TryGet(out var wb, out _)) { if (WiimotePad.PointerActive && !WiimotePad.ZHeld) wb = (ushort)(wb & ~0x1000); wiiUsed = true; kind = WiimotePad.Nunchuk ? "wiin" : "wii"; wb = WiiToBig(wb); st = default; st.Buttons = wb; found = true; }          // pointeur actif : A sert de clic (WiimotePointerStep), pas de validation en double      // Wiimote (Bluetooth)      // manette « DirectInput » (génériques, sans-fil…) : convertie en boutons Xbox
+            if ((!found || !active) && WiimotePad.TryGet(out var wb, out _) && (!found || wb != 0 || padKind.StartsWith("wii"))) { if (WiimotePad.PointerActive && !WiimotePad.ZHeld) wb = (ushort)(wb & ~0x1000); wiiUsed = true; kind = WiimotePad.Nunchuk ? "wiin" : "wii"; wb = WiiToBig(wb); st = default; st.Buttons = wb; found = true; }          // pointeur actif : A sert de clic (WiimotePointerStep), pas de validation en double      // Wiimote (Bluetooth)      // manette « DirectInput » (génériques, sans-fil…) : convertie en boutons Xbox
             bool joyScan = joyHad || Environment.TickCount64 >= joyScanAt;          // sans manette générique : on ne les cherche que deux fois par seconde (moins de travail à chaque tic)
             if (!found && joyScan && JoyFallback(out st)) { found = true; kind = "generic"; }
             if (!found && joyScan && RawPad.TryGet(out var rb, out var rlx, out var rly, out var rrx, out var rry, out var rlt, out var rrt))      // manette HID moderne (NVIDIA SHIELD...)
