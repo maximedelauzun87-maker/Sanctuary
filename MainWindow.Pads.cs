@@ -99,7 +99,7 @@ public partial class MainWindow
             try
             {
                 if (!PadRegPanel.IsVisible || PadRegPanel.IsKeyboardFocusWithin) return;
-                var sig = string.Join(",", PadsPresent().Select(x => x.Key)) + "|" + (cfg.Pads?.Count ?? 0);
+                var sig = string.Join(",", PadsPresent().Select(x => x.Key)) + "|" + (cfg.Pads?.Count ?? 0) + "|" + WiimotePad.Connected + WiimotePad.Nunchuk;
                 if (sig != padListSig) { padListSig = sig; BuildPadRegs(); }
             }
             catch { }
@@ -143,15 +143,35 @@ public partial class MainWindow
         }
         if (fused) cfg.Save();
         var present = PadsPresent().Select(x => x.Key).ToHashSet();
-        if (cfg.Pads.Count == 0)
+        bool wiiOn = WiimotePad.Connected, nunOn = WiimotePad.Nunchuk;
+        if (cfg.Pads.Count == 0 && !wiiOn && !nunOn)
         {
             var empty = new Border { Background = Res("CardBrush"), BorderBrush = Res("LineBrush"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(10), Padding = new Thickness(16, 14, 16, 14) };
             empty.Child = new TextBlock { Text = "🎮  Aucune manette pour l'instant : branche-la ou allume-la, elle apparaîtra ici toute seule.", Foreground = Res("MutedBrush"), FontSize = 13, TextWrapping = TextWrapping.Wrap };
             PadRegPanel.Children.Add(empty);
             return;
         }
-        int nOn = cfg.Pads.Count(x => present.Contains(x.Key));
+        int nOn = cfg.Pads.Count(x => present.Contains(x.Key)) + (wiiOn ? 1 : 0) + (nunOn ? 1 : 0);
         PadRegPanel.Children.Add(new TextBlock { Text = nOn == 0 ? "Aucune manette connectée" : nOn == 1 ? "1 manette connectée" : nOn + " manettes connectées", FontSize = 12, FontWeight = FontWeights.SemiBold, Foreground = Res("MutedBrush"), Margin = new Thickness(2, 0, 0, 8) });
+        // Wiimote et Nunchuk : toujours dans la liste, avec leur état
+        foreach (var (wIcon, wName, wInfo, wOn) in new[] { ("🎮", "Wiimote", "Wiimote · pointeur infrarouge, + et − pour quitter un jeu", wiiOn), ("🕹", "Nunchuk", "Nunchuk · stick = croix, Z = A, C = B (branché sur la Wiimote)", nunOn) })
+        {
+            var wcard = new Border { Background = Res("CardBrush"), BorderBrush = wOn ? new SolidColorBrush(Color.FromArgb(0x90, 90, 220, 140)) : Res("LineBrush"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(10), Padding = new Thickness(14, 12, 14, 12), Margin = new Thickness(0, 0, 0, 8), Opacity = wOn ? 1 : 0.7 };
+            var wrow = new Grid();
+            wrow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            wrow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            wrow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            var wico = new TextBlock { Text = wIcon, FontSize = 28, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 14, 0) };
+            var wmid = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+            wmid.Children.Add(new TextBlock { Text = wName, FontSize = 15, FontWeight = FontWeights.SemiBold, Foreground = Res("TextBrush") });
+            wmid.Children.Add(new TextBlock { Text = wInfo, FontSize = 12, Foreground = Res("MutedBrush"), Margin = new Thickness(0, 4, 0, 0), TextWrapping = TextWrapping.Wrap });
+            var wpill = new Border { CornerRadius = new CornerRadius(12), Padding = new Thickness(12, 4, 12, 4), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 0, 0),
+                Background = wOn ? new SolidColorBrush(Color.FromArgb(0x40, 90, 220, 140)) : new SolidColorBrush(Color.FromArgb(0x30, 160, 160, 170)) };
+            wpill.Child = new TextBlock { Text = wOn ? "● Connecté" : "○ Absent", FontSize = 12, FontWeight = FontWeights.SemiBold, Foreground = wOn ? new SolidColorBrush(Color.FromRgb(110, 235, 160)) : Res("MutedBrush") };
+            Grid.SetColumn(wmid, 1); Grid.SetColumn(wpill, 2);
+            wrow.Children.Add(wico); wrow.Children.Add(wmid); wrow.Children.Add(wpill);
+            wcard.Child = wrow; PadRegPanel.Children.Add(wcard);
+        }
         foreach (var pad in cfg.Pads.OrderByDescending(x => present.Contains(x.Key)).ToList())
         {
             var p = pad; bool on = present.Contains(p.Key);

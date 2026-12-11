@@ -132,7 +132,7 @@ public partial class MainWindow
     /// <summary>Combinaison active : celle de RPCS3 (différente de l'overlay de RPCS3) pendant qu'un jeu RPCS3 tourne.</summary>
     int ActivePadMask() => Rpcs3Running() ? (cfg.Ps3PadMask != 0 ? cfg.Ps3PadMask : 0x380) : cfg.PadMask;   // défaut : LB + RB + R3
 
-    /// <summary>+ et − maintenus 1,5 s sur la Wiimote pendant un jeu Wii : ferme Dolphin.</summary>
+    /// <summary>+ et − maintenus 1,5 s sur la Wiimote pendant un jeu Wii : ferme Dolphin tout de suite, sans la question « arrêter l'émulation ? ».</summary>
     void WiimoteQuitGame()
     {
         var procs = System.Diagnostics.Process.GetProcessesByName("Dolphin");
@@ -141,7 +141,7 @@ public partial class MainWindow
         System.Threading.Tasks.Task.Run(() =>
         {
             foreach (var p in procs)
-                try { if (!p.CloseMainWindow() || !p.WaitForExit(3000)) p.Kill(); } catch { }
+                try { p.Kill(true); } catch { }
         });
     }
 
