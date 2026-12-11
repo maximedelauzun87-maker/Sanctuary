@@ -96,7 +96,9 @@ public static class WiimotePad
     }
 
     // La DolphinBar (mode 4) montre jusqu'à 4 « Wiimotes » à Windows, même vides : on ouvre chaque appareil et celui qui répond le premier est la Wiimote en service.
-    static readonly object gate = new(); static object owner; static long lastRx; static readonly HashSet<string> opened = new();
+    static readonly object gate = new(); static object owner; static long lastRx; static volatile bool dolphinUp;
+    /// <summary>Renseigné par la fenêtre principale : vrai dès qu'un jeu est lancé depuis Sanctuary (la Wiimote est alors lâchée tout de suite).</summary>
+    public static Func<bool> Busy; static readonly HashSet<string> opened = new();
 
     static void Loop()
     {
@@ -104,7 +106,8 @@ public static class WiimotePad
         {
             try
             {
-                if (Process.GetProcessesByName("Dolphin").Length == 0)      // Dolphin pilote la Wiimote pendant le jeu
+                dolphinUp = Process.GetProcessesByName("Dolphin").Length > 0; try { if (!dolphinUp && Busy != null && Busy()) dolphinUp = true; } catch { }      // Dolphin pilote la Wiimote pendant le jeu : Sanctuary la lâche complètement
+                if (!dolphinUp)
                     foreach (var path in FindWiimotes())
                     {
                         lock (gate) { if (!opened.Add(path)) continue; }
@@ -113,7 +116,7 @@ public static class WiimotePad
                     }
             }
             catch { }
-            Thread.Sleep(2500);
+            Thread.Sleep(1000);
         }
     }
 
@@ -139,6 +142,7 @@ public static class WiimotePad
             {
                 while (alive && !stop)
                 {
+                    if (dolphinUp) { Release(me); try { CancelIoEx(hh, IntPtr.Zero); } catch { } return; }      // Dolphin démarre : plus aucun envoi, la lecture est interrompue et l'appareil refermé
                     try { var st = new byte[22]; st[0] = 0x15; Out(hh, st); } catch { }
                     bool mine; lock (gate) mine = owner == me;
                     if (mine && Environment.TickCount64 - Interlocked.Read(ref lastRx) > 6000) Release(me);
@@ -149,7 +153,7 @@ public static class WiimotePad
             while (!stop)
             {
                 int n = fs.Read(buf, 0, 22);               // bloquant : un rapport à chaque changement de bouton
-                if (n < 3) break;
+                if (n < 3 || dolphinUp) break;
                 bool mine, claimed = false;
                 lock (gate)
                 {
@@ -264,6 +268,7 @@ public static class WiimotePad
     [StructLayout(LayoutKind.Sequential)] struct SpDeviceInterfaceData { public int cbSize; public Guid ClassGuid; public int Flags; public IntPtr Reserved; }
     [DllImport("hid.dll")] static extern void HidD_GetHidGuid(out Guid g);
     [DllImport("kernel32.dll", SetLastError = true)] static extern bool WriteFile(SafeFileHandle h, byte[] buf, uint n, out uint written, IntPtr ov);
+    [DllImport("kernel32.dll")] static extern bool CancelIoEx(SafeFileHandle h, IntPtr ov);
     [DllImport("hid.dll")] static extern bool HidD_SetOutputReport(SafeFileHandle h, byte[] buf, int len);
     [DllImport("setupapi.dll", CharSet = CharSet.Unicode)] static extern IntPtr SetupDiGetClassDevs(ref Guid g, string enumerator, IntPtr hwnd, uint flags);
     [DllImport("setupapi.dll")] static extern bool SetupDiEnumDeviceInterfaces(IntPtr set, IntPtr info, ref Guid g, uint index, ref SpDeviceInterfaceData data);
