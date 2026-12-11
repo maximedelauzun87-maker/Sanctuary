@@ -171,7 +171,7 @@ public partial class MainWindow : Window
         DeeplBox.Text = cfg.DeeplKey;
         SgdbFirstCheck.IsChecked = cfg.SgdbFirst;
         ExoBox.Text = cfg.ExophaseUser;
-        Rpcs3Box.Text = cfg.Rpcs3Path; Rpcs3IsoBox.Text = cfg.Rpcs3IsoPath; RomBox.Text = cfg.RomRoot; BuildEmuPanel(); BuildPadRegs(); Ds4Refresh();
+        Rpcs3Box.Text = cfg.Rpcs3Path; Rpcs3IsoBox.Text = cfg.Rpcs3IsoPath; RomBox.Text = cfg.RomRoot; BuildEmuPanel(); BuildPadRegs();
         XblKeyBox.Text = cfg.XblKey; SteamKeyBox.Text = cfg.SteamKey; SteamUserBox.Text = cfg.SteamUser; RaUserBox.Text = cfg.RaUser; RaKeyBox.Text = cfg.RaKey;
         DecHideOwned.IsChecked = cfg.HideOwned;
         TranslateCheck.IsChecked = cfg.Translate;
@@ -189,7 +189,7 @@ public partial class MainWindow : Window
         Loaded += MainWindow_Loaded;
         ready = true;
         StartRpcs3Watch(); SyncPs3Keys(); WiimotePad.Start(); StartEmuCursorWatch();
-        Dispatcher.BeginInvoke(new Action(Ds4AutoLaunch), System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+        Dispatcher.BeginInvoke(new Action(() => { Ds4Refresh(); Ds4AutoLaunch(); }), System.Windows.Threading.DispatcherPriority.ApplicationIdle);
     }
 
     static void Fill(ComboBox box, IEnumerable<string> items)
@@ -317,6 +317,7 @@ public partial class MainWindow : Window
     async void MainWindow_Loaded(object sender, RoutedEventArgs e)
     {
         Activated += MainWindow_Activated;
+        await Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.Background);      // la fenêtre s'affiche d'abord, le nettoyage et le chargement viennent ensuite
         PurgeJunk();
         try { if (colStore.Collections.RemoveAll(c => c.Name.Trim().Equals("Abandonware", StringComparison.OrdinalIgnoreCase)) > 0) { colStore.Updated = Fr.Now; colStore.Save(); } } catch { }          // la collection Abandonware n'existe plus (les jeux restent dans la bibliothèque)
         if (!cfg.DescIgdbMigrated) { try { MetaOverrides.ClearAutoDescriptions(); } catch { } cfg.DescIgdbMigrated = true; cfg.Save(); }

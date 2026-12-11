@@ -118,7 +118,7 @@ public partial class MainWindow
         shieldWas = held;
     }
 
-    int shareIdle, stickHold; bool wiiHomeWas;
+    int shareIdle, stickHold; bool wiiHomeWas, wiiConnLogged;
     long rpcsChk; bool rpcsRun;
     /// <summary>RPCS3 tourne-t-il ? (vérifié au plus une fois par seconde)</summary>
     bool Rpcs3Running()
@@ -132,7 +132,9 @@ public partial class MainWindow
 
     void PollShare()
     {
-        if (WiimotePad.TryGet(out _, out var wiiHome)) { if (wiiHome && !wiiHomeWas) ToggleBigPicture(); wiiHomeWas = wiiHome; } else wiiHomeWas = false;      // bouton Accueil de la Wiimote : ouvre / ferme le Big Picture
+        bool wiiNow = WiimotePad.Connected;
+        if (wiiNow != wiiConnLogged) { wiiConnLogged = wiiNow; logs.Add(wiiNow ? "Wiimote : détectée (bouton Accueil = Big Picture)" : "Wiimote : déconnectée"); }
+        if (WiimotePad.TryGet(out _, out var wiiHome)) { if (wiiHome && !wiiHomeWas) { logs.Add("Wiimote : Accueil → Big Picture"); ToggleBigPicture(); } wiiHomeWas = wiiHome; } else wiiHomeWas = false;      // bouton Accueil de la Wiimote : ouvre / ferme le Big Picture
         if (!Rpcs3Running()) PollPadRegs();                  // boutons enregistrés par manette (Paramètres) ; coupés pendant RPCS3 (conflit avec son overlay)
         PollShieldOpen();
         PollDisplayCombo();                                  // Menu + stick droit : changer d'écran
