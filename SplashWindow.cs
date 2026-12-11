@@ -33,15 +33,14 @@ public sealed class SplashWindow : Window
     public static void CloseWhenReady()
     {
         var s = cur; if (s == null) return; cur = null;
-        long hold = 900;      // le cadre reste 0,9 s de plus pour que l'écran se dessine derrière
-        try { var a = AfterClose; AfterClose = null; a?.Invoke(); } catch { }      // la fenêtre passe à l'écran sous le cadre
-        long left = Math.Max(1200 - (Environment.TickCount64 - shownAt), hold);      // le cadre reste au moins 0,9 s de plus : l'accueil se dessine derrière, puis apparaît d'un coup
+        long hold = AfterClose != null ? 2000 : 900;      // bureau : l'accueil se charge 2 s hors de l'écran (jaquettes comprises) avant d'apparaître ; Big Picture : 0,9 s
+        long left = Math.Max(1200 - (Environment.TickCount64 - shownAt), hold);      // le cadre reste seul à l'écran pendant que l'accueil se dessine hors de l'écran
         void Close()
         {
-            try { var f = BeforeFade; BeforeFade = null; f?.Invoke(); } catch { }
+            try { var a = AfterClose; AfterClose = null; a?.Invoke(); } catch { }      // l'accueil, déjà dessiné, passe à l'écran d'un coup (aucun noir)
             try
             {
-                var fade = new System.Windows.Media.Animation.DoubleAnimation(1, 0, TimeSpan.FromMilliseconds(550)) { EasingFunction = new System.Windows.Media.Animation.CubicEase { EasingMode = System.Windows.Media.Animation.EasingMode.EaseIn } };
+                var fade = new System.Windows.Media.Animation.DoubleAnimation(1, 0, TimeSpan.FromMilliseconds(250)) { EasingFunction = new System.Windows.Media.Animation.CubicEase { EasingMode = System.Windows.Media.Animation.EasingMode.EaseIn } };
                 fade.Completed += (_, _) => { try { s.Close(); } catch { } };
                 s.BeginAnimation(OpacityProperty, fade);
             }
