@@ -154,7 +154,6 @@
           </StackPanel>
           <Button x:Name="NavHome" Tag="home" Style="{StaticResource NavButton}" Content="🏠  Accueil" Click="Nav_Click"/>
           <Button x:Name="NavDec" Tag="dec" Style="{StaticResource NavButton}" Content="🔎  Découvrir" Click="Nav_Click"/>
-          <Button x:Name="NavAban" Tag="aban" Style="{StaticResource NavButton}" Content="🕹  Abandonware" Click="Nav_Click"/>
           <Button x:Name="NavFree" Tag="free" Style="{StaticResource NavButton}" Content="🎁  Jeux gratuits" Click="Nav_Click"/>
           <Button x:Name="NavCal" Tag="cal" Style="{StaticResource NavButton}" Content="📅  Sorties" Click="Nav_Click"/>
           <Button x:Name="NavBib" Tag="bib" Style="{StaticResource NavButton}" Content="📚  Ma bibliothèque" Click="Nav_Click"/>
@@ -382,8 +381,6 @@
           </Grid>
         </Grid>
 
-        <!-- Abandonware : catalogue des vieux jeux (sites de référence dans le navigateur intégré) -->
-        <Grid x:Name="PageAban" Visibility="Collapsed"/>
 
         <!-- Jeux gratuits trouvés sur internet -->
         <ScrollViewer x:Name="PageFree" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
@@ -664,20 +661,6 @@
                 </WrapPanel>
                 <TextBlock x:Name="RockLabel" Text="Rockstar Games Launcher : détection…" Foreground="{StaticResource MutedBrush}" Margin="0,2,0,6" Loaded="RockLabel_Loaded"/>
                 <WrapPanel x:Name="RockList" Visibility="Collapsed" Margin="0,0,0,6"/>
-                <Border Height="1" Background="{StaticResource LineBrush}" Margin="0,4,0,0"/>
-
-                <TextBlock Text="Abandonware" Style="{StaticResource SubTitle}" Margin="0,12,0,2"/>
-                <TextBlock Style="{StaticResource Hint}" Text="Vieux jeux téléchargés depuis la section Abandonware : où ranger les archives et les jeux, et quel programme lance les jeux DOS. Tout est enregistré automatiquement."/>
-                <TextBlock Text="Dossier de mes jeux abandonware (là où se trouvent les .exe)" Margin="0,6,0,0"/>
-                <DockPanel Margin="0,2,0,4"><Button DockPanel.Dock="Right" Content="📁  Choisir…" Click="AbanGamesBrowse_Click" Padding="12,5" Margin="6,0,0,0"/><TextBox x:Name="AbanGamesBox" ToolTip="Dossier où sont rangés tes jeux abandonware (un sous-dossier par jeu, avec son .exe)" TextChanged="AbanSetting_Changed"/></DockPanel>
-                <TextBlock Text="Programme pour les jeux DOS (DOSBox.exe, DOSBox Staging, DOSBox-X)" Margin="0,4,0,0"/>
-                <DockPanel Margin="0,2,0,4"><Button DockPanel.Dock="Right" Content="📄  Choisir…" Click="DosBoxBrowse_Click" Padding="12,5" Margin="6,0,0,0"/><TextBox x:Name="DosBoxBox" ToolTip="Vide = détection automatique" TextChanged="AbanSetting_Changed"/></DockPanel>
-                <TextBlock Text="Options ajoutées au lancement DOSBox (ex. -fullscreen)" Margin="0,4,0,0"/>
-                <TextBox x:Name="DosBoxArgsBox" Margin="0,2,0,6" TextChanged="AbanSetting_Changed"/>
-                <CheckBox x:Name="AbanExtractCheck" Content="Décompresser automatiquement les archives .zip" Margin="0,2,0,2" Checked="AbanSetting_Changed" Unchecked="AbanSetting_Changed"/>
-                <CheckBox x:Name="AbanDelCheck" Content="Supprimer l'archive après la décompression" Margin="0,2,0,2" Checked="AbanSetting_Changed" Unchecked="AbanSetting_Changed"/>
-                <CheckBox x:Name="AbanLibCheck" Content="Ajouter le jeu à ma bibliothèque après le téléchargement" Margin="0,2,0,6" Checked="AbanSetting_Changed" Unchecked="AbanSetting_Changed"/>
-                <Button Content="🔍  Détecter mes jeux abandonware (.exe)" Click="AbanScan_Click" Padding="14,7" HorizontalAlignment="Left" Margin="0,2,0,6" ToolTip="Parcourt le dossier des jeux, trouve l'exécutable de chaque jeu et l'ajoute à la bibliothèque"/>
                 <Border Height="1" Background="{StaticResource LineBrush}" Margin="0,4,0,0"/>
 
                 <TextBlock Text="Recompilation" Style="{StaticResource SubTitle}" Margin="0,12,0,2"/>

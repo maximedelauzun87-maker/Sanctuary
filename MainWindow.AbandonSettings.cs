@@ -2,40 +2,19 @@
 
 namespace RAWGame;
 
-/// <summary>Paramètres > Launchers > Abandonware : dossiers, programme DOS et options, enregistrés dès qu'on les change.</summary>
+/// <summary>Petites aides communes (choix de dossier).</summary>
 public partial class MainWindow
 {
-    bool abanLoading;
+    // fonctions Windows utilisées par plusieurs fichiers (menu de jeu, souris manette)
+    [System.Runtime.InteropServices.DllImport("user32.dll")] static extern void keybd_event(byte vk, byte scan, uint flags, UIntPtr extra);
+    [System.Runtime.InteropServices.DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+    [System.Runtime.InteropServices.DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
 
-    void LoadAbanSettings()
-    {
-        abanLoading = true;
-        AbanGamesBox.Text = cfg.AbanGames; DosBoxBox.Text = cfg.DosBoxExe; DosBoxArgsBox.Text = cfg.DosBoxArgs;
-        AbanExtractCheck.IsChecked = cfg.AbanExtract; AbanDelCheck.IsChecked = cfg.AbanDelZip; AbanLibCheck.IsChecked = cfg.AbanAddLib;
-        RecompDirBox.Text = string.IsNullOrWhiteSpace(cfg.RecompDir) ? RecompRoot : cfg.RecompDir;
-        abanLoading = false;
-    }
-
-    void AbanSetting_Changed(object sender, RoutedEventArgs e)
-    {
-        if (abanLoading || AbanGamesBox == null || AbanLibCheck == null) return;
-        cfg.AbanGames = AbanGamesBox.Text.Trim(); cfg.DosBoxExe = DosBoxBox.Text.Trim(); cfg.DosBoxArgs = DosBoxArgsBox.Text.Trim();
-        cfg.AbanExtract = AbanExtractCheck.IsChecked == true; cfg.AbanDelZip = AbanDelCheck.IsChecked == true; cfg.AbanAddLib = AbanLibCheck.IsChecked == true;
-        cfg.Save();
-    }
-
-    async void AbanScan_Click(object sender, RoutedEventArgs e) => await AbanScanAsync(false);
+    bool abanLoading;          // utilisé par la page Recompilation pendant le chargement de ses réglages
 
     static string PickFolder(Window owner, string title)
     {
         var dlg = new Microsoft.Win32.OpenFolderDialog { Title = title };
         return dlg.ShowDialog(owner) == true ? dlg.FolderName : null;
-    }
-
-    void AbanGamesBrowse_Click(object sender, RoutedEventArgs e) { var d = PickFolder(this, "Dossier des jeux abandonware"); if (d != null) AbanGamesBox.Text = d; }
-    void DosBoxBrowse_Click(object sender, RoutedEventArgs e)
-    {
-        var dlg = new Microsoft.Win32.OpenFileDialog { Title = "Choisir DOSBox", Filter = "DOSBox|dosbox*.exe|Programmes|*.exe" };
-        if (dlg.ShowDialog(this) == true) DosBoxBox.Text = dlg.FileName;
     }
 }

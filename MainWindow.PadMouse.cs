@@ -42,7 +42,7 @@ public partial class MainWindow
     internal void EnsurePadMouse() { try { padMouseTimer.Start(); } catch { } }
 
     /// <summary>Un jeu tourne (lancé depuis Sanctuary / le Big Picture) : le Big Picture ne doit plus réagir à la souris ni au curseur manette derrière lui.</summary>
-    internal bool GameRunningNow => livePlaying.Count > 0 || (abanPadTimer?.IsEnabled ?? false) || AnyEmulatorRunning();
+    internal bool GameRunningNow => livePlaying.Count > 0 || AnyEmulatorRunning();
 
     long emuChk; bool emuRun;
     /// <summary>Un émulateur (RPCS3, DuckStation, PCSX2, PPSSPP, Snes9x, Dolphin…) tourne-t-il ? Vérifié au plus une fois par seconde.</summary>

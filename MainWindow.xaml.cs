@@ -126,8 +126,7 @@ public partial class MainWindow : Window
         Game.IsEmulated = g => Ps3EntryOf(g) != null || EmuEntryOf(g) != null;
         navButtons["dec"] = NavDec; navButtons["bib"] = NavBib;
         navButtons["home"] = NavHome; navButtons["sta"] = NavSta; navButtons["par"] = NavPar;
-        navButtons["ps3"] = NavPs3; navButtons["ach"] = NavAch; navButtons["friends"] = NavFriends; navButtons["col"] = NavCol; navButtons["cal"] = NavCal; navButtons["free"] = NavFree; navButtons["aban"] = NavAban;
-        InitDownloads();
+        navButtons["ps3"] = NavPs3; navButtons["ach"] = NavAch; navButtons["friends"] = NavFriends; navButtons["col"] = NavCol; navButtons["cal"] = NavCal; navButtons["free"] = NavFree;         InitDownloads();
         // agrandir / restaurer / redimensionner : redessin forcé et différé (évite l'affichage noir)
         var redrawT = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(180) };
         redrawT.Tick += (_, _) =>
@@ -172,7 +171,7 @@ public partial class MainWindow : Window
         DeeplBox.Text = cfg.DeeplKey;
         SgdbFirstCheck.IsChecked = cfg.SgdbFirst;
         ExoBox.Text = cfg.ExophaseUser;
-        LoadAbanSettings(); Rpcs3Box.Text = cfg.Rpcs3Path; Rpcs3IsoBox.Text = cfg.Rpcs3IsoPath; RomBox.Text = cfg.RomRoot; BuildEmuPanel(); BuildPadRegs(); Ds4Refresh();
+        Rpcs3Box.Text = cfg.Rpcs3Path; Rpcs3IsoBox.Text = cfg.Rpcs3IsoPath; RomBox.Text = cfg.RomRoot; BuildEmuPanel(); BuildPadRegs(); Ds4Refresh();
         XblKeyBox.Text = cfg.XblKey; SteamKeyBox.Text = cfg.SteamKey; SteamUserBox.Text = cfg.SteamUser; RaUserBox.Text = cfg.RaUser; RaKeyBox.Text = cfg.RaKey;
         DecHideOwned.IsChecked = cfg.HideOwned;
         TranslateCheck.IsChecked = cfg.Translate;
@@ -319,6 +318,7 @@ public partial class MainWindow : Window
     {
         Activated += MainWindow_Activated;
         PurgeJunk();
+        try { if (colStore.Collections.RemoveAll(c => c.Name.Trim().Equals("Abandonware", StringComparison.OrdinalIgnoreCase)) > 0) { colStore.Updated = Fr.Now; colStore.Save(); } } catch { }          // la collection Abandonware n'existe plus (les jeux restent dans la bibliothèque)
         if (!cfg.DescIgdbMigrated) { try { MetaOverrides.ClearAutoDescriptions(); } catch { } cfg.DescIgdbMigrated = true; cfg.Save(); }
         DedupeLibrary();
         SetFullscreen(true);   // démarre toujours en plein écran
@@ -327,7 +327,7 @@ public partial class MainWindow : Window
         bool empty; lock (lib.Lock) empty = lib.Games.Count == 0;
         if (noKey || empty) await ImportFromLaunchers(true);
         _ = Task.Delay(4000).ContinueWith(_ => Dispatcher.Invoke(() => { if (cfg.PadIsolation && PadIsolation.HiddenConfigured) PadIsolation.StartForwarding(() => overlayWin != null); }));
-        FindLegendary(); FindNile(); FindGogdl(); _ = Task.Delay(9000).ContinueWith(_ => RefreshSteamPlayAsync()); _ = Task.Delay(50000).ContinueWith(_ => RockAutoScanAsync()); StartLiveTime(); _ = Task.Delay(20000).ContinueWith(_ => SyncUbiAsync(true)); _ = IndieAutoLoopAsync(); _ = Task.Delay(25000).ContinueWith(_ => XboxPcCheckAsync()); _ = Task.Delay(35000).ContinueWith(_ => Dispatcher.InvokeAsync(() => SyncStoveAsync(false))); _ = Task.Delay(4000).ContinueWith(_ => EmuScanAsync()); _ = Task.Delay(7000).ContinueWith(_ => ImportConsoleListsAsync()); _ = Task.Delay(30000).ContinueWith(_ => Dispatcher.InvokeAsync(StartContactWatch)); _ = Task.Delay(20000).ContinueWith(async _ => { PurgeSubscriptionCollections(); await XboxOwnedAutoAsync(); }); _ = Task.Delay(8000).ContinueWith(_ => FillRatingsAsync()); _ = Task.Delay(45000).ContinueWith(_ => BackfillDevelopersAsync()); _ = Task.Delay(12000).ContinueWith(_ => Dispatcher.InvokeAsync(() => AbanScanAsync(true))); if (ps3Cache.Entries.Count == 0) Dispatcher.BeginInvoke(new Action(() => _ = EnsurePs3ScanAsync()), System.Windows.Threading.DispatcherPriority.ApplicationIdle); _ = Task.Run(async () => { try { await MergeIsoEntriesAsync(); await Dispatcher.InvokeAsync(SyncRpcs3Collection); } catch { } });
+        FindLegendary(); FindNile(); FindGogdl(); _ = Task.Delay(9000).ContinueWith(_ => RefreshSteamPlayAsync()); _ = Task.Delay(50000).ContinueWith(_ => RockAutoScanAsync()); StartLiveTime(); _ = Task.Delay(20000).ContinueWith(_ => SyncUbiAsync(true)); _ = IndieAutoLoopAsync(); _ = Task.Delay(25000).ContinueWith(_ => XboxPcCheckAsync()); _ = Task.Delay(35000).ContinueWith(_ => Dispatcher.InvokeAsync(() => SyncStoveAsync(false))); _ = Task.Delay(4000).ContinueWith(_ => EmuScanAsync()); _ = Task.Delay(7000).ContinueWith(_ => ImportConsoleListsAsync()); _ = Task.Delay(30000).ContinueWith(_ => Dispatcher.InvokeAsync(StartContactWatch)); _ = Task.Delay(20000).ContinueWith(async _ => { PurgeSubscriptionCollections(); await XboxOwnedAutoAsync(); }); _ = Task.Delay(8000).ContinueWith(_ => FillRatingsAsync()); _ = Task.Delay(45000).ContinueWith(_ => BackfillDevelopersAsync()); if (ps3Cache.Entries.Count == 0) Dispatcher.BeginInvoke(new Action(() => _ = EnsurePs3ScanAsync()), System.Windows.Threading.DispatcherPriority.ApplicationIdle); _ = Task.Run(async () => { try { await MergeIsoEntriesAsync(); await Dispatcher.InvokeAsync(SyncRpcs3Collection); } catch { } });
         _ = Task.Delay(3000).ContinueWith(_ => StartupIsoScanAsync());
         _ = Task.Delay(4000).ContinueWith(_ => Dispatcher.Invoke(StartEmuWatch));      // jeux PS1 / PS2… déposés dans les dossiers de ROM : classés tout seuls
         _ = Task.Delay(9000).ContinueWith(async _ => { await RecompScanAsync(); });      // jeux PS3 (ISO / dossiers) : détectés dès le démarrage
@@ -461,9 +461,6 @@ public partial class MainWindow : Window
         }
         catch { }
         if (list.Any(n => n.Trim().Equals("Xbox PC", StringComparison.OrdinalIgnoreCase)) && XboxCloudOk(g)) { list = list.ToList(); list.Add("Xbox Cloud"); }          // petit nuage : jouable avec Xbox Cloud Gaming
-        // jeu Abandonware : logo disquette en bas à gauche de la jaquette
-        if (IsAbanGame(g) && !list.Any(n => n.Trim().Equals("Abandonware", StringComparison.OrdinalIgnoreCase)))
-        { list = list.ToList(); list.Add("Abandonware"); }
         // jeu Xbox PC installé (détecté par le launcher) : logo Xbox PC en bas à gauche de la jaquette
         if ((g.ExtraLaunch?.Any(o => o.Store == "Xbox") ?? false) && !list.Any(n => n.Trim().Equals("Xbox PC", StringComparison.OrdinalIgnoreCase)))
         { list = list.ToList(); list.Add("Xbox PC"); }
@@ -557,7 +554,6 @@ public partial class MainWindow : Window
         {
             var o = g.ExtraLaunch[0];
             bool ok = o.Launch();
-            if (ok && o.Store == "Perso" && IsAbanGame(g)) StartAbanPad(o);          // jeu abandonware : la manette simule clavier et souris
             SetStatus(ok ? $"▶ Lancement de « {g.Name} » ({o.Style.Label})…" : $"✖ Lancement impossible : {o.Target}");
             return ok;
         }
@@ -659,7 +655,6 @@ public partial class MainWindow : Window
         PageCol.Visibility = name == "col" ? Visibility.Visible : Visibility.Collapsed;
         PageCal.Visibility = name == "cal" ? Visibility.Visible : Visibility.Collapsed;
         PageFree.Visibility = name == "free" ? Visibility.Visible : Visibility.Collapsed;
-        PageAban.Visibility = name == "aban" ? Visibility.Visible : Visibility.Collapsed;
         PagePs3.Visibility = name == "ps3" ? Visibility.Visible : Visibility.Collapsed;
         PageAch.Visibility = name == "ach" ? Visibility.Visible : Visibility.Collapsed;
         PageFriends.Visibility = name == "friends" ? Visibility.Visible : Visibility.Collapsed;
@@ -677,7 +672,6 @@ public partial class MainWindow : Window
         else if (name == "con") BuildConsoles();
         else if (name == "cal") OpenCalendarPage();
         else if (name == "free") OpenFreePage();
-        else if (name == "aban") OpenAbandonPage();
         else if (name == "ach") OpenAchPage();
         else if (name == "friends") OpenFriendsPage();
         else if (name == "ps3") OpenPs3Page();

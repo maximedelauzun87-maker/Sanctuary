@@ -40,8 +40,8 @@ public partial class MainWindow
 
         var rows = new StackPanel { VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(24, 0, 24, 30) };
         Grid.SetRow(rows, 1); PageHome.Children.Add(rows);
-        string[] labels = { "Joués récemment", "Prochaines sorties" };
-        for (int r = 0; r < 2; r++)
+        string[] labels = { "Joués récemment" };          // l'accueil ne montre plus que les jeux joués récemment
+        for (int r = 0; r < 1; r++)
         {
             // une section = le titre à la verticale sur le côté gauche, puis la rangée de jaquettes
             var sec = new Grid { Margin = new Thickness(0, 0, 0, 6), HorizontalAlignment = HorizontalAlignment.Center };          // titre collé à la première jaquette, l'ensemble centré
@@ -66,7 +66,7 @@ public partial class MainWindow
     /// <summary>Adapte la taille des jaquettes à la hauteur disponible pour qu'elles ne soient jamais coupées en bas.</summary>
     void ApplyHomeSize()
     {
-        double h = Math.Clamp((PageHome.ActualHeight - 340) / 2, 100, 200);
+        double h = Math.Clamp(PageHome.ActualHeight - 340, 100, 270);
         foreach (var f in homeFrames) { f.Height = h; f.Width = h * 2 / 3; }
     }
 
@@ -102,7 +102,6 @@ public partial class MainWindow
         if (played.Count == 0) played = all.Where(g => g.Status == "playing").Take(10).Select(g => (g, g.Added)).ToList();
         FillHomeRow(0, played, played.Select(x => x.G).ToList());
         ApplyHomeSize();
-        _ = LoadHomeReleasesAsync();
     }
 
     List<Game> homeRel; DateTime homeRelAt = DateTime.MinValue; bool homeRelBusy;

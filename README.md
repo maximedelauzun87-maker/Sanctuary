@@ -108,7 +108,7 @@ Dans l'éditeur de métadonnées d'un jeu, **Chercher par nom** propose un séle
 
 
 ## Nouveaux jeux
-Tout jeu ajouté ou détecté par Sanctuary (boutiques, abandonware, recompilation, émulation) est classé automatiquement dans **Pas joué**.
+Tout jeu ajouté ou détecté par Sanctuary (boutiques, recompilation, émulation) est classé automatiquement dans **Pas joué**.
 
 
 ## Temps de jeu
