@@ -39,7 +39,7 @@ public static class WiimotePad
         try
         {
             WriteMem(h, 0xA400F0, 0x55); WriteMem(h, 0xA400FB, 0x00);          // extension non chiffrée
-            var m = new byte[22]; m[0] = 0x12; m[1] = 0x04; m[2] = 0x37; HidD_SetOutputReport(h, m, 22);
+            var m = new byte[22]; m[0] = 0x12; m[1] = 0x04; m[2] = 0x37; Out(h, m);
         }
         catch { }
     }
@@ -58,7 +58,7 @@ public static class WiimotePad
     {
         var r = new byte[22]; r[0] = 0x16; r[1] = 0x04; r[2] = (byte)(addr >> 16); r[3] = (byte)(addr >> 8); r[4] = (byte)addr; r[5] = (byte)data.Length;
         Array.Copy(data, 0, r, 6, Math.Min(16, data.Length));
-        HidD_SetOutputReport(h, r, 22); Thread.Sleep(40);
+        Out(h, r); Thread.Sleep(40);
     }
 
     /// <summary>Allume la caméra infrarouge de la Wiimote et demande les rapports « boutons + accéléromètre + IR étendu » (0x33).</summary>
@@ -66,15 +66,15 @@ public static class WiimotePad
     {
         try
         {
-            var a = new byte[22]; a[0] = 0x13; a[1] = 0x04; HidD_SetOutputReport(h, a, 22); Thread.Sleep(40);
-            var b = new byte[22]; b[0] = 0x1A; b[1] = 0x04; HidD_SetOutputReport(h, b, 22); Thread.Sleep(40);
+            var a = new byte[22]; a[0] = 0x13; a[1] = 0x04; Out(h, a); Thread.Sleep(40);
+            var b = new byte[22]; b[0] = 0x1A; b[1] = 0x04; Out(h, b); Thread.Sleep(40);
             WriteMem(h, 0xB00030, 0x01);
             WriteMem(h, 0xB00000, 0x02, 0x00, 0x00, 0x71, 0x01, 0x00, 0xAA, 0x00, 0x64);
             WriteMem(h, 0xB0001A, 0x63, 0x03);
             WriteMem(h, 0xB00033, 0x01);          // IR « basic » : 10 octets, laisse la place aux 6 octets du Nunchuk
             WriteMem(h, 0xB00030, 0x08);
-            var m = new byte[22]; m[0] = 0x12; m[1] = 0x04; m[2] = 0x37; HidD_SetOutputReport(h, m, 22);       // rapports continus : boutons + accéléromètre + IR + extension (Nunchuk)
-            var st = new byte[22]; st[0] = 0x15; HidD_SetOutputReport(h, st, 22);       // état : une extension est-elle branchée ?
+            var m = new byte[22]; m[0] = 0x12; m[1] = 0x04; m[2] = 0x37; Out(h, m);       // rapports continus : boutons + accéléromètre + IR + extension (Nunchuk)
+            var st = new byte[22]; st[0] = 0x15; Out(h, st);       // état : une extension est-elle branchée ?
         }
         catch { }
     }
@@ -95,81 +95,144 @@ public static class WiimotePad
         th.Start();
     }
 
+    // La DolphinBar (mode 4) montre jusqu'à 4 « Wiimotes » à Windows, même vides : on ouvre chaque appareil et celui qui répond le premier est la Wiimote en service.
+    static readonly object gate = new(); static object owner; static long lastRx; static readonly HashSet<string> opened = new();
+
     static void Loop()
     {
         while (!stop)
         {
-            SafeFileHandle h = null;
             try
             {
-                if (Process.GetProcessesByName("Dolphin").Length > 0) { Thread.Sleep(3000); continue; }      // Dolphin pilote la Wiimote pendant le jeu
-                var path = FindWiimote();
-                if (path == null) { Thread.Sleep(2500); continue; }
-                h = CreateFile(path, 0xC0000000, 3, IntPtr.Zero, 3, 0, IntPtr.Zero);        // lecture + écriture, partagé
-                if (h.IsInvalid) { Diag = "Wiimote : ouverture impossible (erreur Windows " + Marshal.GetLastWin32Error() + "), chemin " + path; Thread.Sleep(2500); continue; }
-                try { var led = new byte[22]; led[0] = 0x11; led[1] = 0x10; HidD_SetOutputReport(h, led, 22); } catch { }      // allume la LED 1
-                connected = true; ptrX = ptrY = -1;
-                EnableIr(h);
-                using var fs = new FileStream(h, FileAccess.ReadWrite, 22, false);
-                var buf = new byte[22];
-                while (!stop)
-                {
-                    int n = fs.Read(buf, 0, 22);               // bloquant : un rapport à chaque changement de bouton
-                    if (n < 3) break;
-                    if (buf[0] == 0x20 && n >= 4)          // état : extension branchée / retirée
+                if (Process.GetProcessesByName("Dolphin").Length == 0)      // Dolphin pilote la Wiimote pendant le jeu
+                    foreach (var path in FindWiimotes())
                     {
-                        bool ext = (buf[3] & 0x02) != 0;
-                        if (ext != nunchuk) { nunchuk = ext; if (ext) InitExtension(h); else { var mm = new byte[22]; mm[0] = 0x12; mm[1] = 0x04; mm[2] = 0x37; HidD_SetOutputReport(h, mm, 22); } }
-                        continue;
+                        lock (gate) { if (!opened.Add(path)) continue; }
+                        var pp = path;
+                        new Thread(() => Worker(pp)) { IsBackground = true, Name = "Wiimote HID" }.Start();
                     }
-                    if (buf[0] >= 0x30 && buf[0] <= 0x3F)
+            }
+            catch { }
+            Thread.Sleep(2500);
+        }
+    }
+
+    static void Release(object me)
+    {
+        lock (gate)
+        {
+            if (owner != me) return;
+            owner = null; connected = false; buttons = 0; home = false; nunchuk = false; zHeld = false; wiiA = false;
+        }
+    }
+
+    static void Worker(string path)
+    {
+        SafeFileHandle h = null; var me = new object(); bool alive = true;
+        try
+        {
+            h = CreateFile(path, 0xC0000000, 3, IntPtr.Zero, 3, 0, IntPtr.Zero);        // lecture + écriture, partagé
+            if (h.IsInvalid) { Diag = "Wiimote : ouverture impossible (erreur Windows " + Marshal.GetLastWin32Error() + "), chemin " + path; return; }
+            using var fs = new FileStream(h, FileAccess.ReadWrite, 22, false);
+            var hh = h;
+            new Thread(() =>      // demande l'état toutes les secondes tant qu'aucune Wiimote ne répond, puis toutes les 3 s ; sans réponse pendant 6 s : Wiimote perdue
+            {
+                while (alive && !stop)
+                {
+                    try { var st = new byte[22]; st[0] = 0x15; Out(hh, st); } catch { }
+                    bool mine; lock (gate) mine = owner == me;
+                    if (mine && Environment.TickCount64 - Interlocked.Read(ref lastRx) > 6000) Release(me);
+                    Thread.Sleep(mine ? 3000 : 1000);
+                }
+            }) { IsBackground = true, Name = "Wiimote ping" }.Start();
+            var buf = new byte[22];
+            while (!stop)
+            {
+                int n = fs.Read(buf, 0, 22);               // bloquant : un rapport à chaque changement de bouton
+                if (n < 3) break;
+                bool mine, claimed = false;
+                lock (gate)
+                {
+                    if (owner == null) { owner = me; claimed = true; }
+                    mine = owner == me;
+                    if (mine) Interlocked.Exchange(ref lastRx, Environment.TickCount64);
+                }
+                if (claimed)
+                {
+                    connected = true; ptrX = ptrY = -1; nunchuk = false;
+                    Diag = "Wiimote : appareil actif " + path;
+                    System.Threading.Tasks.Task.Run(() =>
                     {
-                        byte b1 = buf[1], b2 = buf[2]; int m = 0;
-                        if ((b1 & 0x08) != 0) m |= Up; if ((b1 & 0x04) != 0) m |= Down; if ((b1 & 0x01) != 0) m |= Left; if ((b1 & 0x02) != 0) m |= Right;
-                        if ((b1 & 0x10) != 0) m |= Menu; if ((b2 & 0x10) != 0) m |= View;
-                        if ((b2 & 0x08) != 0) m |= BtnA; if ((b2 & 0x04) != 0) m |= BtnB; if ((b2 & 0x02) != 0) m |= BtnX; if ((b2 & 0x01) != 0) m |= BtnY;
-                        wiiA = (b2 & 0x08) != 0; bool z = false;
-                        if (buf[0] == 0x37 && n >= 22 && nunchuk)          // Nunchuk : stick = croix, Z = A, C = B
+                        try { var led = new byte[22]; led[0] = 0x11; led[1] = 0x10; Out(hh, led); } catch { }      // allume la LED 1
+                        EnableIr(hh);
+                    });
+                }
+                if (!mine) continue;
+                if (buf[0] == 0x20 && n >= 4)          // état : extension branchée / retirée
+                {
+                    bool ext = (buf[3] & 0x02) != 0;
+                    if (ext != nunchuk) { nunchuk = ext; if (ext) InitExtension(h); else { var mm = new byte[22]; mm[0] = 0x12; mm[1] = 0x04; mm[2] = 0x37; Out(h, mm); } }
+                    else { var mm = new byte[22]; mm[0] = 0x12; mm[1] = 0x04; mm[2] = 0x37; Out(h, mm); }      // le mode de rapports peut avoir été remis à zéro
+                    continue;
+                }
+                if (buf[0] >= 0x30 && buf[0] <= 0x3F)
+                {
+                    byte b1 = buf[1], b2 = buf[2]; int m = 0;
+                    if ((b1 & 0x08) != 0) m |= Up; if ((b1 & 0x04) != 0) m |= Down; if ((b1 & 0x01) != 0) m |= Left; if ((b1 & 0x02) != 0) m |= Right;
+                    if ((b1 & 0x10) != 0) m |= Menu; if ((b2 & 0x10) != 0) m |= View;
+                    if ((b2 & 0x08) != 0) m |= BtnA; if ((b2 & 0x04) != 0) m |= BtnB; if ((b2 & 0x02) != 0) m |= BtnX; if ((b2 & 0x01) != 0) m |= BtnY;
+                    wiiA = (b2 & 0x08) != 0; bool z = false;
+                    if (buf[0] == 0x37 && n >= 22 && nunchuk)          // Nunchuk : stick = croix, Z = A, C = B
+                    {
+                        int sx = buf[16], sy = buf[17], nb = buf[21];
+                        stickRx = sx; stickRy = sy;
+                        if ((nb & 0x01) == 0) { m |= BtnA; z = true; }
+                        if ((nb & 0x02) == 0) m |= BtnB;
+                        deskBtns = m;
+                        if (sx < 70) m |= Left; else if (sx > 186) m |= Right;
+                        if (sy > 186) m |= Up; else if (sy < 70) m |= Down;
+                    }
+                    else { deskBtns = m; stickRx = stickRy = 128; }
+                    zHeld = z; buttons = m; { bool hNow = (b2 & 0x80) != 0; if (hNow && !home) { try { HomeDown?.Invoke(); } catch { } } home = hNow; }
+                    if (buf[0] == 0x37 && n >= 16)          // IR basic : 2 points par 5 octets (x, y sur 10 bits)
+                    {
+                        double px = 0, py = 0; int cnt = 0;
+                        for (int g = 0; g < 2; g++)
                         {
-                            int sx = buf[16], sy = buf[17], nb = buf[21];
-                            stickRx = sx; stickRy = sy;
-                            if ((nb & 0x01) == 0) { m |= BtnA; z = true; }
-                            if ((nb & 0x02) == 0) m |= BtnB;
-                            deskBtns = m;
-                            if (sx < 70) m |= Left; else if (sx > 186) m |= Right;
-                            if (sy > 186) m |= Up; else if (sy < 70) m |= Down;
+                            int o = 6 + g * 5; int hi = buf[o + 2];
+                            (int x, int y)[] pts = { (buf[o] | ((hi >> 4) & 3) << 8, buf[o + 1] | ((hi >> 6) & 3) << 8), (buf[o + 3] | (hi & 3) << 8, buf[o + 4] | ((hi >> 2) & 3) << 8) };
+                            foreach (var (x, y) in pts) { if (x >= 1023 && y >= 1023) continue; if (cnt < 2) { px += x; py += y; cnt++; } }
                         }
-                        else { deskBtns = m; stickRx = stickRy = 128; }
-                        zHeld = z; buttons = m; { bool hNow = (b2 & 0x80) != 0; if (hNow && !home) { try { HomeDown?.Invoke(); } catch { } } home = hNow; }
-                        if (buf[0] == 0x37 && n >= 16)          // IR basic : 2 points par 5 octets (x, y sur 10 bits)
+                        if (cnt > 0)
                         {
-                            double px = 0, py = 0; int cnt = 0;
-                            for (int g = 0; g < 2; g++)
-                            {
-                                int o = 6 + g * 5; int hi = buf[o + 2];
-                                (int x, int y)[] pts = { (buf[o] | ((hi >> 4) & 3) << 8, buf[o + 1] | ((hi >> 6) & 3) << 8), (buf[o + 3] | (hi & 3) << 8, buf[o + 4] | ((hi >> 2) & 3) << 8) };
-                                foreach (var (x, y) in pts) { if (x >= 1023 && y >= 1023) continue; if (cnt < 2) { px += x; py += y; cnt++; } }
-                            }
-                            if (cnt > 0)
-                            {
-                                double nxx = Math.Clamp(1 - px / cnt / 1023.0, 0, 1), nyy = Math.Clamp(py / cnt / 767.0, 0, 1);
-                                ptrX = (int)(nxx * 1000); ptrY = (int)(nyy * 1000); Interlocked.Exchange(ref ptrTick, Environment.TickCount64);
-                            }
+                            double nxx = Math.Clamp(1 - px / cnt / 1023.0, 0, 1), nyy = Math.Clamp(py / cnt / 767.0, 0, 1);
+                            ptrX = (int)(nxx * 1000); ptrY = (int)(nyy * 1000); Interlocked.Exchange(ref ptrTick, Environment.TickCount64);
                         }
                     }
                 }
             }
-            catch { }
-            finally { connected = false; buttons = 0; home = false; nunchuk = false; zHeld = false; wiiA = false; try { h?.Dispose(); } catch { } }
-            Thread.Sleep(2000);
+        }
+        catch { }
+        finally
+        {
+            alive = false; Release(me);
+            lock (gate) opened.Remove(path);
+            try { h?.Dispose(); } catch { }
         }
     }
 
-    static string FindWiimote()
+    /// <summary>Envoie un rapport à la Wiimote : d'abord par la voie « rapport de sortie », sinon par une écriture directe (certains adaptateurs, DolphinBar mode 4).</summary>
+    static void Out(SafeFileHandle h, byte[] r)
+    {
+        if (!HidD_SetOutputReport(h, r, r.Length)) WriteFile(h, r, (uint)r.Length, out _, IntPtr.Zero);
+    }
+
+    static List<string> FindWiimotes()
     {
         HidD_GetHidGuid(out var g);
         var set = SetupDiGetClassDevs(ref g, null, IntPtr.Zero, 0x12);       // présents + interfaces de périphérique
-        if (set == IntPtr.Zero || set == new IntPtr(-1)) return null;
+        var found = new List<string>();
+        if (set == IntPtr.Zero || set == new IntPtr(-1)) return found;
         var seen = new List<string>();
         try
         {
@@ -185,7 +248,7 @@ public static class WiimotePad
                     if (!SetupDiGetDeviceInterfaceDetail(set, ref ifc, mem, need, out _, IntPtr.Zero)) continue;
                     var path = Marshal.PtrToStringUni(mem + 4);
                     var low = path?.ToLowerInvariant() ?? "";
-                    if (low.Contains("vid_057e") && (low.Contains("pid_0306") || low.Contains("pid_0330"))) return path;
+                    if (low.Contains("vid_057e") && (low.Contains("pid_0306") || low.Contains("pid_0330"))) { found.Add(path); continue; }
                     if (low.Contains("vid_057e") || low.Contains("mayflash") || low.Contains("vid_0079")) seen.Add(low.Length > 70 ? low.Substring(0, 70) : low);
                 }
                 finally { Marshal.FreeHGlobal(mem); }
@@ -193,12 +256,14 @@ public static class WiimotePad
         }
         catch { }
         finally { SetupDiDestroyDeviceInfoList(set); }
-        Diag = seen.Count == 0 ? "Wiimote : aucun appareil Nintendo vu par Windows (DolphinBar : essaie le mode 1 ou 2 si le mode 4 ne marche pas)" : "Wiimote : appareils vus mais non reconnus : " + string.Join(" | ", seen.Distinct().Take(4));
-        return null;
+        if (found.Count > 0) return found;
+        Diag = seen.Count == 0 ? "Wiimote : aucun appareil Nintendo vu par Windows (DolphinBar : mode 4 attendu, Wiimote allumée et synchronisée)" : "Wiimote : appareils vus mais non reconnus : " + string.Join(" | ", seen.Distinct().Take(4));
+        return found;
     }
 
     [StructLayout(LayoutKind.Sequential)] struct SpDeviceInterfaceData { public int cbSize; public Guid ClassGuid; public int Flags; public IntPtr Reserved; }
     [DllImport("hid.dll")] static extern void HidD_GetHidGuid(out Guid g);
+    [DllImport("kernel32.dll", SetLastError = true)] static extern bool WriteFile(SafeFileHandle h, byte[] buf, uint n, out uint written, IntPtr ov);
     [DllImport("hid.dll")] static extern bool HidD_SetOutputReport(SafeFileHandle h, byte[] buf, int len);
     [DllImport("setupapi.dll", CharSet = CharSet.Unicode)] static extern IntPtr SetupDiGetClassDevs(ref Guid g, string enumerator, IntPtr hwnd, uint flags);
     [DllImport("setupapi.dll")] static extern bool SetupDiEnumDeviceInterfaces(IntPtr set, IntPtr info, ref Guid g, uint index, ref SpDeviceInterfaceData data);
