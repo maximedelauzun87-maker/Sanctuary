@@ -38,6 +38,44 @@ public partial class MainWindow
         return res;
     }
 
+    /// <summary>Type de manette d'après le fabricant (identifiant USB) : Xbox, PlayStation, SHIELD, Nintendo…</summary>
+    static string PadTypeOf(string key, string driver)
+    {
+        var vid = key.Length >= 4 ? key.Substring(0, 4).ToUpperInvariant() : "";
+        return vid switch
+        {
+            "045E" => "Manette Xbox",
+            "054C" => "Manette PlayStation",
+            "057E" => "Manette Nintendo",
+            "0955" => "NVIDIA SHIELD",
+            "28DE" => "Steam Controller",
+            "046D" => "Manette Logitech",
+            "2DC8" => "Manette 8BitDo",
+            "0F0D" => "Manette HORI",
+            "0079" => "Manette générique",
+            _ => string.IsNullOrWhiteSpace(driver) ? "Manette" : driver
+        };
+    }
+
+    string padListSig; System.Windows.Threading.DispatcherTimer padListTimer;
+    /// <summary>Tant que Paramètres est ouvert, la liste des manettes se met à jour toute seule quand on en branche ou débranche une.</summary>
+    void StartPadListTimer()
+    {
+        if (padListTimer != null) return;
+        padListTimer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
+        padListTimer.Tick += (_, _) =>
+        {
+            try
+            {
+                if (!PadRegPanel.IsVisible || PadRegPanel.IsKeyboardFocusWithin) return;
+                var sig = string.Join(",", PadsPresent().Select(x => x.Key)) + "|" + (cfg.Pads?.Count ?? 0);
+                if (sig != padListSig) { padListSig = sig; BuildPadRegs(); }
+            }
+            catch { }
+        };
+        padListTimer.Start();
+    }
+
     void PadDetect_Click(object sender, RoutedEventArgs e)
     {
         var present = PadsPresent();
@@ -53,13 +91,14 @@ public partial class MainWindow
     {
         PadRegPanel.Children.Clear();
         cfg.Pads ??= new();
-        // manette NVIDIA SHIELD (identifiant 0955) : ajoutée toute seule à la liste dès qu'elle est branchée / connectée en Bluetooth
+        // toute manette détectée est ajoutée toute seule à la liste (Xbox, PlayStation, SHIELD, générique…), avec son type
         try
         {
-            foreach (var sp in PadsPresent().Where(x => x.Key.StartsWith("0955:")))
-                if (!cfg.Pads.Any(x => x.Key == sp.Key)) { cfg.Pads.Add(new PadReg { Key = sp.Key, Driver = sp.Driver, Name = "NVIDIA SHIELD" }); cfg.Save(); }
+            foreach (var sp in PadsPresent())
+                if (!cfg.Pads.Any(x => x.Key == sp.Key)) { cfg.Pads.Add(new PadReg { Key = sp.Key, Driver = sp.Driver, Name = PadTypeOf(sp.Key, sp.Driver) }); cfg.Save(); }
         }
         catch { }
+        StartPadListTimer();
         // une manette vue en double par Windows (même modèle) n'est enregistrée qu'une fois : on fusionne les anciennes entrées « #1 / #2 »
         bool fused = false;
         foreach (var pr in cfg.Pads) if (pr.Key.Contains('#')) { pr.Key = pr.Key.Substring(0, pr.Key.IndexOf('#')); fused = true; }
@@ -86,11 +125,9 @@ public partial class MainWindow
             box.LostFocus += (_, _) => { var t = box.Text.Trim(); if (t.Length > 0 && t != p.Name) { p.Name = t; cfg.Save(); } };
             var del = new Button { Content = "✖", Padding = new Thickness(10, 4, 10, 4), ToolTip = "Retirer cette manette de la liste", Margin = new Thickness(8, 0, 0, 0) };
             del.Click += (_, _) => { cfg.Pads.Remove(p); cfg.Save(); BuildPadRegs(); };
-            var rec = new Button { Content = p.OpenMask != 0 ? "🎯  Big Picture : " + PadBtnNames(p.OpenMask) : "🎯  Choisir le bouton du Big Picture", Padding = new Thickness(10, 4, 10, 4), Margin = new Thickness(8, 0, 0, 0),
-                IsEnabled = on, ToolTip = on ? "Appuie ensuite sur 2 boutons ou plus de cette manette et garde-les une demi-seconde" : "Allume la manette pour choisir ses boutons" };
-            rec.Click += (_, _) => RecordPadOpen(p, rec);
-            Grid.SetColumn(box, 1); Grid.SetColumn(rec, 2); Grid.SetColumn(del, 3);
-            row.Children.Add(dot); row.Children.Add(box); row.Children.Add(rec); row.Children.Add(del);
+            var info = new TextBlock { Text = "   " + PadTypeOf(p.Key, p.Driver) + "  ·  " + p.Key, FontSize = 12, Foreground = Res("MutedBrush"), VerticalAlignment = VerticalAlignment.Center, ToolTip = p.Driver };
+            Grid.SetColumn(box, 1); Grid.SetColumn(info, 2); Grid.SetColumn(del, 3);
+            row.Children.Add(dot); row.Children.Add(box); row.Children.Add(info); row.Children.Add(del);
             PadRegPanel.Children.Add(row);
         }
     }

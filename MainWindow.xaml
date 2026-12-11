@@ -824,7 +824,7 @@
                 </StackPanel>
                 <CheckBox x:Name="PadWinCheck" Content="Souris manette dans tout Windows : stick gauche = souris, A = clic, X = clic droit, stick droit = molette" Margin="0,2,0,10" Click="PadWinCheck_Click" ToolTip="Actif sur le bureau et dans les programmes, jamais pendant un jeu en plein écran ni pendant un jeu lancé depuis Sanctuary"/>
                 <TextBlock Text="Mes manettes" Style="{StaticResource SubTitle}" Margin="0,6,0,4"/>
-                <TextBlock Style="{StaticResource Hint}" Margin="0,0,0,6" TextWrapping="Wrap" Text="Branche tes manettes puis clique sur « Détecter et enregistrer » : elles restent dans la liste, avec le nom que tu leur donnes. Toutes peuvent ouvrir et piloter le Big Picture."/>
+                <TextBlock Style="{StaticResource Hint}" Margin="0,0,0,6" TextWrapping="Wrap" Text="Tes manettes sont détectées automatiquement dès qu'elles sont branchées ou allumées : elles restent dans la liste avec leur type, et tu peux leur donner un nom. Toutes pilotent le Big Picture."/>
                 <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
                   <Button Content="🔍  Détecter et enregistrer mes manettes" Padding="12,6" Margin="0,0,8,0" Click="PadDetect_Click"/>
                   <Button Content="🧪  Tester les boutons" Padding="12,6" Click="PadTest_Click"/>

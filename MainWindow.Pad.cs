@@ -151,7 +151,7 @@ public partial class MainWindow
         bool wiiNow = WiimotePad.Connected;
         if (wiiNow != wiiConnLogged) { wiiConnLogged = wiiNow; logs.Add(wiiNow ? "Wiimote : détectée (bouton Accueil = Big Picture)" : "Wiimote : déconnectée"); }
         if (WiimotePad.TryGet(out _, out var wiiHome)) { wiiHomeWas = wiiHome; } else wiiHomeWas = false;      // bouton Accueil de la Wiimote : ouvre / ferme le Big Picture
-        if (!Rpcs3Running()) PollPadRegs();                  // boutons enregistrés par manette (Paramètres) ; coupés pendant RPCS3 (conflit avec son overlay)
+        // (ouverture du Big Picture par boutons enregistrés par manette : retirée)                  // boutons enregistrés par manette (Paramètres) ; coupés pendant RPCS3 (conflit avec son overlay)
         PollShieldOpen();
         PollDisplayCombo();                                  // Menu + stick droit : changer d'écran
         PollOverlayGuide();                                  // bouton Xbox central pendant un jeu : overlay Sanctuary
