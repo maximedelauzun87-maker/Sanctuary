@@ -188,7 +188,7 @@ public partial class MainWindow : Window
         Closing += (_, _) => { lib.Save(); cfg.Save(); };
         Loaded += MainWindow_Loaded;
         ready = true;
-        SourceInitialized += (_, _) => { try { WindowStartupLocation = WindowStartupLocation.Manual; SetFullscreen(true); } catch { } };      // plein écran dès la création de la fenêtre, avant son affichage
+        SourceInitialized += (_, _) => { try { WindowStartupLocation = WindowStartupLocation.Manual; SetFullscreen(true); if (Veil) Left = -20000; } catch { } };      // plein écran dès la création de la fenêtre, avant son affichage
         StartRpcs3Watch(); SyncPs3Keys(); WiimotePad.Busy = () => GameRunningNow; WiimotePad.Start(); StartEmuCursorWatch();
         Dispatcher.BeginInvoke(new Action(() => { Ds4Refresh(); Ds4AutoLaunch(); }), System.Windows.Threading.DispatcherPriority.ApplicationIdle);
     }
@@ -201,6 +201,8 @@ public partial class MainWindow : Window
 
     // ------------------------------------------------------------------ plein écran
     bool fullscreen;
+    internal static bool Veil;      // fenêtre gardée hors de l'écran tant que le cadre de démarrage est affiché
+    internal void Reveal() { Veil = false; try { if (fullscreen) FillScreen(true); Activate(); } catch { } }
 
 
     /// <summary>
@@ -324,7 +326,7 @@ public partial class MainWindow : Window
         if (!cfg.DescIgdbMigrated) { try { MetaOverrides.ClearAutoDescriptions(); } catch { } cfg.DescIgdbMigrated = true; cfg.Save(); }
         DedupeLibrary();
         SetFullscreen(true);   // démarre toujours en plein écran
-        if (fullscreen) FillScreen(true);      // retaille avec le bon DPI une fois la fenêtre affichée
+        if (fullscreen && !Veil) FillScreen(true);      // retaille avec le bon DPI une fois la fenêtre affichée
         // sans identifiants IGDB : on part des launchers installés pour remplir la bibliothèque
         bool noKey = !igdb.HasIgdb;
         bool empty; lock (lib.Lock) empty = lib.Games.Count == 0;
