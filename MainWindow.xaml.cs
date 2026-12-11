@@ -317,6 +317,7 @@ public partial class MainWindow : Window
     async void MainWindow_Loaded(object sender, RoutedEventArgs e)
     {
         Activated += MainWindow_Activated;
+        ShowAppIntro();
         await Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.Background);      // la fenêtre s'affiche d'abord, le nettoyage et le chargement viennent ensuite
         PurgeJunk();
         try { if (colStore.Collections.RemoveAll(c => c.Name.Trim().Equals("Abandonware", StringComparison.OrdinalIgnoreCase)) > 0) { colStore.Updated = Fr.Now; colStore.Save(); } } catch { }          // la collection Abandonware n'existe plus (les jeux restent dans la bibliothèque)

@@ -71,17 +71,6 @@ public partial class MainWindow
         }
         if (fused) cfg.Save();
         var present = PadsPresent().Select(x => x.Key).ToHashSet();
-        foreach (var (wname, won, wtip) in new[] { ("Wiimote", WiimotePad.Connected, "Accueil = ouvrir / fermer le Big Picture · A, B, + , -, 1, 2 et croix = navigation"), ("Nunchuk", WiimotePad.Nunchuk, "Branché sur la Wiimote : stick = croix, Z = A, C = B") })
-        {
-            var wrow = new Grid { Margin = new Thickness(0, 0, 0, 6) };
-            wrow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            wrow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            var wdot = new TextBlock { Text = won ? "● connecté" : "○ absent", Width = 96, FontSize = 12, VerticalAlignment = VerticalAlignment.Center,
-                Foreground = won ? new SolidColorBrush(Color.FromRgb(90, 220, 140)) : Res("MutedBrush") };
-            var wtxt = new TextBlock { Text = (wname == "Wiimote" ? "🎮  Wiimote" : "🕹  Nunchuk") + "   —   " + wtip, FontSize = 13, VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap };
-            Grid.SetColumn(wtxt, 1); wrow.Children.Add(wdot); wrow.Children.Add(wtxt);
-            PadRegPanel.Children.Add(wrow);
-        }
         if (cfg.Pads.Count == 0) { PadRegPanel.Children.Add(new TextBlock { Text = "Aucune manette enregistrée pour l'instant.", Foreground = Res("MutedBrush"), FontSize = 12 }); return; }
         foreach (var pad in cfg.Pads.ToList())
         {
