@@ -38,6 +38,7 @@ public partial class MainWindow
     {
         shareTimer.Tick += (_, _) => PollShare();
         shareTimer.Start();
+        WiimotePad.HomeDown += () => Dispatcher.BeginInvoke(new Action(() => { logs.Add("Wiimote : Accueil → Big Picture"); ToggleBigPicture(); }));      // bouton Accueil de la Wiimote : ouvre / ferme le Big Picture
         try { PadWinCheck.IsChecked = cfg.PadWindows; } catch { }
         ShieldBridge.StartRaw();
         _ = MusicDir;          // crée le dossier « Musique »                              // bouton NVIDIA (appareil HID secondaire de la SHIELD)
@@ -134,7 +135,7 @@ public partial class MainWindow
     {
         bool wiiNow = WiimotePad.Connected;
         if (wiiNow != wiiConnLogged) { wiiConnLogged = wiiNow; logs.Add(wiiNow ? "Wiimote : détectée (bouton Accueil = Big Picture)" : "Wiimote : déconnectée"); }
-        if (WiimotePad.TryGet(out _, out var wiiHome)) { if (wiiHome && !wiiHomeWas) { logs.Add("Wiimote : Accueil → Big Picture"); ToggleBigPicture(); } wiiHomeWas = wiiHome; } else wiiHomeWas = false;      // bouton Accueil de la Wiimote : ouvre / ferme le Big Picture
+        if (WiimotePad.TryGet(out _, out var wiiHome)) { wiiHomeWas = wiiHome; } else wiiHomeWas = false;      // bouton Accueil de la Wiimote : ouvre / ferme le Big Picture
         if (!Rpcs3Running()) PollPadRegs();                  // boutons enregistrés par manette (Paramètres) ; coupés pendant RPCS3 (conflit avec son overlay)
         PollShieldOpen();
         PollDisplayCombo();                                  // Menu + stick droit : changer d'écran

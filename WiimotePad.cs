@@ -13,6 +13,8 @@ public static class WiimotePad
     static volatile int buttons; static volatile bool home, connected;
     static Thread th; static volatile bool stop;
     public static bool Connected => connected;
+    /// <summary>Levé dès l'appui sur Accueil (sur le fil de lecture) : un appui très court n'est plus manqué.</summary>
+    public static event Action HomeDown;
     static volatile bool nunchuk, zHeld, wiiA;
     static volatile int deskBtns, stickRx = 128, stickRy = 128;
     /// <summary>Pour piloter la souris de Windows : boutons sans la croix fictive du stick, et stick du Nunchuk analogique (±32767 façon XInput).</summary>
@@ -136,7 +138,7 @@ public static class WiimotePad
                             if (sy > 186) m |= Up; else if (sy < 70) m |= Down;
                         }
                         else { deskBtns = m; stickRx = stickRy = 128; }
-                        zHeld = z; buttons = m; home = (b2 & 0x80) != 0;
+                        zHeld = z; buttons = m; { bool hNow = (b2 & 0x80) != 0; if (hNow && !home) { try { HomeDown?.Invoke(); } catch { } } home = hNow; }
                         if (buf[0] == 0x37 && n >= 16)          // IR basic : 2 points par 5 octets (x, y sur 10 bits)
                         {
                             double px = 0, py = 0; int cnt = 0;
