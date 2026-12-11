@@ -119,8 +119,8 @@ public partial class MainWindow
     /// <summary>Paramètres façon Steam : catégories à gauche, contenu de la catégorie choisie à droite.</summary>
     void InitParNav()
     {
-        var cards = new[] { ParC0, ParC1, ParC2, ParC3, ParC4, ParC5, ParC6, ParC7, ParC8, ParC9 };
-        var titles = new[] { "🚀  Launchers", "🔑  Clés et services", "🏆  Succès et trophées", "🕹  Émulation", "💾  Données", "🎮  Manette et arrière-plan", "🚫  Exclusions", "⬆  Mises à jour", "💾  Sauvegardes", "🎯  Overlay" };
+        var cards = new[] { ParC0, ParC1, ParC2, ParC3, ParC4, ParC5, ParC6, ParC7, ParC8, ParC9, ParC10 };
+        var titles = new[] { "🚀  Launchers", "🔑  Clés et services", "🏆  Succès et trophées", "🕹  Émulation", "💾  Données", "🖥  Arrière-plan et vidéos", "🚫  Exclusions", "⬆  Mises à jour", "💾  Sauvegardes", "🎯  Overlay", "🎮  Contrôleurs" };
         var btns = new List<Button>();
         void Select(int k)
         {
@@ -142,6 +142,7 @@ public partial class MainWindow
             b.Click += (_, _) => Select(k);
             btns.Add(b); ParNav.Children.Add(b);
         }
+        ParNav.Children.Remove(btns[10]); ParNav.Children.Insert(5, btns[10]);      // « Contrôleurs » juste avant « Arrière-plan et vidéos »
         Select(0);
     }
 

@@ -807,37 +807,7 @@
 
             <Border x:Name="ParC5" Style="{StaticResource Card}" Visibility="Collapsed">
               <StackPanel>
-                <TextBlock Text="🎮  Manette et arrière-plan" Style="{StaticResource CardTitle}"/>
-                <TextBlock Text="Boutons pour ouvrir le Big Picture" Style="{StaticResource SubTitle}" Margin="0,4,0,4"/>
-                <ComboBox x:Name="PadComboBox" Visibility="Collapsed"><ComboBoxItem Content=""/><ComboBoxItem Content=""/><ComboBoxItem Content=""/><ComboBoxItem Content=""/><ComboBoxItem Content=""/><ComboBoxItem Content=""/></ComboBox>
-                <TextBlock x:Name="PadRecordInfo" Style="{StaticResource Hint}" Margin="0,0,0,6" Text="Combinaison actuelle : Vue + B."/>
-                <StackPanel Orientation="Horizontal" Margin="0,2,0,10">
-                  <Button x:Name="PadRecordBtn" Content="🎮  Choisir les boutons…" Padding="12,6" Margin="0,0,8,0" Click="PadRecord_Click"/>
-                  <Button Content="Par défaut (Vue + B)" Padding="12,6" Click="PadReset_Click"/>
-                </StackPanel>
-                <TextBlock Text="Pendant un jeu RPCS3" Style="{StaticResource SubTitle}" Margin="0,6,0,4"/>
-                <TextBlock Style="{StaticResource Hint}" TextWrapping="Wrap" Margin="0,0,0,6" Text="Quand RPCS3 tourne, Sanctuary utilise cette combinaison (et ignore les boutons enregistrés par manette) pour ne pas gêner l'overlay de RPCS3."/>
-                <TextBlock x:Name="PadRecordPs3Info" Style="{StaticResource Hint}" Margin="0,0,0,6" Text="Pendant RPCS3 : LB + RB + R3."/>
-                <StackPanel Orientation="Horizontal" Margin="0,2,0,10">
-                  <Button Content="🎮  Choisir les boutons…" Padding="12,6" Margin="0,0,8,0" Click="PadRecordPs3_Click"/>
-                  <Button Content="Par défaut (LB + RB + R3)" Padding="12,6" Click="PadResetPs3_Click"/>
-                </StackPanel>
-                <CheckBox x:Name="PadWinCheck" Content="Souris manette dans tout Windows : stick gauche = souris, A = clic, X = clic droit, stick droit = molette" Margin="0,2,0,10" Click="PadWinCheck_Click" ToolTip="Actif sur le bureau et dans les programmes, jamais pendant un jeu en plein écran ni pendant un jeu lancé depuis Sanctuary"/>
-                <TextBlock Text="Mes manettes" Style="{StaticResource SubTitle}" Margin="0,6,0,4"/>
-                <TextBlock Style="{StaticResource Hint}" Margin="0,0,0,6" TextWrapping="Wrap" Text="Tes manettes sont détectées automatiquement dès qu'elles sont branchées ou allumées : elles restent dans la liste avec leur type, et tu peux leur donner un nom. Toutes pilotent le Big Picture."/>
-                <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
-                  <Button Content="🔍  Détecter et enregistrer mes manettes" Padding="12,6" Margin="0,0,8,0" Click="PadDetect_Click"/>
-                  <Button Content="🧪  Tester les boutons" Padding="12,6" Click="PadTest_Click"/>
-                </StackPanel>
-                <StackPanel x:Name="PadRegPanel" Margin="0,0,0,10"/>
-                <TextBlock Text="Manette PlayStation (DS4Windows)" Style="{StaticResource SubTitle}" Margin="0,6,0,4"/>
-                <TextBlock Style="{StaticResource Hint}" Margin="0,0,0,6" TextWrapping="Wrap" Text="DS4Windows fait passer une manette PlayStation (DS4, DualSense) pour une manette Xbox : elle marche alors partout (Big Picture, RPCS3 en mode XInput, jeux). Sanctuary le télécharge et le lance pour toi."/>
-                <WrapPanel Margin="0,0,0,6">
-                  <Button x:Name="Ds4InstallBtn" Content="⬇  Installer DS4Windows" Padding="12,6" Margin="0,0,8,6" Click="Ds4Install_Click"/>
-                  <Button Content="▶  Lancer DS4Windows" Padding="12,6" Margin="0,0,8,6" Click="Ds4Launch_Click"/>
-                </WrapPanel>
-                <CheckBox x:Name="Ds4AutoCheck" Content="Lancer DS4Windows en même temps que Sanctuary" Margin="0,0,0,4" Click="Ds4Auto_Click"/>
-                <TextBlock x:Name="Ds4Status" Style="{StaticResource Hint}" Margin="0,0,0,10" TextWrapping="Wrap"/>
+                <TextBlock Text="🖥  Arrière-plan et vidéos" Style="{StaticResource CardTitle}"/>
                 <CheckBox x:Name="RunBgCheck" Visibility="Collapsed"/>
                 <TextBlock Style="{StaticResource Hint}" Margin="0,0,0,10" Text="Sanctuary reste toujours ouvert en arrière-plan (près de l'horloge) et démarre avec Windows, pour ouvrir le Big Picture à la manette. Clic droit sur l'icône pour quitter."/>
                 <StackPanel Visibility="Collapsed">          <!-- playlist retirée du logiciel -->
@@ -894,6 +864,49 @@
                 <TextBlock Text="🎯  Overlay" Style="{StaticResource CardTitle}"/>
                 <TextBlock Style="{StaticResource Hint}" Margin="0,4,0,8" TextWrapping="Wrap" Text="Pendant un jeu, le bouton Xbox central ouvre l'overlay Sanctuary par-dessus le jeu."/>
                 <StackPanel x:Name="OverlayPanel"/>
+              </StackPanel>
+            </Border>
+
+            <Border x:Name="ParC10" Style="{StaticResource Card}" Visibility="Collapsed">
+              <StackPanel>
+                <TextBlock Text="🎮  Contrôleurs" Style="{StaticResource CardTitle}"/>
+                <TextBlock Text="Mes manettes" Style="{StaticResource SubTitle}" Margin="0,4,0,2"/>
+                <TextBlock Style="{StaticResource Hint}" Margin="0,0,0,8" TextWrapping="Wrap" Text="Tes manettes sont détectées toutes seules dès qu'elles sont branchées ou allumées. Tu peux leur donner un nom."/>
+                <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
+                  <Button Content="🔍  Détecter mes manettes" Padding="12,6" Margin="0,0,8,0" Click="PadDetect_Click"/>
+                  <Button Content="🧪  Tester les boutons" Padding="12,6" Click="PadTest_Click"/>
+                </StackPanel>
+                <StackPanel x:Name="PadRegPanel" Margin="0,0,0,6"/>
+                <Separator Margin="0,8,0,14" Opacity="0.35"/>
+                <TextBlock Text="Ouvrir le Big Picture" Style="{StaticResource SubTitle}" Margin="0,0,0,2"/>
+                <TextBlock Style="{StaticResource Hint}" Margin="0,0,0,4" TextWrapping="Wrap" Text="Combinaison de boutons qui ouvre ou ferme le Big Picture."/>
+                <ComboBox x:Name="PadComboBox" Visibility="Collapsed"><ComboBoxItem Content=""/><ComboBoxItem Content=""/><ComboBoxItem Content=""/><ComboBoxItem Content=""/><ComboBoxItem Content=""/><ComboBoxItem Content=""/></ComboBox>
+                <TextBlock x:Name="PadRecordInfo" Style="{StaticResource Hint}" Margin="0,0,0,6" Foreground="{StaticResource TextBrush}" Text="Combinaison actuelle : Vue + B."/>
+                <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+                  <Button x:Name="PadRecordBtn" Content="🎮  Choisir les boutons…" Padding="12,6" Margin="0,0,8,0" Click="PadRecord_Click"/>
+                  <Button Content="Par défaut (Vue + B)" Padding="12,6" Click="PadReset_Click"/>
+                </StackPanel>
+                <Separator Margin="0,8,0,14" Opacity="0.35"/>
+                <TextBlock Text="Pendant un jeu RPCS3" Style="{StaticResource SubTitle}" Margin="0,0,0,2"/>
+                <TextBlock Style="{StaticResource Hint}" TextWrapping="Wrap" Margin="0,0,0,4" Text="Quand RPCS3 tourne, Sanctuary utilise cette combinaison pour ne pas gêner l'overlay de RPCS3."/>
+                <TextBlock x:Name="PadRecordPs3Info" Style="{StaticResource Hint}" Margin="0,0,0,6" Foreground="{StaticResource TextBrush}" Text="Pendant RPCS3 : LB + RB + R3."/>
+                <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+                  <Button Content="🎮  Choisir les boutons…" Padding="12,6" Margin="0,0,8,0" Click="PadRecordPs3_Click"/>
+                  <Button Content="Par défaut (LB + RB + R3)" Padding="12,6" Click="PadResetPs3_Click"/>
+                </StackPanel>
+                <Separator Margin="0,8,0,14" Opacity="0.35"/>
+                <TextBlock Text="Souris dans Windows" Style="{StaticResource SubTitle}" Margin="0,0,0,2"/>
+                <CheckBox x:Name="PadWinCheck" Content="Utiliser la manette comme souris sur le bureau" Margin="0,4,0,2" Click="PadWinCheck_Click" ToolTip="Actif sur le bureau et dans les programmes, jamais pendant un jeu en plein écran ni pendant un jeu lancé depuis Sanctuary"/>
+                <TextBlock Style="{StaticResource Hint}" Margin="22,0,0,6" TextWrapping="Wrap" Text="Stick gauche = souris · A = clic · X = clic droit · stick droit = molette. Jamais pendant un jeu."/>
+                <Separator Margin="0,8,0,14" Opacity="0.35"/>
+                <TextBlock Text="Manette PlayStation (DS4Windows)" Style="{StaticResource SubTitle}" Margin="0,0,0,2"/>
+                <TextBlock Style="{StaticResource Hint}" Margin="0,0,0,8" TextWrapping="Wrap" Text="DS4Windows fait passer une DS4 ou une DualSense pour une manette Xbox : elle marche alors partout (Big Picture, RPCS3, jeux). Sanctuary le télécharge et le lance pour toi."/>
+                <WrapPanel Margin="0,0,0,4">
+                  <Button x:Name="Ds4InstallBtn" Content="⬇  Installer DS4Windows" Padding="12,6" Margin="0,0,8,6" Click="Ds4Install_Click"/>
+                  <Button Content="▶  Lancer DS4Windows" Padding="12,6" Margin="0,0,8,6" Click="Ds4Launch_Click"/>
+                </WrapPanel>
+                <CheckBox x:Name="Ds4AutoCheck" Content="Lancer DS4Windows en même temps que Sanctuary" Margin="0,0,0,4" Click="Ds4Auto_Click"/>
+                <TextBlock x:Name="Ds4Status" Style="{StaticResource Hint}" Margin="0,0,0,4" TextWrapping="Wrap"/>
               </StackPanel>
             </Border>
 

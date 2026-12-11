@@ -36,6 +36,8 @@ public partial class MainWindow
             }
             catch { }
         }
+        // DS4Windows fait passer une DualShock pour une Xbox 360 virtuelle : on ne garde que la vraie manette
+        if (res.Any(x => x.Item1.StartsWith("054C:")) && res.Any(x => x.Item1 == "045E:028E") && Ds4Running()) res.RemoveAll(x => x.Item1 == "045E:028E");
         return res;
     }
 
@@ -129,6 +131,7 @@ public partial class MainWindow
         catch { }
         StartPadListTimer();
         if (cfg.Pads.RemoveAll(x => IsPhantomPad(x.Key, x.Driver)) > 0) cfg.Save();
+        if (cfg.Pads.Any(x => x.Key.StartsWith("054C:")) && Ds4Exe() != null && cfg.Pads.RemoveAll(x => x.Key == "045E:028E") > 0) cfg.Save();      // la Xbox 360 virtuelle de DS4Windows n'est pas une vraie manette
         // une manette vue en double par Windows (même modèle) n'est enregistrée qu'une fois : on fusionne les anciennes entrées « #1 / #2 »
         bool fused = false;
         foreach (var pr in cfg.Pads) if (pr.Key.Contains('#')) { pr.Key = pr.Key.Substring(0, pr.Key.IndexOf('#')); fused = true; }
