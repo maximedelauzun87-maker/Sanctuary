@@ -459,21 +459,21 @@ public partial class BigPictureWindow : Window
                 Storyboard.SetTargetProperty(a, new PropertyPath(prop));
                 sb.Children.Add(a);
             }
-            Anim(glow, OpacityProperty, 0, 1, 0, 900);
-            if (loadedLogo != null) Anim(loadedLogo, OpacityProperty, 0, 1, 100, 600);
-            Anim(glow, WidthProperty, 500, 1000, 0, 2600);
-            Anim(glow, HeightProperty, 500, 1000, 0, 2600);
-            for (int i = 0; i < tbs.Count; i++) Anim(tbs[i], OpacityProperty, 0, 1, 250 + i * 110, 450);
-            Anim(bar, WidthProperty, 0, 760, 1000, 700);
-            Anim(subT, OpacityProperty, 0, 1, 1500, 600);
-            Anim(intro, OpacityProperty, 1, 0, 2900, 600, false);
+            Anim(glow, OpacityProperty, 0, 1, 0, 450);
+            if (loadedLogo != null) Anim(loadedLogo, OpacityProperty, 0, 1, 50, 300);
+            Anim(glow, WidthProperty, 500, 1000, 0, 1300);
+            Anim(glow, HeightProperty, 500, 1000, 0, 1300);
+            for (int i = 0; i < tbs.Count; i++) Anim(tbs[i], OpacityProperty, 0, 1, 60 + i * 45, 250);
+            Anim(bar, WidthProperty, 0, 760, 450, 350);
+            Anim(subT, OpacityProperty, 0, 1, 700, 300);
+            Anim(intro, OpacityProperty, 1, 0, 1150, 300, false);
             sb.Completed += (_, _) => SkipIntro();
             sb.Begin();
             for (int i = 0; i < tbs.Count; i++)
             {
                 var tt = (TranslateTransform)tbs[i].RenderTransform;
-                tt.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(40, 0, TimeSpan.FromMilliseconds(500))
-                { BeginTime = TimeSpan.FromMilliseconds(250 + i * 110), EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } });
+                tt.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(40, 0, TimeSpan.FromMilliseconds(250))
+                { BeginTime = TimeSpan.FromMilliseconds(60 + i * 45), EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } });
             }
             StartMusic();
         };
