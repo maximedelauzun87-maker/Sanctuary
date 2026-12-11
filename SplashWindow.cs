@@ -12,6 +12,8 @@ public sealed class SplashWindow : Window
     static SplashWindow cur; static long shownAt;
     /// <summary>Appelé dès que le chargement est fini : met la fenêtre principale à l'écran, derrière le cadre, qui reste encore un instant pour qu'elle se dessine.</summary>
     public static Action AfterClose;
+    /// <summary>Appelé au début du fondu de sortie : lance l'animation d'apparition de l'accueil.</summary>
+    public static Action BeforeFade;
 
     public static void ShowNow(bool big = false)
     {
@@ -31,10 +33,20 @@ public sealed class SplashWindow : Window
     public static void CloseWhenReady()
     {
         var s = cur; if (s == null) return; cur = null;
-        long hold = AfterClose != null ? 3000 : 900;      // accueil du bureau : 3 s pour charger fond d'écran et jaquettes ; Big Picture : 0,9 s
+        long hold = 900;      // le cadre reste 0,9 s de plus pour que l'écran se dessine derrière
         try { var a = AfterClose; AfterClose = null; a?.Invoke(); } catch { }      // la fenêtre passe à l'écran sous le cadre
         long left = Math.Max(1200 - (Environment.TickCount64 - shownAt), hold);      // le cadre reste au moins 0,9 s de plus : l'accueil se dessine derrière, puis apparaît d'un coup
-        void Close() { try { s.Close(); } catch { } }
+        void Close()
+        {
+            try { var f = BeforeFade; BeforeFade = null; f?.Invoke(); } catch { }
+            try
+            {
+                var fade = new System.Windows.Media.Animation.DoubleAnimation(1, 0, TimeSpan.FromMilliseconds(550)) { EasingFunction = new System.Windows.Media.Animation.CubicEase { EasingMode = System.Windows.Media.Animation.EasingMode.EaseIn } };
+                fade.Completed += (_, _) => { try { s.Close(); } catch { } };
+                s.BeginAnimation(OpacityProperty, fade);
+            }
+            catch { try { s.Close(); } catch { } }
+        }
         var t = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(left) };
         t.Tick += (_, _) => { t.Stop(); Close(); };
         t.Start();
@@ -42,6 +54,7 @@ public sealed class SplashWindow : Window
 
     SplashWindow(bool big)
     {
+        AllowsTransparency = true;      // pour le fondu de sortie
         Width = big ? 640 : 520; Height = big ? 260 : 300; WindowStyle = WindowStyle.None; ResizeMode = ResizeMode.NoResize; ShowInTaskbar = false; Topmost = true;
         WindowStartupLocation = WindowStartupLocation.CenterScreen; Background = new SolidColorBrush(big ? Color.FromRgb(5, 8, 18) : Color.FromRgb(12, 14, 22));
         var frame = new Border { BorderThickness = new Thickness(1.5), CornerRadius = new CornerRadius(0), BorderBrush = big ? new LinearGradientBrush(Color.FromRgb(0, 190, 255), Color.FromRgb(255, 90, 160), 20) : new LinearGradientBrush(Color.FromRgb(0, 220, 130), Color.FromRgb(124, 92, 255), 45) };

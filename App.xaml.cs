@@ -40,7 +40,7 @@ public partial class App : Application
         if (veil) RAWGame.MainWindow.Veil = true;
         var win = new RAWGame.MainWindow();
         if (RAWGame.MainWindow.StartHidden) win.ShowActivated = false;
-        if (veil) { RAWGame.MainWindow.Veil = true; RAWGame.SplashWindow.AfterClose = () => win.Reveal(); }      // la fenêtre reste hors de l'écran pendant le cadre de démarrage : plus de fenêtre en travers
+        if (veil) { RAWGame.MainWindow.Veil = true; RAWGame.SplashWindow.AfterClose = () => win.Reveal(); RAWGame.SplashWindow.BeforeFade = () => win.AnimateIn(); }      // la fenêtre reste hors de l'écran pendant le cadre de démarrage : plus de fenêtre en travers
         win.Show();
         // arrêt / redémarrage de Windows : ne pas bloquer la session (la fermeture est sinon annulée pour rester en arrière-plan)
         SessionEnding += (_, _) => win.PrepareExit();

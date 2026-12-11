@@ -202,6 +202,23 @@ public partial class MainWindow : Window
     // ------------------------------------------------------------------ plein écran
     bool fullscreen;
     internal static bool Veil;      // fenêtre gardée hors de l'écran tant que le cadre de démarrage est affiché
+    /// <summary>Apparition de l'accueil : fondu + léger zoom arrière, pendant que le cadre de démarrage s'efface.</summary>
+    internal void AnimateIn()
+    {
+        try
+        {
+            if (Content is not Grid g) return;
+            var st = new System.Windows.Media.ScaleTransform(1.06, 1.06);
+            g.RenderTransformOrigin = new Point(0.5, 0.5); g.RenderTransform = st; g.Opacity = 0;
+            var ease = new System.Windows.Media.Animation.CubicEase { EasingMode = System.Windows.Media.Animation.EasingMode.EaseOut };
+            var fade = new System.Windows.Media.Animation.DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(650)) { EasingFunction = ease };
+            fade.Completed += (_, _) => { g.BeginAnimation(OpacityProperty, null); g.Opacity = 1; g.RenderTransform = null; };
+            g.BeginAnimation(OpacityProperty, fade);
+            var zoom = new System.Windows.Media.Animation.DoubleAnimation(1.06, 1, TimeSpan.FromMilliseconds(800)) { EasingFunction = ease };
+            st.BeginAnimation(System.Windows.Media.ScaleTransform.ScaleXProperty, zoom); st.BeginAnimation(System.Windows.Media.ScaleTransform.ScaleYProperty, zoom);
+        }
+        catch { }
+    }
     internal void Reveal() { Veil = false; try { if (fullscreen) FillScreen(true); Activate(); } catch { } }
 
 
