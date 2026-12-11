@@ -203,7 +203,6 @@ public partial class BigPictureWindow : Window
         var info = new StackPanel { VerticalAlignment = VerticalAlignment.Bottom, MaxWidth = 1100, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(6, 0, 0, 6) };
         sub.FontSize = 14; sub.FontWeight = FontWeights.Bold; sub.Foreground = accentBrush; sub.Margin = new Thickness(2, 0, 0, 0);
         title.FontSize = 62; title.FontWeight = FontWeights.Black; title.TextWrapping = TextWrapping.Wrap; title.MaxHeight = 150;
-        title.Effect = new DropShadowEffect { BlurRadius = 22, ShadowDepth = 3, Opacity = 0.85 };
         title.RenderTransform = new TranslateTransform();
         playLabel.FontSize = 21; playLabel.FontWeight = FontWeights.Black;
         playBtn.CornerRadius = new CornerRadius(30); playBtn.Padding = new Thickness(38, 11, 38, 11); playBtn.Child = playLabel; playBtn.Cursor = Cursors.Hand; playBtn.Margin = new Thickness(0, 0, 14, 0);
@@ -1002,7 +1001,16 @@ public partial class BigPictureWindow : Window
     // plus de fond d'écran de jeu : la bande-annonce et les succès prennent sa place
     void SetBackground(ImageSource src) { bgCurrent = src; }
 
+    static readonly System.Runtime.CompilerServices.ConditionalWeakTable<BitmapSource, object> domCache = new();
     static Color Dominant(BitmapSource src)
+    {
+        if (domCache.TryGetValue(src, out var cached)) return (Color)cached;      // déjà calculée : aucun recalcul en revenant sur un jeu
+        var res = DominantCalc(src);
+        try { domCache.Add(src, res); } catch { }
+        return res;
+    }
+
+    static Color DominantCalc(BitmapSource src)
     {
         try
         {
@@ -1040,8 +1048,6 @@ public partial class BigPictureWindow : Window
         tint.Background = new LinearGradientBrush(new GradientStopCollection { new(Color.FromArgb(0x60, c.R, c.G, c.B), 0), new(Color.FromArgb(0, c.R, c.G, c.B), 0.55) }, 135);
         var dark = Color.FromRgb((byte)(c.R * 0.55), (byte)(c.G * 0.55), (byte)(c.B * 0.55));
         playBtn.Background = new LinearGradientBrush(c, dark, 0);
-        playBtn.Effect = new DropShadowEffect { Color = c, BlurRadius = 28, ShadowDepth = 0, Opacity = 0.7 };
-        title.Effect = new DropShadowEffect { Color = Color.FromRgb((byte)(c.R * 0.4), (byte)(c.G * 0.4), (byte)(c.B * 0.4)), BlurRadius = 26, ShadowDepth = 3, Opacity = 0.9 };
         playLabel.Foreground = (c.R * 0.299 + c.G * 0.587 + c.B * 0.114) > 150 ? Brushes.Black : Brushes.White;
     }
 
@@ -1425,7 +1431,7 @@ public partial class BigPictureWindow : Window
         }
 
         // le reste (pastilles, logos, couleur d'accent, succès, vidéo…) attend que le défilement se calme : en tournant vite, plus de petits blocages
-        if (selTimer == null) { selTimer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(140) }; selTimer.Tick += (_, _) => { selTimer.Stop(); OnSelectedDeferred(); }; }
+        if (selTimer == null) { selTimer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(220) }; selTimer.Tick += (_, _) => { selTimer.Stop(); OnSelectedDeferred(); }; }
         selTimer.Stop(); selTimer.Start();
     }
 
