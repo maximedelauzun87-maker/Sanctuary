@@ -188,6 +188,7 @@ public partial class MainWindow : Window
         Closing += (_, _) => { lib.Save(); cfg.Save(); };
         Loaded += MainWindow_Loaded;
         ready = true;
+        try { SetFullscreen(true); } catch { }      // plein écran dès la création : plus de petit rectangle visible avant l'accueil
         StartRpcs3Watch(); SyncPs3Keys(); WiimotePad.Start(); StartEmuCursorWatch();
         Dispatcher.BeginInvoke(new Action(() => { Ds4Refresh(); Ds4AutoLaunch(); }), System.Windows.Threading.DispatcherPriority.ApplicationIdle);
     }
