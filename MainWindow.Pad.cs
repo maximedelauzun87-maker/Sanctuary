@@ -119,7 +119,7 @@ public partial class MainWindow
         shieldWas = held;
     }
 
-    int shareIdle, stickHold; bool wiiHomeWas, wiiConnLogged;
+    int shareIdle, stickHold; bool wiiHomeWas, wiiConnLogged; string wiiDiagLogged;
     long rpcsChk; bool rpcsRun;
     /// <summary>RPCS3 tourne-t-il ? (vérifié au plus une fois par seconde)</summary>
     bool Rpcs3Running()
@@ -133,6 +133,7 @@ public partial class MainWindow
 
     void PollShare()
     {
+        { var wd = WiimotePad.Diag; if (!string.IsNullOrEmpty(wd) && wd != wiiDiagLogged) { wiiDiagLogged = wd; logs.Add(wd); } }
         bool wiiNow = WiimotePad.Connected;
         if (wiiNow != wiiConnLogged) { wiiConnLogged = wiiNow; logs.Add(wiiNow ? "Wiimote : détectée (bouton Accueil = Big Picture)" : "Wiimote : déconnectée"); }
         if (WiimotePad.TryGet(out _, out var wiiHome)) { wiiHomeWas = wiiHome; } else wiiHomeWas = false;      // bouton Accueil de la Wiimote : ouvre / ferme le Big Picture

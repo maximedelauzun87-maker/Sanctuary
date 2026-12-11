@@ -13,6 +13,8 @@ public static class WiimotePad
     static volatile int buttons; static volatile bool home, connected;
     static Thread th; static volatile bool stop;
     public static bool Connected => connected;
+    /// <summary>Dernier message de diagnostic (appareils Nintendo vus par Windows, erreur d'ouverture) ; écrit dans le Journal quand il change.</summary>
+    public static volatile string Diag = "";
     /// <summary>Levé dès l'appui sur Accueil (sur le fil de lecture) : un appui très court n'est plus manqué.</summary>
     public static event Action HomeDown;
     static volatile bool nunchuk, zHeld, wiiA;
@@ -104,7 +106,7 @@ public static class WiimotePad
                 var path = FindWiimote();
                 if (path == null) { Thread.Sleep(2500); continue; }
                 h = CreateFile(path, 0xC0000000, 3, IntPtr.Zero, 3, 0, IntPtr.Zero);        // lecture + écriture, partagé
-                if (h.IsInvalid) { Thread.Sleep(2500); continue; }
+                if (h.IsInvalid) { Diag = "Wiimote : ouverture impossible (erreur Windows " + Marshal.GetLastWin32Error() + "), chemin " + path; Thread.Sleep(2500); continue; }
                 try { var led = new byte[22]; led[0] = 0x11; led[1] = 0x10; HidD_SetOutputReport(h, led, 22); } catch { }      // allume la LED 1
                 connected = true; ptrX = ptrY = -1;
                 EnableIr(h);
@@ -168,6 +170,7 @@ public static class WiimotePad
         HidD_GetHidGuid(out var g);
         var set = SetupDiGetClassDevs(ref g, null, IntPtr.Zero, 0x12);       // présents + interfaces de périphérique
         if (set == IntPtr.Zero || set == new IntPtr(-1)) return null;
+        var seen = new List<string>();
         try
         {
             for (uint i = 0; ; i++)
@@ -183,12 +186,14 @@ public static class WiimotePad
                     var path = Marshal.PtrToStringUni(mem + 4);
                     var low = path?.ToLowerInvariant() ?? "";
                     if (low.Contains("vid_057e") && (low.Contains("pid_0306") || low.Contains("pid_0330"))) return path;
+                    if (low.Contains("vid_057e") || low.Contains("mayflash") || low.Contains("vid_0079")) seen.Add(low.Length > 70 ? low.Substring(0, 70) : low);
                 }
                 finally { Marshal.FreeHGlobal(mem); }
             }
         }
         catch { }
         finally { SetupDiDestroyDeviceInfoList(set); }
+        Diag = seen.Count == 0 ? "Wiimote : aucun appareil Nintendo vu par Windows (DolphinBar : essaie le mode 1 ou 2 si le mode 4 ne marche pas)" : "Wiimote : appareils vus mais non reconnus : " + string.Join(" | ", seen.Distinct().Take(4));
         return null;
     }
 
