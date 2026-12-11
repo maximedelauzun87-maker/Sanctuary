@@ -319,7 +319,6 @@ public partial class MainWindow : Window
     {
         Activated += MainWindow_Activated;
         await Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.Background);
-        SplashWindow.CloseWhenReady();      // la fenêtre s'affiche d'abord, le nettoyage et le chargement viennent ensuite
         PurgeJunk();
         try { if (colStore.Collections.RemoveAll(c => c.Name.Trim().Equals("Abandonware", StringComparison.OrdinalIgnoreCase)) > 0) { colStore.Updated = Fr.Now; colStore.Save(); } } catch { }          // la collection Abandonware n'existe plus (les jeux restent dans la bibliothèque)
         if (!cfg.DescIgdbMigrated) { try { MetaOverrides.ClearAutoDescriptions(); } catch { } cfg.DescIgdbMigrated = true; cfg.Save(); }
@@ -338,12 +337,12 @@ public partial class MainWindow : Window
         _ = AutoSyncGames(noKey || empty).ContinueWith(_ => Dispatcher.InvokeAsync(DedupeLibrary));      // launchers + Steam + Exophase : ajout et rangement automatiques, puis retrait des doublons
         if (noKey)
         {
-            ShowPage("home");
+            ShowPage("home"); SplashWindow.CloseWhenReady();      // l'accueil est prêt : le cadre Sanctuary disparaît
             SetStatus("Mode local : tes jeux viennent de tes launchers. Les identifiants IGDB (Paramètres) ajoutent recherche, calendrier et fiches détaillées.");
             StartAchAuto();
             return;
         }
-        ShowPage("home");
+        ShowPage("home"); SplashWindow.CloseWhenReady();      // l'accueil est prêt : le cadre Sanctuary disparaît
         if (PcOnlyLibrary()) { PlatBox.SelectedIndex = 1; CalPlat.SelectedIndex = 1; }     // bibliothèque 100 % PC : uniquement des jeux PC
         DecSearch();
         StartAchAuto();

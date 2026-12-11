@@ -58,6 +58,7 @@ public partial class MainWindow
     {
         if (bigWin != null) { bigWin.Close(); return; }
         StopMusicPreview();
+        SplashWindow.ShowNow(true);      // cadre Sanctuary (version Big Picture) pendant l'ouverture du Big Picture
         try
         {
             bigWin = new BigPictureWindow(this);
@@ -67,7 +68,7 @@ public partial class MainWindow
         }
         catch (Exception ex)
         {
-            bigWin = null;
+            bigWin = null; SplashWindow.CloseWhenReady();
             logs.Add("Big Picture : " + ex);
             MessageBox.Show(this, "Le Big Picture n'a pas pu s'ouvrir :\n\n" + ex.Message + (ex.InnerException != null ? "\n" + ex.InnerException.Message : ""), "Big Picture", MessageBoxButton.OK, MessageBoxImage.Warning);
         }

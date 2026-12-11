@@ -421,7 +421,6 @@ public partial class BigPictureWindow : Window
     void BuildIntro(Grid root)
     {
         introOn = true;
-        BigSound.Open();                                  // petit son à l'ouverture du Big Picture
         intro = new Grid { Background = new SolidColorBrush(Color.FromRgb(4, 5, 9)) };
         Panel.SetZIndex(intro, 100);
         var glow = new System.Windows.Shapes.Ellipse { Width = 900, Height = 900, Opacity = 0,
@@ -446,10 +445,12 @@ public partial class BigPictureWindow : Window
         loadedLogo = logoImg;
         sp.Children.Add(letters); sp.Children.Add(bar); sp.Children.Add(subT);
         intro.Children.Add(sp);
+        intro.Visibility = Visibility.Collapsed;      // plus d'intro animée : le cadre de démarrage la remplace
         root.Children.Add(intro);
 
         Loaded += (_, _) =>
         {
+            Dispatcher.BeginInvoke(new Action(() => { SkipIntro(); SplashWindow.CloseWhenReady(); }), System.Windows.Threading.DispatcherPriority.Background);      // le cadre Sanctuary remplace l'intro : il disparaît quand le Big Picture est prêt
             var sb = new Storyboard();
             void Anim(DependencyObject target, DependencyProperty prop, double from, double to, double beginMs, double durMs, bool ease = true)
             {

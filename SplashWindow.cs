@@ -11,12 +11,12 @@ public sealed class SplashWindow : Window
 {
     static SplashWindow cur; static long shownAt;
 
-    public static void ShowNow()
+    public static void ShowNow(bool big = false)
     {
         try
         {
             if (cur != null) return;
-            cur = new SplashWindow();
+            cur = new SplashWindow(big);
             cur.Show();
             shownAt = Environment.TickCount64;
             cur.Dispatcher.Invoke(() => { }, DispatcherPriority.Render);      // dessiné tout de suite, avant le chargement
@@ -37,17 +37,17 @@ public sealed class SplashWindow : Window
         t.Start();
     }
 
-    SplashWindow()
+    SplashWindow(bool big)
     {
-        Width = 520; Height = 300; WindowStyle = WindowStyle.None; ResizeMode = ResizeMode.NoResize; ShowInTaskbar = false; Topmost = true;
-        WindowStartupLocation = WindowStartupLocation.CenterScreen; Background = new SolidColorBrush(Color.FromRgb(12, 14, 22));
-        var frame = new Border { BorderThickness = new Thickness(1.5), CornerRadius = new CornerRadius(0), BorderBrush = new LinearGradientBrush(Color.FromRgb(0, 220, 130), Color.FromRgb(124, 92, 255), 45) };
-        var sp = new StackPanel { VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center };
-        try { sp.Children.Add(new Image { Source = new System.Windows.Media.Imaging.BitmapImage(new Uri("pack://application:,,,/logo.png")), Width = 96, Height = 96, Margin = new Thickness(0, 0, 0, 10) }); } catch { }
-        sp.Children.Add(new TextBlock { Text = "SANCTUARY", FontSize = 40, FontWeight = FontWeights.Black, Foreground = Brushes.White, HorizontalAlignment = HorizontalAlignment.Center,
-            Effect = new DropShadowEffect { Color = Color.FromRgb(124, 92, 255), BlurRadius = 20, ShadowDepth = 0, Opacity = 0.9 } });
-        sp.Children.Add(new TextBlock { Text = "Chargement de ta bibliothèque…", FontSize = 13, Foreground = new SolidColorBrush(Color.FromRgb(150, 156, 175)), HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 6, 0, 18) });
-        sp.Children.Add(new ProgressBar { IsIndeterminate = true, Width = 300, Height = 4, Foreground = new SolidColorBrush(Color.FromRgb(124, 92, 255)), Background = new SolidColorBrush(Color.FromRgb(30, 34, 48)), BorderThickness = new Thickness(0) });
+        Width = big ? 640 : 520; Height = big ? 260 : 300; WindowStyle = WindowStyle.None; ResizeMode = ResizeMode.NoResize; ShowInTaskbar = false; Topmost = true;
+        WindowStartupLocation = WindowStartupLocation.CenterScreen; Background = new SolidColorBrush(big ? Color.FromRgb(5, 8, 18) : Color.FromRgb(12, 14, 22));
+        var frame = new Border { BorderThickness = new Thickness(1.5), CornerRadius = new CornerRadius(0), BorderBrush = big ? new LinearGradientBrush(Color.FromRgb(0, 190, 255), Color.FromRgb(255, 90, 160), 20) : new LinearGradientBrush(Color.FromRgb(0, 220, 130), Color.FromRgb(124, 92, 255), 45) };
+        var sp = new StackPanel { Orientation = Orientation.Vertical, VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center };
+        try { sp.Children.Add(new Image { Source = new System.Windows.Media.Imaging.BitmapImage(new Uri("pack://application:,,,/logo.png")), Width = big ? 72 : 96, Height = big ? 72 : 96, Margin = new Thickness(0, 0, 0, 10) }); } catch { }
+        sp.Children.Add(new TextBlock { Text = big ? "S A N C T U A R Y" : "SANCTUARY", FontSize = big ? 34 : 40, FontWeight = FontWeights.Black, Foreground = Brushes.White, HorizontalAlignment = HorizontalAlignment.Center,
+            Effect = new DropShadowEffect { Color = big ? Color.FromRgb(0, 190, 255) : Color.FromRgb(124, 92, 255), BlurRadius = 20, ShadowDepth = 0, Opacity = 0.9 } });
+        sp.Children.Add(new TextBlock { Text = big ? "BIG PICTURE  ·  mode manette" : "Chargement de ta bibliothèque…", FontSize = 13, Foreground = new SolidColorBrush(Color.FromRgb(150, 156, 175)), HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 6, 0, 18) });
+        sp.Children.Add(new ProgressBar { IsIndeterminate = true, Width = 300, Height = 4, Foreground = new SolidColorBrush(big ? Color.FromRgb(0, 190, 255) : Color.FromRgb(124, 92, 255)), Background = new SolidColorBrush(Color.FromRgb(30, 34, 48)), BorderThickness = new Thickness(0) });
         frame.Child = sp; Content = frame;
     }
 }
