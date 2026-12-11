@@ -56,14 +56,17 @@ public sealed class SplashWindow : Window
     {
         AllowsTransparency = true;      // pour le fondu de sortie
         Width = big ? 640 : 520; Height = big ? 260 : 300; WindowStyle = WindowStyle.None; ResizeMode = ResizeMode.NoResize; ShowInTaskbar = false; Topmost = true;
-        WindowStartupLocation = WindowStartupLocation.CenterScreen; Background = new SolidColorBrush(big ? Color.FromRgb(5, 8, 18) : Color.FromRgb(12, 14, 22));
-        var frame = new Border { BorderThickness = new Thickness(1.5), CornerRadius = new CornerRadius(0), BorderBrush = big ? new LinearGradientBrush(Color.FromRgb(0, 190, 255), Color.FromRgb(255, 90, 160), 20) : new LinearGradientBrush(Color.FromRgb(0, 220, 130), Color.FromRgb(124, 92, 255), 45) };
+        WindowStartupLocation = WindowStartupLocation.CenterScreen; Background = big ? new SolidColorBrush(Color.FromRgb(5, 8, 18)) : Brushes.Transparent;      // bureau : style Playnite, logo seul sur fond transparent
+        var frame = new Border { BorderThickness = new Thickness(big ? 1.5 : 0), CornerRadius = new CornerRadius(0), BorderBrush = big ? new LinearGradientBrush(Color.FromRgb(0, 190, 255), Color.FromRgb(255, 90, 160), 20) : new LinearGradientBrush(Color.FromRgb(0, 220, 130), Color.FromRgb(124, 92, 255), 45) };
         var sp = new StackPanel { Orientation = Orientation.Vertical, VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center };
-        try { sp.Children.Add(new Image { Source = new System.Windows.Media.Imaging.BitmapImage(new Uri("pack://application:,,,/logo.png")), Width = big ? 72 : 96, Height = big ? 72 : 96, Margin = new Thickness(0, 0, 0, 10) }); } catch { }
-        sp.Children.Add(new TextBlock { Text = big ? "S A N C T U A R Y" : "SANCTUARY", FontSize = big ? 34 : 40, FontWeight = FontWeights.Black, Foreground = Brushes.White, HorizontalAlignment = HorizontalAlignment.Center,
+        try { sp.Children.Add(new Image { Source = new System.Windows.Media.Imaging.BitmapImage(new Uri("pack://application:,,,/logo.png")), Width = big ? 72 : 150, Height = big ? 72 : 150, Margin = new Thickness(0, 0, 0, 10) }); } catch { }
+        sp.Children.Add(new TextBlock { Text = big ? "S A N C T U A R Y" : "SANCTUARY", FontSize = big ? 34 : 46, FontWeight = FontWeights.Black, Foreground = Brushes.White, HorizontalAlignment = HorizontalAlignment.Center,
             Effect = new DropShadowEffect { Color = big ? Color.FromRgb(0, 190, 255) : Color.FromRgb(124, 92, 255), BlurRadius = 20, ShadowDepth = 0, Opacity = 0.9 } });
-        sp.Children.Add(new TextBlock { Text = big ? "BIG PICTURE  ·  mode manette" : "Chargement de ta bibliothèque…", FontSize = 13, Foreground = new SolidColorBrush(Color.FromRgb(150, 156, 175)), HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 6, 0, 18) });
-        sp.Children.Add(new ProgressBar { IsIndeterminate = true, Width = 300, Height = 4, Foreground = new SolidColorBrush(big ? Color.FromRgb(0, 190, 255) : Color.FromRgb(124, 92, 255)), Background = new SolidColorBrush(Color.FromRgb(30, 34, 48)), BorderThickness = new Thickness(0) });
+        if (big)
+        {
+            sp.Children.Add(new TextBlock { Text = big ? "BIG PICTURE  ·  mode manette" : "Chargement de ta bibliothèque…", FontSize = 13, Foreground = new SolidColorBrush(Color.FromRgb(150, 156, 175)), HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 6, 0, 18) });
+            sp.Children.Add(new ProgressBar { IsIndeterminate = true, Width = 300, Height = 4, Foreground = new SolidColorBrush(big ? Color.FromRgb(0, 190, 255) : Color.FromRgb(124, 92, 255)), Background = new SolidColorBrush(Color.FromRgb(30, 34, 48)), BorderThickness = new Thickness(0) });
+        }
         frame.Child = sp; Content = frame;
     }
 }
