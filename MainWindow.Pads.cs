@@ -31,11 +31,40 @@ public partial class MainWindow
                 if (joyGetPosEx(id, ref ji) != 0) continue;
                 if (joyGetDevCapsW((UIntPtr)id, out var caps, (uint)Marshal.SizeOf<JoyCapsW>()) != 0) continue;
                 var baseKey = $"{caps.Mid:X4}:{caps.Pid:X4}";
+                if (IsPhantomPad(baseKey, caps.Name)) continue;      // Wiimote / DolphinBar : gérées à part, ce ne sont pas des manettes à lister
                 res.Add((baseKey, string.IsNullOrWhiteSpace(caps.Name) ? "Manette" : caps.Name.Trim(), id));
             }
             catch { }
         }
         return res;
+    }
+
+    /// <summary>Wiimote, DolphinBar et autres récepteurs : vus comme « manette Nintendo » par Windows même éteints, donc jamais listés ici.</summary>
+    static bool IsPhantomPad(string key, string name)
+    {
+        var k = key.ToUpperInvariant(); var n = (name ?? "").ToLowerInvariant();
+        if (k.StartsWith("057E:0306") || k.StartsWith("057E:0330") || k.StartsWith("057E:0337")) return true;
+        return n.Contains("dolphinbar") || n.Contains("mayflash") || n.Contains("rvl-") || n.Contains("wiimote");
+    }
+
+    /// <summary>Nom du modèle quand on le connaît (identifiant USB), sinon le type.</summary>
+    static string PadModelOf(string key, string driver)
+    {
+        switch (key.ToUpperInvariant())
+        {
+            case "045E:028E": return "Xbox 360";
+            case "045E:02D1": case "045E:02DD": case "045E:02E3": case "045E:02EA": return "Xbox One";
+            case "045E:0B12": case "045E:0B13": return "Xbox Series";
+            case "054C:05C4": case "054C:09CC": return "DualShock 4";
+            case "054C:0CE6": return "DualSense (PS5)";
+            case "054C:0268": return "DualShock 3";
+            case "057E:2009": return "Switch Pro Controller";
+            case "057E:2006": return "Joy-Con (gauche)";
+            case "057E:2007": return "Joy-Con (droit)";
+            case "0955:7210": case "0955:7214": return "NVIDIA SHIELD";
+            case "28DE:1102": case "28DE:1205": return "Steam Controller";
+        }
+        return PadTypeOf(key, driver);
     }
 
     /// <summary>Type de manette d'après le fabricant (identifiant USB) : Xbox, PlayStation, SHIELD, Nintendo…</summary>
@@ -82,7 +111,7 @@ public partial class MainWindow
         if (present.Count == 0) { SetStatus("Aucune manette détectée : branche-la (ou allume-la) puis réessaie."); BuildPadRegs(); return; }
         cfg.Pads ??= new(); int added = 0;
         foreach (var (key, drv, _) in present)
-            if (!cfg.Pads.Any(p => p.Key == key)) { cfg.Pads.Add(new PadReg { Key = key, Driver = drv, Name = key.StartsWith("0955:") ? "NVIDIA SHIELD" : "Manette " + (cfg.Pads.Count + 1) }); added++; }
+            if (!cfg.Pads.Any(p => p.Key == key)) { cfg.Pads.Add(new PadReg { Key = key, Driver = drv, Name = PadModelOf(key, drv) }); added++; }
         cfg.Save(); BuildPadRegs();
         SetStatus(added > 0 ? $"✔ {added} manette(s) enregistrée(s)." : "Ces manettes sont déjà enregistrées.");
     }
@@ -95,10 +124,11 @@ public partial class MainWindow
         try
         {
             foreach (var sp in PadsPresent())
-                if (!cfg.Pads.Any(x => x.Key == sp.Key)) { cfg.Pads.Add(new PadReg { Key = sp.Key, Driver = sp.Driver, Name = PadTypeOf(sp.Key, sp.Driver) }); cfg.Save(); }
+                if (!cfg.Pads.Any(x => x.Key == sp.Key)) { cfg.Pads.Add(new PadReg { Key = sp.Key, Driver = sp.Driver, Name = PadModelOf(sp.Key, sp.Driver) }); cfg.Save(); }
         }
         catch { }
         StartPadListTimer();
+        if (cfg.Pads.RemoveAll(x => IsPhantomPad(x.Key, x.Driver)) > 0) cfg.Save();
         // une manette vue en double par Windows (même modèle) n'est enregistrée qu'une fois : on fusionne les anciennes entrées « #1 / #2 »
         bool fused = false;
         foreach (var pr in cfg.Pads) if (pr.Key.Contains('#')) { pr.Key = pr.Key.Substring(0, pr.Key.IndexOf('#')); fused = true; }
@@ -132,7 +162,7 @@ public partial class MainWindow
             var mid = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
             var box = new TextBox { Text = p.Name, MinWidth = 200, MaxWidth = 340, HorizontalAlignment = HorizontalAlignment.Left, FontSize = 15, FontWeight = FontWeights.SemiBold, ToolTip = "Nom de la manette (modifiable)" };
             box.LostFocus += (_, _) => { var t = box.Text.Trim(); if (t.Length > 0 && t != p.Name) { p.Name = t; cfg.Save(); } };
-            var info = new TextBlock { Text = PadTypeOf(p.Key, p.Driver) + "  ·  " + p.Key, FontSize = 12, Foreground = Res("MutedBrush"), Margin = new Thickness(2, 4, 0, 0), ToolTip = p.Driver };
+            var info = new TextBlock { Text = PadModelOf(p.Key, p.Driver), FontSize = 12, Foreground = Res("MutedBrush"), Margin = new Thickness(2, 4, 0, 0), ToolTip = "Identifiant USB " + p.Key + " · " + p.Driver };
             mid.Children.Add(box); mid.Children.Add(info);
             var pill = new Border { CornerRadius = new CornerRadius(12), Padding = new Thickness(12, 4, 12, 4), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 0, 0),
                 Background = on ? new SolidColorBrush(Color.FromArgb(0x40, 90, 220, 140)) : new SolidColorBrush(Color.FromArgb(0x30, 160, 160, 170)) };
