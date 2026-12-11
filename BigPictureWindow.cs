@@ -450,7 +450,7 @@ public partial class BigPictureWindow : Window
 
         Loaded += (_, _) =>
         {
-            Dispatcher.BeginInvoke(new Action(() => { SkipIntro(); SplashWindow.CloseWhenReady(); }), System.Windows.Threading.DispatcherPriority.Background);      // le cadre Sanctuary remplace l'intro : il disparaît quand le Big Picture est prêt
+            Dispatcher.BeginInvoke(new Action(SkipIntro), System.Windows.Threading.DispatcherPriority.Background);      // pas d'intro
             var sb = new Storyboard();
             void Anim(DependencyObject target, DependencyProperty prop, double from, double to, double beginMs, double durMs, bool ease = true)
             {

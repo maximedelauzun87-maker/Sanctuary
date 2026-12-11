@@ -97,7 +97,7 @@ public static class WiimotePad
 
     // La DolphinBar (mode 4) montre jusqu'à 4 « Wiimotes » à Windows, même vides : on ouvre chaque appareil et celui qui répond le premier est la Wiimote en service.
     static readonly object gate = new(); static object owner; static long lastRx; static volatile bool dolphinUp; static long comboSince;
-    /// <summary>Accueil + − maintenus 1,5 s pendant un jeu : quitter le jeu Wii.</summary>
+    /// <summary>+ et − maintenus 1,5 s pendant un jeu : quitter le jeu Wii.</summary>
     public static event Action QuitCombo;
     /// <summary>Renseigné par la fenêtre principale : vrai dès qu'un jeu est lancé depuis Sanctuary (la Wiimote est alors lâchée tout de suite).</summary>
     public static Func<bool> Busy; static readonly HashSet<string> opened = new();
@@ -143,7 +143,7 @@ public static class WiimotePad
             {
                 while (alive && !stop)
                 {
-                    if (dolphinUp)      // jeu en cours : aucun envoi à la Wiimote (Dolphin la pilote), on écoute seulement Accueil + − pour quitter
+                    if (dolphinUp)      // jeu en cours : aucun envoi à la Wiimote (Dolphin la pilote), on écoute seulement + et − pour quitter
                     {
                         Release(me);
                         long cs0 = Interlocked.Read(ref comboSince);
@@ -166,7 +166,7 @@ public static class WiimotePad
                 {
                     if (buf[0] >= 0x30 && buf[0] <= 0x3F)
                     {
-                        bool hm = (buf[2] & 0x80) != 0 && (buf[2] & 0x10) != 0; long cs1 = Interlocked.Read(ref comboSince);
+                        bool hm = (buf[1] & 0x10) != 0 && (buf[2] & 0x10) != 0; long cs1 = Interlocked.Read(ref comboSince);      // + et − ensemble
                         if (hm) { if (cs1 == 0) Interlocked.Exchange(ref comboSince, Environment.TickCount64); } else if (cs1 != 0) Interlocked.Exchange(ref comboSince, 0);
                     }
                     continue;

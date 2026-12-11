@@ -58,7 +58,6 @@ public partial class MainWindow
     {
         if (bigWin != null) { bigWin.Close(); return; }
         StopMusicPreview();
-        SplashWindow.ShowNow(true);      // cadre Sanctuary (version Big Picture) pendant l'ouverture du Big Picture
         try
         {
             bigWin = new BigPictureWindow(this);
@@ -68,7 +67,7 @@ public partial class MainWindow
         }
         catch (Exception ex)
         {
-            bigWin = null; SplashWindow.CloseWhenReady();
+            bigWin = null;
             logs.Add("Big Picture : " + ex);
             MessageBox.Show(this, "Le Big Picture n'a pas pu s'ouvrir :\n\n" + ex.Message + (ex.InnerException != null ? "\n" + ex.InnerException.Message : ""), "Big Picture", MessageBoxButton.OK, MessageBoxImage.Warning);
         }
@@ -133,12 +132,12 @@ public partial class MainWindow
     /// <summary>Combinaison active : celle de RPCS3 (différente de l'overlay de RPCS3) pendant qu'un jeu RPCS3 tourne.</summary>
     int ActivePadMask() => Rpcs3Running() ? (cfg.Ps3PadMask != 0 ? cfg.Ps3PadMask : 0x380) : cfg.PadMask;   // défaut : LB + RB + R3
 
-    /// <summary>Accueil + − maintenus 1,5 s sur la Wiimote pendant un jeu Wii : ferme Dolphin.</summary>
+    /// <summary>+ et − maintenus 1,5 s sur la Wiimote pendant un jeu Wii : ferme Dolphin.</summary>
     void WiimoteQuitGame()
     {
         var procs = System.Diagnostics.Process.GetProcessesByName("Dolphin");
         if (procs.Length == 0) return;
-        logs.Add("Wiimote : Accueil + − maintenus → fermeture de Dolphin");
+        logs.Add("Wiimote : + et − maintenus → fermeture de Dolphin");
         System.Threading.Tasks.Task.Run(() =>
         {
             foreach (var p in procs)

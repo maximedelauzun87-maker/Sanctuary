@@ -80,7 +80,7 @@ L'application est une classe partielle `MainWindow` répartie en `MainWindow.<Su
 
 | Fichier(s) | Rôle |
 |---|---|
-| `MainWindow.xaml(.cs)`, `MainWindow.Pages.cs`, `SplashWindow.cs`, `Collections.cs` | Fenêtre principale (avec un cadre Sanctuary affiché au lancement), bibliothèque, familles, collections |
+| `MainWindow.xaml(.cs)`, `MainWindow.Pages.cs`, `Collections.cs` | Fenêtre principale, bibliothèque, familles, collections |
 | `DetailWindow.xaml(.cs)` | Fiche d'un jeu, boutons de plateformes, progression d'installation |
 | `BigPictureWindow.cs`, `BigSheet.cs`, `BigSound.cs` | Mode Big Picture |
 | `MainWindow.Overlay.cs`, `MainWindow.AchGuide.cs`, `AchGuideWindow.cs`, `GuideBrowser.cs` | Overlay en jeu et astuces de succès |

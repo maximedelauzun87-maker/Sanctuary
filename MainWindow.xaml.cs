@@ -188,7 +188,7 @@ public partial class MainWindow : Window
         Closing += (_, _) => { lib.Save(); cfg.Save(); };
         Loaded += MainWindow_Loaded;
         ready = true;
-        SourceInitialized += (_, _) => { try { WindowStartupLocation = WindowStartupLocation.Manual; SetFullscreen(true); if (Veil) Left = -20000; } catch { } };      // plein écran dès la création de la fenêtre, avant son affichage
+        SourceInitialized += (_, _) => { try { WindowStartupLocation = WindowStartupLocation.Manual; SetFullscreen(true); } catch { } };      // plein écran dès la création de la fenêtre, avant son affichage
         StartRpcs3Watch(); SyncPs3Keys(); WiimotePad.Busy = () => GameRunningNow; WiimotePad.Start(); StartEmuCursorWatch();
         Dispatcher.BeginInvoke(new Action(() => { Ds4Refresh(); Ds4AutoLaunch(); }), System.Windows.Threading.DispatcherPriority.ApplicationIdle);
     }
@@ -343,7 +343,7 @@ public partial class MainWindow : Window
         if (!cfg.DescIgdbMigrated) { try { MetaOverrides.ClearAutoDescriptions(); } catch { } cfg.DescIgdbMigrated = true; cfg.Save(); }
         DedupeLibrary();
         SetFullscreen(true);   // démarre toujours en plein écran
-        if (fullscreen && !Veil) FillScreen(true);      // retaille avec le bon DPI une fois la fenêtre affichée
+        if (fullscreen) FillScreen(true);      // retaille avec le bon DPI une fois la fenêtre affichée
         // sans identifiants IGDB : on part des launchers installés pour remplir la bibliothèque
         bool noKey = !igdb.HasIgdb;
         bool empty; lock (lib.Lock) empty = lib.Games.Count == 0;
@@ -356,12 +356,12 @@ public partial class MainWindow : Window
         _ = AutoSyncGames(noKey || empty).ContinueWith(_ => Dispatcher.InvokeAsync(DedupeLibrary));      // launchers + Steam + Exophase : ajout et rangement automatiques, puis retrait des doublons
         if (noKey)
         {
-            ShowPage("home"); SplashWindow.CloseWhenReady();      // l'accueil est prêt : le cadre Sanctuary disparaît
+            ShowPage("home");
             SetStatus("Mode local : tes jeux viennent de tes launchers. Les identifiants IGDB (Paramètres) ajoutent recherche, calendrier et fiches détaillées.");
             StartAchAuto();
             return;
         }
-        ShowPage("home"); SplashWindow.CloseWhenReady();      // l'accueil est prêt : le cadre Sanctuary disparaît
+        ShowPage("home");
         if (PcOnlyLibrary()) { PlatBox.SelectedIndex = 1; CalPlat.SelectedIndex = 1; }     // bibliothèque 100 % PC : uniquement des jeux PC
         DecSearch();
         StartAchAuto();
