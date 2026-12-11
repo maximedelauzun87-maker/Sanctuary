@@ -38,6 +38,8 @@ public partial class App : Application
         RAWGame.MainWindow.OpenBigAtStart = wantBig;
         var win = new RAWGame.MainWindow();
         if (RAWGame.MainWindow.StartHidden) win.ShowActivated = false;
+        bool veil = !RAWGame.MainWindow.StartHidden && !autoLaunch;
+        if (veil) { win.Opacity = 0; RAWGame.SplashWindow.AfterClose = () => win.Opacity = 1; }      // la fenêtre reste invisible pendant le cadre de démarrage : plus de bande blanche en travers
         win.Show();
         // arrêt / redémarrage de Windows : ne pas bloquer la session (la fermeture est sinon annulée pour rester en arrière-plan)
         SessionEnding += (_, _) => win.PrepareExit();

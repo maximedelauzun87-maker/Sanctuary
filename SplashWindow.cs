@@ -10,6 +10,8 @@ namespace RAWGame;
 public sealed class SplashWindow : Window
 {
     static SplashWindow cur; static long shownAt;
+    /// <summary>Appelé quand le cadre se ferme : sert à montrer la fenêtre principale, gardée invisible pendant le chargement.</summary>
+    public static Action AfterClose;
 
     public static void ShowNow(bool big = false)
     {
@@ -30,7 +32,7 @@ public sealed class SplashWindow : Window
     {
         var s = cur; if (s == null) return; cur = null;
         long left = 1200 - (Environment.TickCount64 - shownAt);
-        void Close() { try { s.Close(); } catch { } }
+        void Close() { try { s.Close(); } catch { } try { var a = AfterClose; AfterClose = null; a?.Invoke(); } catch { } }
         if (left <= 0) { Close(); return; }
         var t = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(left) };
         t.Tick += (_, _) => { t.Stop(); Close(); };
