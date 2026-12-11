@@ -31,8 +31,9 @@ public sealed class SplashWindow : Window
     public static void CloseWhenReady()
     {
         var s = cur; if (s == null) return; cur = null;
+        long hold = AfterClose != null ? 3000 : 900;      // accueil du bureau : 3 s pour charger fond d'écran et jaquettes ; Big Picture : 0,9 s
         try { var a = AfterClose; AfterClose = null; a?.Invoke(); } catch { }      // la fenêtre passe à l'écran sous le cadre
-        long left = Math.Max(1200 - (Environment.TickCount64 - shownAt), 900);      // le cadre reste au moins 0,9 s de plus : l'accueil se dessine derrière, puis apparaît d'un coup
+        long left = Math.Max(1200 - (Environment.TickCount64 - shownAt), hold);      // le cadre reste au moins 0,9 s de plus : l'accueil se dessine derrière, puis apparaît d'un coup
         void Close() { try { s.Close(); } catch { } }
         var t = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(left) };
         t.Tick += (_, _) => { t.Stop(); Close(); };
