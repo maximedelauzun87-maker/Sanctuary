@@ -183,10 +183,24 @@ public partial class MainWindow
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             var icon = new TextBlock { Text = "🎮", FontSize = 28, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 14, 0) };
             var mid = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-            var box = new TextBox { Text = p.Name, MinWidth = 200, MaxWidth = 340, HorizontalAlignment = HorizontalAlignment.Left, FontSize = 15, FontWeight = FontWeights.SemiBold, ToolTip = "Nom de la manette (modifiable)" };
-            box.LostFocus += (_, _) => { var t = box.Text.Trim(); if (t.Length > 0 && t != p.Name) { p.Name = t; cfg.Save(); } };
-            var info = new TextBlock { Text = PadModelOf(p.Key, p.Driver), FontSize = 12, Foreground = Res("MutedBrush"), Margin = new Thickness(2, 4, 0, 0), ToolTip = "Identifiant USB " + p.Key + " · " + p.Driver };
-            mid.Children.Add(box); mid.Children.Add(info);
+            // nom écrit comme celui de la Wiimote ; un clic dessus permet de le renommer
+            var nameHost = new ContentControl { HorizontalAlignment = HorizontalAlignment.Left, Focusable = false };
+            var nameTxt = new TextBlock { Text = p.Name, FontSize = 15, FontWeight = FontWeights.SemiBold, Foreground = Res("TextBrush"), Cursor = System.Windows.Input.Cursors.IBeam, ToolTip = "Clique pour renommer la manette" };
+            nameHost.Content = nameTxt;
+            nameTxt.MouseLeftButtonUp += (_, _) =>
+            {
+                var ed = new TextBox { Text = p.Name, MinWidth = 220, FontSize = 15, FontWeight = FontWeights.SemiBold };
+                void Done()
+                {
+                    var t = ed.Text.Trim(); if (t.Length > 0 && t != p.Name) { p.Name = t; cfg.Save(); }
+                    nameTxt.Text = p.Name; nameHost.Content = nameTxt;
+                }
+                ed.LostFocus += (_, _) => Done();
+                ed.KeyDown += (_, ke) => { if (ke.Key == System.Windows.Input.Key.Enter || ke.Key == System.Windows.Input.Key.Escape) { if (ke.Key == System.Windows.Input.Key.Escape) ed.Text = p.Name; Done(); } };
+                nameHost.Content = ed; ed.Focus(); ed.SelectAll();
+            };
+            var info = new TextBlock { Text = PadModelOf(p.Key, p.Driver) + " · pilote le Big Picture et les jeux", FontSize = 12, Foreground = Res("MutedBrush"), Margin = new Thickness(0, 4, 0, 0), TextWrapping = TextWrapping.Wrap, ToolTip = "Identifiant USB " + p.Key + " · " + p.Driver };
+            mid.Children.Add(nameHost); mid.Children.Add(info);
             var pill = new Border { CornerRadius = new CornerRadius(12), Padding = new Thickness(12, 4, 12, 4), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 0, 0),
                 Background = on ? new SolidColorBrush(Color.FromArgb(0x40, 90, 220, 140)) : new SolidColorBrush(Color.FromArgb(0x30, 160, 160, 170)) };
             pill.Child = new TextBlock { Text = on ? "● Connectée" : "○ Absente", FontSize = 12, FontWeight = FontWeights.SemiBold, Foreground = on ? new SolidColorBrush(Color.FromRgb(110, 235, 160)) : Res("MutedBrush") };
