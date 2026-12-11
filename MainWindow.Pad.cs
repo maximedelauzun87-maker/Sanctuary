@@ -38,6 +38,7 @@ public partial class MainWindow
     {
         shareTimer.Tick += (_, _) => PollShare();
         shareTimer.Start();
+        WiimotePad.QuitCombo += () => Dispatcher.BeginInvoke(new Action(WiimoteQuitGame));
         WiimotePad.HomeDown += () => Dispatcher.BeginInvoke(new Action(() => { logs.Add("Wiimote : Accueil → Big Picture"); ToggleBigPicture(); }));      // bouton Accueil de la Wiimote : ouvre / ferme le Big Picture
         try { PadWinCheck.IsChecked = cfg.PadWindows; } catch { }
         ShieldBridge.StartRaw();
@@ -130,6 +131,19 @@ public partial class MainWindow
     }
     /// <summary>Combinaison active : celle de RPCS3 (différente de l'overlay de RPCS3) pendant qu'un jeu RPCS3 tourne.</summary>
     int ActivePadMask() => Rpcs3Running() ? (cfg.Ps3PadMask != 0 ? cfg.Ps3PadMask : 0x380) : cfg.PadMask;   // défaut : LB + RB + R3
+
+    /// <summary>Accueil + − maintenus 1,5 s sur la Wiimote pendant un jeu Wii : ferme Dolphin.</summary>
+    void WiimoteQuitGame()
+    {
+        var procs = System.Diagnostics.Process.GetProcessesByName("Dolphin");
+        if (procs.Length == 0) return;
+        logs.Add("Wiimote : Accueil + − maintenus → fermeture de Dolphin");
+        System.Threading.Tasks.Task.Run(() =>
+        {
+            foreach (var p in procs)
+                try { if (!p.CloseMainWindow() || !p.WaitForExit(3000)) p.Kill(); } catch { }
+        });
+    }
 
     void PollShare()
     {

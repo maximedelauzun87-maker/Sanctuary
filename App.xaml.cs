@@ -33,6 +33,7 @@ public partial class App : Application
             Shutdown();
             return;
         }
+        if (!autoLaunch) RAWGame.SplashWindow.ShowNow();      // cadre Sanctuary au lancement (bureau et Big Picture), pas au démarrage automatique de Windows
         RAWGame.MainWindow.StartHidden = autoLaunch || wantBig || Environment.TickCount64 < 180000;      // lancé par Windows juste après le démarrage (même sans argument) : jamais d'interface
         RAWGame.MainWindow.OpenBigAtStart = wantBig;
         var win = new RAWGame.MainWindow();

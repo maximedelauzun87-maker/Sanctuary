@@ -96,7 +96,9 @@ public static class WiimotePad
     }
 
     // La DolphinBar (mode 4) montre jusqu'à 4 « Wiimotes » à Windows, même vides : on ouvre chaque appareil et celui qui répond le premier est la Wiimote en service.
-    static readonly object gate = new(); static object owner; static long lastRx; static volatile bool dolphinUp;
+    static readonly object gate = new(); static object owner; static long lastRx; static volatile bool dolphinUp; static long comboSince;
+    /// <summary>Accueil + − maintenus 1,5 s pendant un jeu : quitter le jeu Wii.</summary>
+    public static event Action QuitCombo;
     /// <summary>Renseigné par la fenêtre principale : vrai dès qu'un jeu est lancé depuis Sanctuary (la Wiimote est alors lâchée tout de suite).</summary>
     public static Func<bool> Busy; static readonly HashSet<string> opened = new();
 
@@ -107,8 +109,7 @@ public static class WiimotePad
             try
             {
                 dolphinUp = Process.GetProcessesByName("Dolphin").Length > 0; try { if (!dolphinUp && Busy != null && Busy()) dolphinUp = true; } catch { }      // Dolphin pilote la Wiimote pendant le jeu : Sanctuary la lâche complètement
-                if (!dolphinUp)
-                    foreach (var path in FindWiimotes())
+                foreach (var path in FindWiimotes())
                     {
                         lock (gate) { if (!opened.Add(path)) continue; }
                         var pp = path;
@@ -142,7 +143,14 @@ public static class WiimotePad
             {
                 while (alive && !stop)
                 {
-                    if (dolphinUp) { Release(me); try { CancelIoEx(hh, IntPtr.Zero); } catch { } return; }      // Dolphin démarre : plus aucun envoi, la lecture est interrompue et l'appareil refermé
+                    if (dolphinUp)      // jeu en cours : aucun envoi à la Wiimote (Dolphin la pilote), on écoute seulement Accueil + − pour quitter
+                    {
+                        Release(me);
+                        long cs0 = Interlocked.Read(ref comboSince);
+                        if (cs0 > 0 && Environment.TickCount64 - cs0 >= 1500) { Interlocked.Exchange(ref comboSince, -1); try { QuitCombo?.Invoke(); } catch { } }
+                        Thread.Sleep(250); continue;
+                    }
+                    if (Interlocked.Read(ref comboSince) != 0) Interlocked.Exchange(ref comboSince, 0);
                     try { var st = new byte[22]; st[0] = 0x15; Out(hh, st); } catch { }
                     bool mine; lock (gate) mine = owner == me;
                     if (mine && Environment.TickCount64 - Interlocked.Read(ref lastRx) > 6000) Release(me);
@@ -153,7 +161,16 @@ public static class WiimotePad
             while (!stop)
             {
                 int n = fs.Read(buf, 0, 22);               // bloquant : un rapport à chaque changement de bouton
-                if (n < 3 || dolphinUp) break;
+                if (n < 3) break;
+                if (dolphinUp)
+                {
+                    if (buf[0] >= 0x30 && buf[0] <= 0x3F)
+                    {
+                        bool hm = (buf[2] & 0x80) != 0 && (buf[2] & 0x10) != 0; long cs1 = Interlocked.Read(ref comboSince);
+                        if (hm) { if (cs1 == 0) Interlocked.Exchange(ref comboSince, Environment.TickCount64); } else if (cs1 != 0) Interlocked.Exchange(ref comboSince, 0);
+                    }
+                    continue;
+                }
                 bool mine, claimed = false;
                 lock (gate)
                 {

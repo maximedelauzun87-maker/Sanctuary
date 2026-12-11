@@ -188,7 +188,7 @@ public partial class MainWindow : Window
         Closing += (_, _) => { lib.Save(); cfg.Save(); };
         Loaded += MainWindow_Loaded;
         ready = true;
-        try { SetFullscreen(true); } catch { }      // plein écran dès la création : plus de petit rectangle visible avant l'accueil
+        SourceInitialized += (_, _) => { try { WindowStartupLocation = WindowStartupLocation.Manual; SetFullscreen(true); } catch { } };      // plein écran dès la création de la fenêtre, avant son affichage
         StartRpcs3Watch(); SyncPs3Keys(); WiimotePad.Busy = () => GameRunningNow; WiimotePad.Start(); StartEmuCursorWatch();
         Dispatcher.BeginInvoke(new Action(() => { Ds4Refresh(); Ds4AutoLaunch(); }), System.Windows.Threading.DispatcherPriority.ApplicationIdle);
     }
@@ -318,13 +318,14 @@ public partial class MainWindow : Window
     async void MainWindow_Loaded(object sender, RoutedEventArgs e)
     {
         Activated += MainWindow_Activated;
-        ShowAppIntro();
-        await Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.Background);      // la fenêtre s'affiche d'abord, le nettoyage et le chargement viennent ensuite
+        await Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.Background);
+        SplashWindow.CloseWhenReady();      // la fenêtre s'affiche d'abord, le nettoyage et le chargement viennent ensuite
         PurgeJunk();
         try { if (colStore.Collections.RemoveAll(c => c.Name.Trim().Equals("Abandonware", StringComparison.OrdinalIgnoreCase)) > 0) { colStore.Updated = Fr.Now; colStore.Save(); } } catch { }          // la collection Abandonware n'existe plus (les jeux restent dans la bibliothèque)
         if (!cfg.DescIgdbMigrated) { try { MetaOverrides.ClearAutoDescriptions(); } catch { } cfg.DescIgdbMigrated = true; cfg.Save(); }
         DedupeLibrary();
         SetFullscreen(true);   // démarre toujours en plein écran
+        if (fullscreen) FillScreen(true);      // retaille avec le bon DPI une fois la fenêtre affichée
         // sans identifiants IGDB : on part des launchers installés pour remplir la bibliothèque
         bool noKey = !igdb.HasIgdb;
         bool empty; lock (lib.Lock) empty = lib.Games.Count == 0;
