@@ -132,6 +132,7 @@ public partial class MainWindow
         }
         try
         {
+            if (entry.Console == "wii") PrepareDolphinPads(exe);      // GameCube : les manettes Xbox / XInput branchées sont réglées automatiquement
             var psi = new ProcessStartInfo(exe) { UseShellExecute = false, WorkingDirectory = Path.GetDirectoryName(exe) };
             foreach (var a in def.Args(entry.Path)) psi.ArgumentList.Add(a);
             var proc = Process.Start(psi);
