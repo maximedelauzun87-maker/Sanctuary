@@ -19,6 +19,19 @@ public partial class MainWindow
     }
     [DllImport("winmm.dll", CharSet = CharSet.Unicode)] static extern uint joyGetDevCapsW(UIntPtr id, out JoyCapsW caps, uint size);
 
+    /// <summary>Modèle de la première manette branchée (« Xbox 360 », « DualShock 4 »…), ou null s'il n'y en a pas : affiché en bas du Big Picture.</summary>
+    internal string FirstPadModel()
+    {
+        try
+        {
+            var p = PadsPresent().FirstOrDefault();
+            bool ds4 = false; try { ds4 = Ds4Running(); } catch { }
+            if (ds4 && (p.Key == null || p.Key == "045E:028E")) return "DualShock 4";      // DS4Windows en marche : la « Xbox 360 » vue par Windows (ou rien, si la vraie manette est masquée) est la DualShock 4
+            return p.Key == null ? null : PadModelOf(p.Key, p.Driver);
+        }
+        catch { return null; }
+    }
+
     /// <summary>Manettes branchées en ce moment : (clé, nom du pilote). Plusieurs manettes identiques reçoivent un numéro (#1, #2…).</summary>
     List<(string Key, string Driver, uint Id)> PadsPresent()
     {

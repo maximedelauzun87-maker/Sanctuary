@@ -48,7 +48,7 @@ public partial class BigPictureWindow : Window
         HintRow(nun ? "WIIMOTE + NUNCHUK" : "WIIMOTE");
         XHint(nun ? "A · Z" : "A", Color.FromRgb(16, 185, 70), "Valider");
         XHint(nun ? "B · C" : "B", Color.FromRgb(239, 68, 68), "Retour");
-        XHint("−  +", null, "◀ PC · Émulation ▶");
+        XHint("−  +", null, "◀ PC · Rétro ▶");
         XHint("1  2", null, "◀ Plateforme ▶");
         XHint(nun ? "Stick" : "✚", null, "Naviguer");
         XHint("🎯", null, "Viser = curseur · A = clic");
@@ -433,18 +433,20 @@ public partial class BigPictureWindow : Window
     {
         if (padKind.StartsWith("wii")) { BuildWiiHints(); return; }
         hints.Children.Clear();
-        HintRow(padKind == "generic" ? "MANETTE" : padKind == "shield" ? "SHIELD" : padKind == "xbox" ? "XBOX" : null); XboxHints();
+        HintRow(padName != null ? padName.ToUpperInvariant() : padKind == "generic" ? "MANETTE" : padKind == "shield" ? "SHIELD" : padKind == "xbox" ? "XBOX" : null); XboxHints();
     }
 
     void XboxHints()
     {
         // boutons Xbox toujours affichés en bas, manette connectée ou non
-        XHint("A", Color.FromRgb(16, 185, 70), "Afficher");
-        XHint("Y", Color.FromRgb(250, 204, 21), "Éditer les métadonnées");
-        XHint("X", Color.FromRgb(59, 130, 246), "Son");
+        // seulement les boutons utiles
+        XHint("A", Color.FromRgb(16, 185, 70), "Ouvrir");
         XHint("B", Color.FromRgb(239, 68, 68), "Retour");
-        XHint("LB", null, "◀ Catégorie"); XHint("RB", null, "Catégorie ▶"); XHint("LT+RT", null, "Grille");
-        XHint("✚", null, "Naviguer"); XHint("☰", null, "Vidéo"); XHint("⧉", null, "Rechercher"); XHint("L3", null, "Filtres"); XHint("☰+⧉", null, "Affichage");
+        XHint("✚", null, "Naviguer");
+        XHint("LB  RB", null, "◀ Plateforme ▶");
+        XHint("R3", null, "PC / Rétro");
+        XHint("⧉", null, "Rechercher");
+        XHint("L3", null, "Filtres");
     }
 
     void XHint(string glyph, Color? color, string label)
@@ -1883,6 +1885,7 @@ public partial class BigPictureWindow : Window
     [DllImport("xinput9_1_0.dll", EntryPoint = "XInputGetBatteryInformation")] static extern uint XBat910(uint user, byte devType, out XBattery info);
     int batTick = 1000, focusTick; uint padUser;
     bool useOld;
+    string padName;
     readonly TextBlock padStatus = new() { FontSize = 13, Margin = new Thickness(0, 0, 18, 0), VerticalAlignment = VerticalAlignment.Center };
     bool padWas;
 
@@ -2021,8 +2024,9 @@ public partial class BigPictureWindow : Window
             if (found != padWas || kind != padKind)
             {
                 padWas = found; padKind = kind;
+                padName = found && kind is "xbox" or "generic" or "shield" ? main.FirstPadModel() : null;      // modèle de la manette utilisée (affiché en bas)
                 BuildHints(found);
-                padStatus.Text = !found ? "🎮  Manette non détectée" : kind == "wiin" ? "🎮  Wiimote + Nunchuk connectés" : kind == "wii" ? "🎮  Wiimote connectée" : kind == "shield" ? "🎮  Manette SHIELD connectée" : "🎮  Manette connectée";
+                padStatus.Text = !found ? "🎮  Manette non détectée" : kind == "wiin" ? "🎮  Wiimote + Nunchuk connectés" : kind == "wii" ? "🎮  Wiimote connectée" : padName != null ? "🎮  " + padName + " connectée" : kind == "shield" ? "🎮  Manette SHIELD connectée" : "🎮  Manette connectée";
                 padStatus.Foreground = found ? new SolidColorBrush(Color.FromRgb(90, 220, 140)) : new SolidColorBrush(Color.FromRgb(150, 156, 175));
                 batTick = 1000;
             }
