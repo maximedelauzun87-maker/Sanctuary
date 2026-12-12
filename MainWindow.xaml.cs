@@ -337,6 +337,7 @@ public partial class MainWindow : Window
     async void MainWindow_Loaded(object sender, RoutedEventArgs e)
     {
         Activated += MainWindow_Activated;
+        try { ShowPage("home"); } catch { }      // l'accueil s'affiche tout de suite, en plein écran ; le nettoyage et le chargement viennent ensuite
         await Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.Background);
         PurgeJunk();
         try { if (colStore.Collections.RemoveAll(c => c.Name.Trim().Equals("Abandonware", StringComparison.OrdinalIgnoreCase)) > 0) { colStore.Updated = Fr.Now; colStore.Save(); } } catch { }          // la collection Abandonware n'existe plus (les jeux restent dans la bibliothèque)
