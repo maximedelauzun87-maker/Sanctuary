@@ -440,13 +440,26 @@ public partial class BigPictureWindow : Window
     {
         // boutons Xbox toujours affichés en bas, manette connectée ou non
         // seulement les boutons utiles
+        bool sony = padName != null && padName.Contains("Dual", StringComparison.OrdinalIgnoreCase);      // DualShock / DualSense : les noms des boutons PlayStation
+        XHint("✚", null, "Naviguer");
+        if (sony)
+        {
+            XHint("✕", Color.FromRgb(110, 150, 255), "Ouvrir");
+            XHint("○", Color.FromRgb(255, 90, 90), "Retour");
+            XHint("L1  R1", null, "◀ Plateforme ▶");
+            XHint("R3", null, "PC / Rétro");
+            XHint("Share", null, "Rechercher");
+            XHint("L3", null, "Filtres");
+            XHint("L2+R2", null, "Grille");
+            return;
+        }
         XHint("A", Color.FromRgb(16, 185, 70), "Ouvrir");
         XHint("B", Color.FromRgb(239, 68, 68), "Retour");
-        XHint("✚", null, "Naviguer");
         XHint("LB  RB", null, "◀ Plateforme ▶");
         XHint("R3", null, "PC / Rétro");
         XHint("⧉", null, "Rechercher");
         XHint("L3", null, "Filtres");
+        XHint("LT+RT", null, "Grille");
     }
 
     void XHint(string glyph, Color? color, string label)
