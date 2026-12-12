@@ -39,6 +39,7 @@ public partial class App : Application
         var win = new RAWGame.MainWindow();
         if (RAWGame.MainWindow.StartHidden) win.ShowActivated = false;
         win.Show();
+        StartCard.Begin();      // le cadre de démarrage reste affiché 1,3 s à partir de maintenant (fenêtre construite)
         // arrêt / redémarrage de Windows : ne pas bloquer la session (la fermeture est sinon annulée pour rester en arrière-plan)
         SessionEnding += (_, _) => win.PrepareExit();
         // une erreur imprévue ne doit pas tuer Sanctuary : il doit rester actif pour ouvrir le Big Picture

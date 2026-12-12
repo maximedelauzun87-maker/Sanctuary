@@ -87,7 +87,12 @@ public partial class MainWindow
     {
         var show = homeBgFront ? homeBgA : homeBgB; var hide = homeBgFront ? homeBgB : homeBgA; homeBgFront = !homeBgFront;
         show.Source = next;
-        if (hide.Opacity == 0 && show.Opacity == 0) { show.Opacity = 1; return; }      // premier fond : posé d'un coup, sans fondu (plus d'accueil transparent au démarrage)
+        bool boot = false; try { boot = (DateTime.Now - System.Diagnostics.Process.GetCurrentProcess().StartTime).TotalSeconds < 12; } catch { }
+        if (boot || (hide.Opacity == 0 && show.Opacity == 0))      // premiers fonds du démarrage : posés d'un coup, sans fondu (plus d'accueil transparent)
+        {
+            hide.BeginAnimation(UIElement.OpacityProperty, null); show.BeginAnimation(UIElement.OpacityProperty, null);
+            hide.Opacity = 0; show.Opacity = 1; return;
+        }      // premier fond : posé d'un coup, sans fondu (plus d'accueil transparent au démarrage)
         show.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromSeconds(1.4)));
         hide.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimation(hide.Opacity, 0, TimeSpan.FromSeconds(1.4)));
     }

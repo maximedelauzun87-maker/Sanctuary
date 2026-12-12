@@ -10,6 +10,9 @@ namespace RAWGame;
 public static class StartCard
 {
     public static bool Active;
+    static Action go;
+    /// <summary>La fenêtre suivante est construite : le décompte d'affichage du cadre démarre.</summary>
+    public static void Begin() { try { go?.Invoke(); } catch { } }
     public static Action After;      // appelé quand le cadre a disparu
 
     public static void Run(string sub, Action then, Action prepare = null, int holdMs = 1300)
@@ -41,21 +44,28 @@ public static class StartCard
             w.Left = (SystemParameters.PrimaryScreenWidth - w.Width) / 2;
             w.Top = (SystemParameters.PrimaryScreenHeight - w.Height) / 2;
             w.Show();
-            if (prepare != null) w.Dispatcher.BeginInvoke(new Action(() => { try { prepare(); } catch { } }), DispatcherPriority.Background);      // pendant que le cadre est affiché : la fenêtre suivante se construit, elle n'a plus qu'à s'afficher
             w.UpdateLayout();
             w.Dispatcher.Invoke(DispatcherPriority.Render, new Action(() => { }));      // le cadre est dessiné tout de suite, avant que la suite du démarrage ne bloque l'interface
             var t = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(holdMs) };
             t.Tick += (_, _) =>
             {
                 t.Stop();
-                var fade = new DoubleAnimation(1, 0, TimeSpan.FromMilliseconds(250));
-                fade.Completed += (_, _) => Finish(w);
-                w.BeginAnimation(UIElement.OpacityProperty, fade);
+                var next = After; After = null; try { next?.Invoke(); } catch { }      // la fenêtre suivante vient à l'écran SOUS le cadre (qui reste au premier plan) : elle a le temps de se dessiner, plus d'écran noir
+                var d = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(400) };
+                d.Tick += (_, _) =>
+                {
+                    d.Stop();
+                    var fade = new DoubleAnimation(1, 0, TimeSpan.FromMilliseconds(200));
+                    fade.Completed += (_, _) => Finish(w);
+                    w.BeginAnimation(UIElement.OpacityProperty, fade);
+                };
+                d.Start();
             };
             bool started = false;
             void Go() { if (started) return; started = true; t.Start(); }
-            w.Dispatcher.BeginInvoke(new Action(Go), DispatcherPriority.ApplicationIdle);      // la durée d'affichage ne compte qu'à partir du moment où l'interface est libre : même délai pour le bureau et le Big Picture
-            var safety = new DispatcherTimer { Interval = TimeSpan.FromSeconds(8) }; safety.Tick += (_, _) => { safety.Stop(); Go(); }; safety.Start();
+            go = Go;      // la durée d'affichage ne compte qu'à partir de Begin() (fin de la construction de la fenêtre suivante) : même délai visible pour le bureau et le Big Picture
+            if (prepare != null) w.Dispatcher.BeginInvoke(new Action(() => { try { prepare(); } catch { } Go(); }), DispatcherPriority.Background);
+            var safety = new DispatcherTimer { Interval = TimeSpan.FromSeconds(5) }; safety.Tick += (_, _) => { safety.Stop(); Go(); }; safety.Start();
         }
         catch { Active = false; var a = After; After = null; a?.Invoke(); }
     }
