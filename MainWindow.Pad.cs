@@ -59,7 +59,7 @@ public partial class MainWindow
         if (StartCard.Active) return;
         if (bigWin != null) { bigWin.Close(); return; }
         StopMusicPreview();
-        StartCard.Run("B I G   P I C T U R E", OpenBigPicture, PrepareBigPicture, 900);
+        StartCard.Run("B I G   P I C T U R E", OpenBigPicture, PrepareBigPicture);
     }
 
     void PrepareBigPicture()      // construite pendant que le cadre est affiché

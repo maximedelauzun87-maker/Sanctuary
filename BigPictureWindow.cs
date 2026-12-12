@@ -77,14 +77,45 @@ public partial class BigPictureWindow : Window
     readonly StackPanel tabsRow = new() { Orientation = Orientation.Horizontal };
     readonly TextBlock title = new(), clock = new(), empty = new(), counter = new(), sub = new();
     readonly WrapPanel pills = new() { Margin = new Thickness(0, 10, 0, 0) };
-    readonly TextBlock history = new() { FontSize = 17, FontFamily = new FontFamily("Consolas, Courier New"), TextWrapping = TextWrapping.Wrap, MaxWidth = 900, Margin = new Thickness(2, 8, 0, 0), Foreground = new SolidColorBrush(Color.FromRgb(205, 210, 226)), Visibility = Visibility.Collapsed };
-    static readonly Dictionary<string, (string Name, string Hist)> ConsoleInfo = new()
+    static readonly Dictionary<string, (string Name, string Wiki)> ConsoleInfo = new()
     {
-        ["ps1"] = ("PlayStation · Sony · 1994", "Sortie au Japon en décembre 1994, née d'un projet de lecteur CD avorté avec Nintendo. Elle impose le CD-ROM et la 3D dans le salon et dépasse 100 millions d'exemplaires vendus."),
-        ["ps2"] = ("PlayStation 2 · Sony · 2000", "Sortie en mars 2000 avec un lecteur DVD intégré. C'est la console de salon la plus vendue de l'histoire (environ 155 millions) ; sa production s'est arrêtée en 2013."),
-        ["ps3"] = ("PlayStation 3 · Sony · 2006", "Sortie en novembre 2006 avec le processeur Cell et le Blu-ray. Un lancement difficile et cher, puis un beau rattrapage : environ 87 millions vendues, production arrêtée en 2017."),
-        ["wii"] = ("Wii · Nintendo · 2006", "Sortie en novembre 2006, pilotée par la Wiimote et son détecteur de mouvement. Elle séduit un public qui ne jouait pas et dépasse 100 millions d'exemplaires, portée par Wii Sports."),
+        ["ps1"] = ("PlayStation", "PlayStation_(console)"),
+        ["ps2"] = ("PlayStation 2", "PlayStation_2"),
+        ["ps3"] = ("PlayStation 3", "PlayStation_3"),
+        ["wii"] = ("Wii", "Wii"),
     };
+    static readonly System.Net.Http.HttpClient consoleHttp = CreateConsoleHttp();
+    static System.Net.Http.HttpClient CreateConsoleHttp() { var h = new System.Net.Http.HttpClient { Timeout = TimeSpan.FromSeconds(15) }; h.DefaultRequestHeaders.UserAgent.ParseAdd("Sanctuary/1.0 (game library)"); return h; }
+    static readonly Dictionary<string, BitmapImage> consoleImgs = new();
+
+    /// <summary>Photo de la console : lue dans le cache (%APPDATA%\Sanctuary\consoles), sinon téléchargée une fois depuis Wikipédia puis gardée.</summary>
+    async void LoadConsoleImage(string key, Image target)
+    {
+        try
+        {
+            if (consoleImgs.TryGetValue(key, out var have)) { target.Source = have; return; }
+            var dir = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Sanctuary", "consoles");
+            System.IO.Directory.CreateDirectory(dir);
+            var file = System.IO.Path.Combine(dir, key + ".img");
+            if (!System.IO.File.Exists(file) || new System.IO.FileInfo(file).Length < 1000)
+            {
+                var data = await Task.Run(async () =>
+                {
+                    var json = await consoleHttp.GetStringAsync("https://en.wikipedia.org/api/rest_v1/page/summary/" + ConsoleInfo[key].Wiki);
+                    var node = System.Text.Json.Nodes.JsonNode.Parse(json);
+                    var url = node?["thumbnail"]?["source"]?.GetValue<string>() ?? node?["originalimage"]?["source"]?.GetValue<string>();
+                    return url == null ? null : await consoleHttp.GetByteArrayAsync(url);
+                });
+                if (data == null) return;
+                System.IO.File.WriteAllBytes(file, data);
+            }
+            var bi = new BitmapImage();
+            bi.BeginInit(); bi.CacheOption = BitmapCacheOption.OnLoad; bi.UriSource = new Uri(file); bi.DecodePixelHeight = 260; bi.EndInit(); bi.Freeze();
+            consoleImgs[key] = bi;
+            target.Source = bi;
+        }
+        catch { }
+    }
     readonly StackPanel plats = new() { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 2) };
     readonly Border playBtn = new(), sheetBtn = new();
     readonly TextBlock playLabel = new();
@@ -225,7 +256,7 @@ public partial class BigPictureWindow : Window
         sheetBtn.MouseLeftButtonUp += (_, _) => OpenSheet();
         var btnRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 18, 0, 0) };
         btnRow.Children.Add(playBtn); btnRow.Children.Add(sheetBtn);
-        info.Children.Add(sub); info.Children.Add(title); info.Children.Add(plats); info.Children.Add(history); info.Children.Add(pills);      // plus de boutons Jouer / Fiche au-dessus de la jaquette : A ouvre la fiche
+        info.Children.Add(sub); info.Children.Add(title); info.Children.Add(plats); info.Children.Add(pills);      // plus de boutons Jouer / Fiche au-dessus de la jaquette : A ouvre la fiche
         Grid.SetRow(info, 1); layout.Children.Add(info); infoF = info;
         BuildSide();
         var sideBox = sideBoxF = new Viewbox { Child = sidePanel, StretchDirection = StretchDirection.DownOnly, Stretch = Stretch.Uniform, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, 0) };
@@ -1118,7 +1149,7 @@ public partial class BigPictureWindow : Window
         empty.Text = FilterCount() > 0 && current.Count == 0 ? "Aucun jeu ne correspond aux filtres.\nOuvre les filtres (L3) pour les modifier." : searchQ.Length > 0 ? "Aucun jeu ne correspond à « " + searchQ + " »." : tabs[tab].Name == "Récents" ? "Aucun jeu lancé récemment.\nLes jeux que tu lances apparaissent ici." : "Aucun jeu PC lançable trouvé.\nImporte tes jeux depuis Paramètres.";
         shelf.ItemsSource = current;
         empty.Visibility = current.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-        title.Text = ""; sub.Text = ""; pills.Children.Clear(); plats.Children.Clear(); history.Visibility = Visibility.Collapsed; playBtn.Visibility = Visibility.Collapsed; sheetBtn.Visibility = Visibility.Collapsed; counter.Text = "";
+        title.Text = ""; sub.Text = ""; pills.Children.Clear(); plats.Children.Clear(); playBtn.Visibility = Visibility.Collapsed; sheetBtn.Visibility = Visibility.Collapsed; counter.Text = "";
         SetBackground(null);
         scrollCur = 0; scrollTarget = 0;
         if (current.Count > 0) shelf.SelectedIndex = 0;
@@ -1597,14 +1628,15 @@ public partial class BigPictureWindow : Window
         }
         timePill = null; timeGame = g;
         var ptxt = main.PlayTimeText(g); if (ptxt != null) { timePill = Pill("⏱ " + ptxt); pills.Children.Add(timePill); }
-        plats.Children.Clear(); history.Visibility = Visibility.Collapsed;
+        plats.Children.Clear();
         string ck = null; try { if (retro) ck = main.EmuConsoleOf(g); } catch { }
         if (ck != null && ConsoleInfo.TryGetValue(ck, out var ci))
         {
-            // espace émulation : la console (logo, nom, éditeur, année) et son histoire tiennent lieu de plateforme
-            var cl = PlatformIcons.Create(ck.ToUpperInvariant(), 34, Brushes.White); cl.Margin = new Thickness(0, 0, 12, 0); cl.VerticalAlignment = VerticalAlignment.Center; plats.Children.Add(cl);
-            plats.Children.Add(new TextBlock { Text = ci.Name.ToUpperInvariant(), FontSize = 22, FontWeight = FontWeights.Black, FontFamily = new FontFamily("Consolas, Courier New"), Foreground = accentBrush, VerticalAlignment = VerticalAlignment.Center });
-            history.Text = ci.Hist; history.Visibility = Visibility.Visible;
+            // espace émulation : la photo de la console (PS1 / PS2 / PS3 / Wii) et son nom tiennent lieu de plateforme
+            var img = new Image { Height = 96, Stretch = Stretch.Uniform, Margin = new Thickness(0, 0, 16, 0), VerticalAlignment = VerticalAlignment.Center };
+            RenderOptions.SetBitmapScalingMode(img, BitmapScalingMode.LowQuality);
+            plats.Children.Add(img); LoadConsoleImage(ck, img);
+            plats.Children.Add(new TextBlock { Text = ci.Name.ToUpperInvariant(), FontSize = 24, FontWeight = FontWeights.Black, FontFamily = new FontFamily("Consolas, Courier New"), Foreground = accentBrush, VerticalAlignment = VerticalAlignment.Center });
         }
         else foreach (var p in g.PlatKeys) { var ic = PlatformIcons.Create(p, 26, Brushes.White); ic.Margin = new Thickness(0, 0, 14, 0); plats.Children.Add(ic); }
         plats.Margin = new Thickness(2, 10, 0, 0);

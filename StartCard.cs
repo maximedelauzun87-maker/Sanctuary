@@ -12,7 +12,7 @@ public static class StartCard
     public static bool Active;
     public static Action After;      // appelé quand le cadre a disparu
 
-    public static void Run(string sub, Action then, Action prepare = null, int holdMs = 1500)
+    public static void Run(string sub, Action then, Action prepare = null, int holdMs = 1300)
     {
         try
         {
@@ -36,14 +36,15 @@ public static class StartCard
             var w = new Window
             {
                 WindowStyle = WindowStyle.None, AllowsTransparency = true, Background = Brushes.Transparent, ResizeMode = ResizeMode.NoResize,
-                ShowInTaskbar = false, Topmost = true, ShowActivated = false, Width = 480, Height = 290, Content = card, Opacity = 0,
+                ShowInTaskbar = false, Topmost = true, ShowActivated = false, Width = 480, Height = 290, Content = card,
                 WindowStartupLocation = WindowStartupLocation.Manual
             };
             w.Left = (SystemParameters.PrimaryScreenWidth - w.Width) / 2;
             w.Top = (SystemParameters.PrimaryScreenHeight - w.Height) / 2;
             w.Show();
             if (prepare != null) w.Dispatcher.BeginInvoke(new Action(() => { try { prepare(); } catch { } }), DispatcherPriority.Background);      // pendant que le cadre est affiché : la fenêtre suivante se construit, elle n'a plus qu'à s'afficher
-            w.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(200)));
+            w.UpdateLayout();
+            w.Dispatcher.Invoke(DispatcherPriority.Render, new Action(() => { }));      // le cadre est dessiné tout de suite, avant que la suite du démarrage ne bloque l'interface
             var t = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(holdMs) };
             t.Tick += (_, _) =>
             {
@@ -52,7 +53,10 @@ public static class StartCard
                 fade.Completed += (_, _) => Finish(w);
                 w.BeginAnimation(UIElement.OpacityProperty, fade);
             };
-            t.Start();
+            bool started = false;
+            void Go() { if (started) return; started = true; t.Start(); }
+            w.Dispatcher.BeginInvoke(new Action(Go), DispatcherPriority.ApplicationIdle);      // la durée d'affichage ne compte qu'à partir du moment où l'interface est libre : même délai pour le bureau et le Big Picture
+            var safety = new DispatcherTimer { Interval = TimeSpan.FromSeconds(8) }; safety.Tick += (_, _) => { safety.Stop(); Go(); }; safety.Start();
         }
         catch { Active = false; var a = After; After = null; a?.Invoke(); }
     }
