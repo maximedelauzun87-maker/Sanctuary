@@ -83,6 +83,7 @@ public partial class BigPictureWindow : Window
         ["ps2"] = ("PlayStation 2", "PlayStation_2"),
         ["ps3"] = ("PlayStation 3", "PlayStation_3"),
         ["wii"] = ("Wii", "Wii"),
+        ["gc"] = ("GameCube", "GameCube"),
     };
     static readonly System.Net.Http.HttpClient consoleHttp = CreateConsoleHttp();
     static System.Net.Http.HttpClient CreateConsoleHttp() { var h = new System.Net.Http.HttpClient { Timeout = TimeSpan.FromSeconds(15) }; h.DefaultRequestHeaders.UserAgent.ParseAdd("Sanctuary/1.0 (game library)"); return h; }
@@ -526,117 +527,69 @@ public partial class BigPictureWindow : Window
         };
     }
 
-    // ---------------------------------------------------------------- écran d'entrée « cinéma » : PC / Consoles rétro
-    Grid entry; bool entryOn; int entrySel;
-    readonly List<TextBlock> entryTabs = new(); readonly List<Border> entryBars = new();
-    readonly Image entryBgA = new(), entryBgB = new(); bool entryBgFront;
-    readonly TextBlock entryTitle = new(), entryCount = new(), entryCaption = new();
-    readonly StackPanel entryRow = new() { Orientation = Orientation.Horizontal };
-    static readonly Color[] entryAccent = { Color.FromRgb(60, 170, 255), Color.FromRgb(255, 70, 170) };      // PC : bleu · consoles rétro : magenta
+    // ---------------------------------------------------------------- écran d'entrée : PC / Consoles rétro (deux grandes tuiles)
+    Grid entry; bool entryOn; int entrySel; readonly List<Border> entryTiles = new(); readonly List<TextBlock> entryCounts = new();
 
     bool CanEntry() => tabGroup.Contains("pc") && tabGroup.Contains("emu");
 
     void BuildEntry(Grid root)
     {
-        entry = new Grid { Background = new SolidColorBrush(Color.FromRgb(6, 8, 16)), Visibility = Visibility.Collapsed };
+        entry = new Grid { Background = new LinearGradientBrush(Color.FromRgb(5, 7, 14), Color.FromRgb(16, 10, 30), 90), Visibility = Visibility.Collapsed };
         Panel.SetZIndex(entry, 90);
-
-        // grande image de fond (jeu mis en avant), en fondu d'une section à l'autre
-        foreach (var im in new[] { entryBgA, entryBgB }) { im.Stretch = Stretch.UniformToFill; im.Opacity = 0; entry.Children.Add(im); }
-        entry.Children.Add(new System.Windows.Shapes.Rectangle { IsHitTestVisible = false, Fill = new LinearGradientBrush(new GradientStopCollection {
-            new(Color.FromArgb(0xFA, 6, 8, 16), 0), new(Color.FromArgb(0xC8, 6, 8, 16), 0.42), new(Color.FromArgb(0x30, 6, 8, 16), 0.8), new(Color.FromArgb(0x00, 6, 8, 16), 1) }, new Point(0, 0.5), new Point(1, 0.5)) });
-        entry.Children.Add(new System.Windows.Shapes.Rectangle { IsHitTestVisible = false, Fill = new LinearGradientBrush(new GradientStopCollection {
-            new(Color.FromArgb(0x70, 6, 8, 16), 0), new(Color.FromArgb(0x00, 6, 8, 16), 0.25), new(Color.FromArgb(0x00, 6, 8, 16), 0.5), new(Color.FromArgb(0xFF, 6, 8, 16), 0.93) }, new Point(0.5, 0), new Point(0.5, 1)) });
-
-        var page = new Grid { Margin = new Thickness(110, 60, 110, 44) };
-        page.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        page.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
-        page.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        page.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-
-        // barre du haut : logo + les deux sections
-        var nav = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Top };
-        try { nav.Children.Add(new Image { Source = new System.Windows.Media.Imaging.BitmapImage(new Uri("pack://application:,,,/logo.png")), Width = 46, Height = 46, Margin = new Thickness(0, 0, 14, 0), VerticalAlignment = VerticalAlignment.Center }); } catch { }
-        nav.Children.Add(new TextBlock { Text = "SANCTUARY", FontSize = 24, FontWeight = FontWeights.Black, Foreground = Brushes.White, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 90, 0) });
-        string[] names = { "PC", "CONSOLES RÉTRO" };
-        for (int k = 0; k < 2; k++)
-        {
-            int idx = k;
-            var tb = new TextBlock { Text = names[k], FontSize = 34, FontWeight = FontWeights.Black };
-            var bar = new Border { Height = 4, CornerRadius = new CornerRadius(2), Margin = new Thickness(0, 8, 0, 0), Background = Brushes.Transparent };
-            var tab = new StackPanel { Margin = new Thickness(0, 0, 60, 0), Cursor = Cursors.Hand, Background = Brushes.Transparent };
-            tab.Children.Add(tb); tab.Children.Add(bar);
-            tab.MouseEnter += (_, _) => { if (entrySel != idx) { entrySel = idx; BigSound.Move(); RefreshEntry(); } };
-            tab.MouseLeftButtonUp += (_, _) => EntryChoose(idx);
-            entryTabs.Add(tb); entryBars.Add(bar); nav.Children.Add(tab);
-        }
-        page.Children.Add(nav);
-
-        // jeu mis en avant : légende, titre, nombre de jeux, bouton
-        var hero = new StackPanel { VerticalAlignment = VerticalAlignment.Bottom, HorizontalAlignment = HorizontalAlignment.Left, MaxWidth = 1000, Margin = new Thickness(0, 0, 0, 34) };
-        entryCaption.FontSize = 19; entryCaption.FontWeight = FontWeights.Bold;
-        entryTitle.FontSize = 78; entryTitle.FontWeight = FontWeights.Black; entryTitle.Foreground = Brushes.White; entryTitle.TextWrapping = TextWrapping.Wrap; entryTitle.MaxHeight = 190; entryTitle.Margin = new Thickness(0, 6, 0, 0);
-        entryCount.FontSize = 22; entryCount.Foreground = new SolidColorBrush(Color.FromRgb(190, 196, 215)); entryCount.Margin = new Thickness(2, 10, 0, 0);
-        var btn = new Border { Margin = new Thickness(0, 26, 0, 0), Padding = new Thickness(38, 12, 38, 12), CornerRadius = new CornerRadius(8), HorizontalAlignment = HorizontalAlignment.Left, Cursor = Cursors.Hand, Background = Brushes.White,
-            Child = new TextBlock { Text = "▶   ENTRER", FontSize = 22, FontWeight = FontWeights.Black, Foreground = new SolidColorBrush(Color.FromRgb(8, 10, 18)) } };
-        btn.MouseLeftButtonUp += (_, _) => EntryChoose(entrySel);
-        hero.Children.Add(entryCaption); hero.Children.Add(entryTitle); hero.Children.Add(entryCount); hero.Children.Add(btn);
-        Grid.SetRow(hero, 1); page.Children.Add(hero);
-
-        // rangée de jaquettes de la section
-        var shelfBox = new StackPanel { Margin = new Thickness(0, 0, 0, 20) };
-        shelfBox.Children.Add(new TextBlock { Text = "TES JEUX", FontSize = 17, FontWeight = FontWeights.Bold, Foreground = new SolidColorBrush(Color.FromRgb(160, 166, 190)), Margin = new Thickness(2, 0, 0, 12) });
-        shelfBox.Children.Add(entryRow);
-        Grid.SetRow(shelfBox, 2); page.Children.Add(shelfBox);
-
-        var hint = new TextBlock { Text = "◄ ►  changer de section      A  entrer      B  quitter", FontSize = 16, Foreground = new SolidColorBrush(Color.FromRgb(130, 136, 160)) };
-        Grid.SetRow(hint, 3); page.Children.Add(hint);
-
-        entry.Children.Add(page);
+        var col = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+        col.Children.Add(new TextBlock { Text = "À QUOI VEUX-TU JOUER ?", FontSize = 34, FontWeight = FontWeights.Black, Foreground = new SolidColorBrush(Color.FromRgb(190, 196, 215)), HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 0, 0, 44) });
+        var row = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center };
+        row.Children.Add(MakeEntryTile(0, "🖥", "PC", Color.FromRgb(0, 190, 150), Color.FromRgb(40, 120, 255)));
+        row.Children.Add(MakeEntryTile(1, "🕹", "RÉTRO", Color.FromRgb(170, 80, 255), Color.FromRgb(255, 70, 110)));
+        col.Children.Add(row);
+        col.Children.Add(new TextBlock { Text = "◄ ►  choisir      A  valider      B  quitter", FontSize = 16, Foreground = new SolidColorBrush(Color.FromRgb(130, 136, 160)), HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 34, 0, 0) });
+        entry.Children.Add(col);
         root.Children.Add(entry);
-        ShowEntry();      // visible dès la création de la fenêtre : la bibliothèque n'apparaît jamais avant l'écran d'entrée
+        ShowEntry();      // visible dès la création de la fenêtre : la bibliothèque n'apparaît jamais avant les tuiles
     }
 
-    void SwapEntryBg(ImageSource src)
+    Border MakeEntryTile(int idx, string icon, string name, Color c1, Color c2)
     {
-        var show = entryBgFront ? entryBgA : entryBgB; var hide = entryBgFront ? entryBgB : entryBgA; entryBgFront = !entryBgFront;
-        show.Source = src;
-        show.BeginAnimation(OpacityProperty, new DoubleAnimation(src == null ? 0 : 1, TimeSpan.FromMilliseconds(450)));
-        hide.BeginAnimation(OpacityProperty, new DoubleAnimation(0, TimeSpan.FromMilliseconds(450)));
+        var cnt = new TextBlock { FontSize = 26, FontWeight = FontWeights.Bold, Foreground = Brushes.White, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 22, 0, 0) };
+        entryCounts.Add(cnt);
+        var sp = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+        sp.Children.Add(new TextBlock { Text = icon, FontSize = 120, HorizontalAlignment = HorizontalAlignment.Center });
+        sp.Children.Add(new TextBlock { Text = name, FontSize = 38, FontWeight = FontWeights.Black, Foreground = Brushes.White, HorizontalAlignment = HorizontalAlignment.Center, TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(24, 10, 24, 0) });
+        sp.Children.Add(cnt);
+        var t = new Border
+        {
+            Width = 520, Height = 430, Margin = new Thickness(26, 0, 26, 0), CornerRadius = new CornerRadius(26), BorderThickness = new Thickness(4), BorderBrush = Brushes.Transparent, Cursor = Cursors.Hand,
+            RenderTransformOrigin = new Point(0.5, 0.5), RenderTransform = new ScaleTransform(1, 1), Tag = c1, Child = sp,
+            Background = new LinearGradientBrush(Color.FromArgb(0xC0, c1.R, c1.G, c1.B), Color.FromArgb(0xC0, c2.R, c2.G, c2.B), 45)
+        };
+        t.MouseLeftButtonUp += (_, _) => EntryChoose(idx);
+        t.MouseEnter += (_, _) => { entrySel = idx; RefreshEntry(); };
+        entryTiles.Add(t);
+        return t;
     }
 
-    /// <summary>Met à jour l'écran d'entrée pour la section choisie : onglet actif, jeu mis en avant (dernier lancé), image de fond, rangée de jaquettes.</summary>
     void RefreshEntry()
     {
-        int sel = Math.Clamp(entrySel, 0, 1); bool emu = sel == 1; var ac = entryAccent[sel];
-        for (int k = 0; k < entryTabs.Count; k++)
+        for (int i = 0; i < entryTiles.Count; i++)
         {
-            entryTabs[k].Foreground = k == sel ? Brushes.White : new SolidColorBrush(Color.FromRgb(135, 141, 168));
-            entryBars[k].Background = k == sel ? new SolidColorBrush(ac) : Brushes.Transparent;
-        }
-        entryCaption.Foreground = new SolidColorBrush(ac);
-        List<Game> pool; try { pool = emu ? EmuGames() : LibGames(); } catch { pool = new(); }
-        var lp = main.Cfg.LastPlayed ?? new();
-        double When(Game g) => lp.TryGetValue(g.Id.ToString(), out var d) ? d : 0;
-        var ordered = pool.OrderByDescending(When).ThenBy(g => g.Name).ToList();
-        var top = ordered.FirstOrDefault(g => g.Landscape != null) ?? ordered.FirstOrDefault();
-        entryCaption.Text = top != null && When(top) > 0 ? (emu ? "DERNIÈRE PARTIE SUR CONSOLE" : "DERNIÈRE PARTIE SUR PC") : (emu ? "TES CONSOLES RÉTRO" : "TON PC");
-        entryTitle.Text = top?.Name ?? (emu ? "Aucun jeu détecté" : "Aucun jeu");
-        entryCount.Text = pool.Count + (pool.Count > 1 ? " jeux" : " jeu") + (emu ? " · PS1 · PS2 · PS3 · Wii" : "");
-        SwapEntryBg(top?.Landscape);
-        entryRow.Children.Clear();
-        var tpl = (DataTemplate)Application.Current.Resources["CoverTemplate"];
-        foreach (var g in ordered.Take(9))
-        {
-            var vb = new Viewbox { Width = 165, Height = 248, Margin = new Thickness(0, 0, 18, 0), Cursor = Cursors.Hand, Child = new ContentControl { Content = g, ContentTemplate = tpl } };
-            vb.MouseLeftButtonUp += (_, _) => EntryChoose(entrySel);
-            entryRow.Children.Add(vb);
+            bool on = entrySel == i;
+            var st = (ScaleTransform)entryTiles[i].RenderTransform;
+            st.ScaleX = st.ScaleY = on ? 1.07 : 0.96;
+            entryTiles[i].Opacity = on ? 1 : 0.55;
+            entryTiles[i].BorderBrush = on ? Brushes.White : Brushes.Transparent;
         }
     }
 
     void ShowEntry()
     {
         if (!CanEntry() || entryOn) return;
+        try
+        {
+            int nPc = LibGames().Count, nEmu = EmuGames().Count;
+            entryCounts[0].Text = nPc + (nPc > 1 ? " jeux" : " jeu");
+            entryCounts[1].Text = nEmu + (nEmu > 1 ? " jeux" : " jeu");
+        }
+        catch { }
         if (musicOpen) CloseMusicList();
         entrySel = bgGroup == "emu" ? 1 : 0; RefreshEntry();
         entry.Visibility = Visibility.Visible; entryOn = true;
@@ -1090,7 +1043,7 @@ public partial class BigPictureWindow : Window
             return EmuGames().Where(g => lp.ContainsKey(g.Id.ToString())).OrderByDescending(g => lp[g.Id.ToString()]).Take(30).ToList();
         };
         tabs.Add(("Tous", emuAll)); tabs.Add(("Récents", emuRecent));      // espace émulation : ses propres « Tous » et « Récents »
-        foreach (var (cname, ckey) in new[] { ("PS1", "ps1"), ("PS2", "ps2"), ("PS3", "ps3"), ("Wii", "wii") })
+        foreach (var (cname, ckey) in new[] { ("PS1", "ps1"), ("PS2", "ps2"), ("PS3", "ps3"), ("Wii", "wii"), ("GameCube", "gc") })
         {
             var k = ckey;
             tabs.Add((cname, () => Sorted(EmuGames().Where(g => main.EmuConsoleOf(g) == k))));
@@ -1127,7 +1080,7 @@ public partial class BigPictureWindow : Window
     readonly List<(string Key, Border Chip)> groupChips = new();
     string bgGroup = "pc";      // deux espaces bien séparés : "pc" (jeux PC) et "emu" (jeux émulés)
     List<Game> GroupPool() => bgGroup == "emu" ? EmuGames() : LibGames();
-    static readonly HashSet<string> EmuTabNames = new() { "PS1", "PS2", "PS3", "Wii" };
+    static readonly HashSet<string> EmuTabNames = new() { "PS1", "PS2", "PS3", "Wii", "GameCube" };
 
     void RefreshGroupUi()
     {
@@ -1159,12 +1112,13 @@ public partial class BigPictureWindow : Window
     static UIElement TabContent(string name)
     {
         var tb = new TextBlock { Text = name, FontSize = 18, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center };
-        if (!PcStores.Contains(name) && !EmuTabNames.Contains(name)) return tb;
+        if (!PcStores.Contains(name) && !EmuTabNames.Contains(name) && name != "Recompilation") return tb;
         // plateformes : le logo seul (le nom reste en infobulle) ; l'onglet PS3 montre le logo RPCS3
         var logo = PlatformIcons.Create(name == "PS3" ? "RPCS3" : name == "PS2" ? "PCSX2" : name == "Wii" ? "Dolphin" : name, 28, Brushes.White); logo.Margin = new Thickness(4, 0, 4, 0); logo.VerticalAlignment = VerticalAlignment.Center; logo.ToolTip = name;          // DuckStation : le logo PS1 devant le nom
+        if (name == "Recompilation") { logo.ToolTip = "Recompilation"; return logo; }          // logo seul : les deux flèches de recompilation
         if (EmuTabNames.Contains(name))          // émulation : le nom de l'émulateur (pas celui de la console)
         {
-            var emu = name == "PS1" ? "DuckStation" : name == "PS2" ? "PCSX2" : name == "Wii" ? "Dolphin" : "RPCS3";
+            var emu = name == "PS1" ? "DuckStation" : name == "PS2" ? "PCSX2" : name == "Wii" || name == "GameCube" ? "Dolphin" : "RPCS3";
             logo.ToolTip = emu;          // logo seul, sans nom
             return logo;
         }
@@ -1252,7 +1206,7 @@ public partial class BigPictureWindow : Window
     Color RetroColor()
     {
         string n = tab >= 0 && tab < tabs.Count ? tabs[tab].Name : "";
-        return n == "PS1" ? Color.FromRgb(0, 230, 255) : n == "PS2" ? Color.FromRgb(90, 130, 255) : n == "Wii" ? Color.FromRgb(60, 220, 255) : Color.FromRgb(255, 60, 200);      // néons : une couleur par console
+        return n == "PS1" ? Color.FromRgb(0, 230, 255) : n == "PS2" ? Color.FromRgb(90, 130, 255) : n == "Wii" ? Color.FromRgb(60, 220, 255) : n == "GameCube" ? Color.FromRgb(160, 110, 255) : Color.FromRgb(255, 60, 200);      // néons : une couleur par console
     }
 
     void SetAccent(Color c)

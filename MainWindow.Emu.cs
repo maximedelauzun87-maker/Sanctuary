@@ -155,10 +155,35 @@ public partial class MainWindow
         return (k == "ps1" || k == "ps2" || k == "wii") && emuCache.Entries.Any(x => x.Console == k);
     }
 
-    /// <summary>Console d'un jeu d'émulation détecté : ps1, ps2, psp, snes, wii ou ps3 (RPCS3) ; null sinon.</summary>
+    static readonly Dictionary<string, bool> gcCache = new();
+
+    /// <summary>Vrai si le fichier (lu par Dolphin) est un jeu GameCube : extension .gcm/.gcz/.ciso, dossier « GameCube », sinon l'en-tête du disque (code magique GameCube 0xC2339F3D).</summary>
+    internal static bool IsGameCubeFile(string path)
+    {
+        if (string.IsNullOrEmpty(path)) return false;
+        lock (gcCache) { if (gcCache.TryGetValue(path, out var known)) return known; }
+        bool gc = false;
+        try
+        {
+            var ext = System.IO.Path.GetExtension(path).ToLowerInvariant();
+            if (ext is ".gcm" or ".gcz" or ".ciso") gc = true;
+            else if (System.Text.RegularExpressions.Regex.IsMatch(System.IO.Path.GetDirectoryName(path) ?? "", @"game ?cube|(^|[\\ _\-\.])gc([\\ _\-\.]|$)", System.Text.RegularExpressions.RegexOptions.IgnoreCase)) gc = true;
+            else if (ext is ".iso" or ".rvz" or ".wia" && System.IO.File.Exists(path))
+            {
+                using var fs = System.IO.File.OpenRead(path);
+                var b = new byte[0x20]; fs.Position = ext == ".iso" ? 0 : 0x58;          // .rvz / .wia : copie de l'en-tête du disque à 0x58
+                if (fs.Read(b, 0, b.Length) == b.Length) gc = b[0x1C] == 0xC2 && b[0x1D] == 0x33 && b[0x1E] == 0x9F && b[0x1F] == 0x3D;
+            }
+        }
+        catch { }
+        lock (gcCache) gcCache[path] = gc;
+        return gc;
+    }
+
+    /// <summary>Console d'un jeu d'émulation détecté : ps1, ps2, psp, snes, wii, gc (GameCube) ou ps3 (RPCS3) ; null sinon.</summary>
     internal string EmuConsoleOf(Game g)
     {
-        var e = EmuEntryOf(g); if (e != null) return e.Console;
+        var e = EmuEntryOf(g); if (e != null) return e.Console == "wii" && IsGameCubeFile(e.Path) ? "gc" : e.Console;      // Dolphin : les jeux GameCube ont leur propre console
         if (Ps3EntryOf(g) != null) return "ps3";
         var n = NormName(g.Name);
         foreach (var c in colStore.Collections.Where(k => IsEmuName(k.Name) && EmuColActive(k)))

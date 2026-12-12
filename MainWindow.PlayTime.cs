@@ -46,7 +46,7 @@ public partial class MainWindow
             double ep = EpicMinutes(g); if (ep > 0) src.Add("Epic " + PlayFmt(ep));
             double xb = XboxMinutes(g); if (xb > 0) src.Add("Xbox " + PlayFmt(xb));
             double ex = ExoMinutes(g); if (ex > 0) src.Add("Exophase " + PlayFmt(ex));
-            if (EmuEntryOf(g) != null || EmuConsoleOf(g) == "wii") { double rtm = RetroMinutes(g); if (rtm > 0) src.Add("Exophase RA " + PlayFmt(rtm)); }
+            if (EmuEntryOf(g) != null || EmuConsoleOf(g) is "wii" or "gc") { double rtm = RetroMinutes(g); if (rtm > 0) src.Add("Exophase RA " + PlayFmt(rtm)); }
             double rp = Rpcs3Minutes(g); if (rp > 0) src.Add("RPCS3 " + PlayFmt(rp));
             double em = EmuMinutes(g); if (em > 0) src.Add((EmuEntryOf(g)?.Console == "ps1" ? "DuckStation " : "PCSX2 ") + PlayFmt(em));
             if (cfg.PlayMin != null && cfg.PlayMin.TryGetValue(key, out var own0) && own0 >= 1 && (EmuEntryOf(g) != null || src.Count == 0)) src.Add("Sanctuary " + PlayFmt(own0));
@@ -107,7 +107,7 @@ public partial class MainWindow
             double xbx = XboxMinutes(g); if (xbx > 0) return xbx;
             double rp3 = Rpcs3Minutes(g); if (rp3 > 0) return rp3;
             double exo = ExoMinutes(g);
-            if (EmuEntryOf(g) != null || EmuConsoleOf(g) == "wii")          // jeu d'émulateur (Wii compris, même s'il n'est que dans la collection) : la plus grande valeur entre PCSX2, Sanctuary (depuis qu'il suit le jeu) et Exophase
+            if (EmuEntryOf(g) != null || EmuConsoleOf(g) is "wii" or "gc")          // jeu d'émulateur (Wii compris, même s'il n'est que dans la collection) : la plus grande valeur entre PCSX2, Sanctuary (depuis qu'il suit le jeu) et Exophase
             {
                 double own = cfg.PlayMin.TryGetValue(g.Id.ToString(), out var o2) ? o2 : 0;
                 return Math.Max(Math.Max(Math.Max(EmuMinutes(g), own), exo), RetroMinutes(g));

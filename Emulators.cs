@@ -121,7 +121,7 @@ public static class Emulators
             var def = Of(key); var ext = System.IO.Path.GetExtension(f).ToLowerInvariant();
             if (!def.Exts.Contains(ext)) continue;
             if (ext == ".zip" && key != "snes") continue;
-            if (ext == ".iso" && key == "wii" && !Regex.IsMatch(f, @"wii", RegexOptions.IgnoreCase)) continue;
+            if (ext == ".iso" && key == "wii" && !Regex.IsMatch(f, @"wii|game ?cube|(^|[\\ _\-\.])gc([\\ _\-\.]|$)|dolphin", RegexOptions.IgnoreCase)) continue;      // un .iso n'est pris que dans un dossier Wii / GameCube
             var title = CleanTitle(f);
             if (title.Length < 2 || MainWindow.IsJunkName(title)) continue;
             if (!seen.Add(key + "|" + MainWindow.NormName(title))) { PreferM3u(res, key, title, f); continue; }          // plusieurs disques / formats du même jeu : une seule entrée
