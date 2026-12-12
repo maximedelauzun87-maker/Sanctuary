@@ -215,6 +215,7 @@ public partial class BigPictureWindow : Window
         top.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         top.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         top.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        top.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         clock.FontSize = 26; clock.FontWeight = FontWeights.Light; clock.VerticalAlignment = VerticalAlignment.Center; clock.HorizontalAlignment = HorizontalAlignment.Right;
         var rightBox = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
         searchChipText = new TextBlock { Text = "🔍  Rechercher", FontSize = 14, TextTrimming = TextTrimming.CharacterEllipsis };
@@ -228,7 +229,7 @@ public partial class BigPictureWindow : Window
             Child = filterChipText, ToolTip = "Filtrer par genre, boutique, année et trier (manette : clic du stick gauche L3 ; clavier : F4)" };
         filterChip.MouseLeftButtonUp += (_, _) => ToggleFilter();
         rightBox.Children.Add(filterChip); rightBox.Children.Add(searchChip); rightBox.Children.Add(clock);
-        Grid.SetColumn(rightBox, 1); top.Children.Add(rightBox);
+        Grid.SetColumn(rightBox, 2); top.Children.Add(rightBox);
         musicChip = new Border { CornerRadius = new CornerRadius(18), Padding = new Thickness(14, 6, 14, 6), Cursor = Cursors.Hand, VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Left,
             Background = new SolidColorBrush(Color.FromArgb(0x40, 255, 255, 255)), BorderBrush = new SolidColorBrush(Color.FromArgb(0x30, 255, 255, 255)), BorderThickness = new Thickness(1),
             MaxWidth = 460, Child = musicBtnText, ToolTip = "Playlist : clique pour la liste, ◀ ▶ pour changer de musique" };
@@ -236,11 +237,11 @@ public partial class BigPictureWindow : Window
         musicChip.Visibility = Visibility.Collapsed;          // plus de playlist
         Grid.SetColumn(musicChip, 0); top.Children.Add(musicChip);
 
-        var glass = glassBar = new Border { CornerRadius = new CornerRadius(28), Padding = new Thickness(14, 4, 14, 2), HorizontalAlignment = HorizontalAlignment.Left,
+        var glass = glassBar = new Border { CornerRadius = new CornerRadius(28), Padding = new Thickness(14, 4, 14, 2), HorizontalAlignment = HorizontalAlignment.Center, MaxWidth = 1050,
             Background = new SolidColorBrush(Color.FromArgb(0x70, 10, 12, 20)), BorderBrush = new SolidColorBrush(Color.FromArgb(0x28, 255, 255, 255)), BorderThickness = new Thickness(1),
             Child = new ScrollViewer { HorizontalScrollBarVisibility = ScrollBarVisibility.Hidden, VerticalScrollBarVisibility = ScrollBarVisibility.Disabled, Content = tabsRow } };
-        glass.Margin = new Thickness(0, 0, 28, 0);
-        Grid.SetRow(glass, 0); Grid.SetColumn(glass, 0); top.Children.Add(glass);      // une seule barre : groupes + catégories (logos) à gauche, filtres / recherche / heure à droite
+        glass.Margin = new Thickness(0);
+        Grid.SetRow(glass, 0); Grid.SetColumn(glass, 1); top.Children.Add(glass);      // barre des plateformes centrée sur l'écran ; filtres / recherche / heure à droite
         layout.Children.Add(top);
 
         // ----- infos du jeu
