@@ -50,16 +50,7 @@ public static class StartCard
             t.Tick += (_, _) =>
             {
                 t.Stop();
-                var next = After; After = null; try { next?.Invoke(); } catch { }      // la fenêtre suivante vient à l'écran SOUS le cadre (qui reste au premier plan) : elle a le temps de se dessiner, plus d'écran noir
-                var d = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(400) };
-                d.Tick += (_, _) =>
-                {
-                    d.Stop();
-                    var fade = new DoubleAnimation(1, 0, TimeSpan.FromMilliseconds(200));
-                    fade.Completed += (_, _) => Finish(w);
-                    w.BeginAnimation(UIElement.OpacityProperty, fade);
-                };
-                d.Start();
+                Finish(w);
             };
             bool started = false;
             void Go() { if (started) return; started = true; t.Start(); }
@@ -70,11 +61,19 @@ public static class StartCard
         catch { Active = false; var a = After; After = null; a?.Invoke(); }
     }
 
+    public const int GapMs = 1000;      // pause entre la disparition du cadre et l'affichage de l'accueil / du Big Picture
+
     static void Finish(Window w)
     {
         try { w.Close(); } catch { }
-        Active = false;
-        var a = After; After = null;
-        try { a?.Invoke(); } catch { }
+        var d = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(GapMs) };
+        d.Tick += (_, _) =>
+        {
+            d.Stop();
+            Active = false;
+            var a = After; After = null;
+            try { a?.Invoke(); } catch { }
+        };
+        d.Start();
     }
 }
