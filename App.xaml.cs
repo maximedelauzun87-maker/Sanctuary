@@ -35,6 +35,7 @@ public partial class App : Application
         }
         RAWGame.MainWindow.StartHidden = autoLaunch || wantBig || Environment.TickCount64 < 180000;      // lancé par Windows juste après le démarrage (même sans argument) : jamais d'interface
         RAWGame.MainWindow.OpenBigAtStart = wantBig;
+        if (!RAWGame.MainWindow.StartHidden) StartCard.Run("B U R E A U", null);      // petit cadre au centre de l'écran, avant l'accueil
         var win = new RAWGame.MainWindow();
         if (RAWGame.MainWindow.StartHidden) win.ShowActivated = false;
         win.Show();

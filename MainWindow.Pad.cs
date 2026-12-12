@@ -57,7 +57,14 @@ public partial class MainWindow
     internal void ToggleBigPicture()
     {
         if (bigWin != null) { bigWin.Close(); return; }
+        if (StartCard.Active) return;
         StopMusicPreview();
+        StartCard.Run("B I G   P I C T U R E", OpenBigPicture);
+    }
+
+    void OpenBigPicture()
+    {
+        if (bigWin != null) return;
         try
         {
             bigWin = new BigPictureWindow(this);

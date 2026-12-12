@@ -2,7 +2,7 @@
 chcp 65001 >nul
 echo === Sanctuary : creation de l'exe ===
 rem anciens fichiers supprimes du projet (l'extraction du zip ne les efface pas)
-for %%F in (MainWindow.Abandon.cs MainWindow.AbandonHttp.cs MainWindow.AbanPad.cs SplashWindow.cs MainWindow.Intro.cs) do if exist "%~dp0%%F" del /q "%~dp0%%F"
+for %%F in (MainWindow.Abandon.cs MainWindow.AbandonHttp.cs MainWindow.AbanPad.cs SplashWindow.cs MainWindow.Intro.cs MainWindow.Splash.cs) do if exist "%~dp0%%F" del /q "%~dp0%%F"
 where dotnet >nul 2>nul
 if errorlevel 1 (
   echo.
