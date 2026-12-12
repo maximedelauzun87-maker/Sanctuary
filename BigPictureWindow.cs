@@ -228,6 +228,7 @@ public partial class BigPictureWindow : Window
             Background = new SolidColorBrush(Color.FromArgb(0x40, 255, 255, 255)), BorderBrush = new SolidColorBrush(Color.FromArgb(0x30, 255, 255, 255)), BorderThickness = new Thickness(1),
             Child = filterChipText, ToolTip = "Filtrer par genre, boutique, année et trier (manette : clic du stick gauche L3 ; clavier : F4)" };
         filterChip.MouseLeftButtonUp += (_, _) => ToggleFilter();
+        filterChip.Visibility = Visibility.Collapsed; searchChip.Visibility = Visibility.Collapsed;      // Rechercher / Filtres : retirés du haut (boutons de la manette en bas, F3 / F4 au clavier) pour laisser toute la place aux logos
         rightBox.Children.Add(filterChip); rightBox.Children.Add(searchChip); rightBox.Children.Add(clock);
         Grid.SetColumn(rightBox, 2); top.Children.Add(rightBox);
         musicChip = new Border { CornerRadius = new CornerRadius(18), Padding = new Thickness(14, 6, 14, 6), Cursor = Cursors.Hand, VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Left,
@@ -237,7 +238,7 @@ public partial class BigPictureWindow : Window
         musicChip.Visibility = Visibility.Collapsed;          // plus de playlist
         Grid.SetColumn(musicChip, 0); top.Children.Add(musicChip);
 
-        var glass = glassBar = new Border { CornerRadius = new CornerRadius(28), Padding = new Thickness(14, 4, 14, 2), HorizontalAlignment = HorizontalAlignment.Center, MaxWidth = 1050,
+        var glass = glassBar = new Border { CornerRadius = new CornerRadius(28), Padding = new Thickness(14, 4, 14, 2), HorizontalAlignment = HorizontalAlignment.Center, MaxWidth = 1500,
             Background = new SolidColorBrush(Color.FromArgb(0x70, 10, 12, 20)), BorderBrush = new SolidColorBrush(Color.FromArgb(0x28, 255, 255, 255)), BorderThickness = new Thickness(1),
             Child = new ScrollViewer { HorizontalScrollBarVisibility = ScrollBarVisibility.Hidden, VerticalScrollBarVisibility = ScrollBarVisibility.Disabled, Content = tabsRow } };
         glass.Margin = new Thickness(0);
@@ -762,7 +763,7 @@ public partial class BigPictureWindow : Window
     {
         filterRowsPanel = new StackPanel();
         filterRowsPanel.Children.Add(new TextBlock { Text = "⚙  Filtres", FontSize = 26, FontWeight = FontWeights.SemiBold, Foreground = Brushes.White, Margin = new Thickness(6, 0, 6, 12) });
-        string[] names = { "Genre", "Boutique", "Année", "Trier par", "Réinitialiser" };
+        string[] names = { "Affichage", "Genre", "Boutique", "Année", "Trier par", "Réinitialiser" };
         for (int i = 0; i < names.Length; i++)
         {
             int ri = i;
@@ -784,17 +785,18 @@ public partial class BigPictureWindow : Window
 
     void RefreshFilterUi()
     {
-        for (int i = 0; i < 5; i++)
+        for (int i = 0; i < 6; i++)
         {
             var row = (Border)filterRowsPanel.Children[i + 1];
             row.BorderBrush = i == fRow && filterOn ? Brushes.White : Brushes.Transparent;
             var val = (TextBlock)row.Tag;
             val.Text = i switch
             {
-                0 => "◀  " + (fGenre.Length > 0 ? fGenre : "Tous") + "  ▶",
-                1 => "◀  " + (fStore.Length > 0 ? fStore : "Toutes") + "  ▶",
-                2 => "◀  " + (fDecade.Length > 0 ? fDecade : "Toutes") + "  ▶",
-                3 => "◀  " + SortNames[fSort] + "  ▶",
+                0 => "◀  " + (ViewTabs().Contains(tab) ? tabs[tab].Name : "—") + "  ▶",
+                1 => "◀  " + (fGenre.Length > 0 ? fGenre : "Tous") + "  ▶",
+                2 => "◀  " + (fStore.Length > 0 ? fStore : "Toutes") + "  ▶",
+                3 => "◀  " + (fDecade.Length > 0 ? fDecade : "Toutes") + "  ▶",
+                4 => "◀  " + SortNames[fSort] + "  ▶",
                 _ => "↺",
             };
         }
@@ -828,12 +830,22 @@ public partial class BigPictureWindow : Window
 
     void FilterChange(int d)
     {
+        if (fRow == 0)          // Affichage : Tous / Récents / Installés / Non installés
+        {
+            var vs = ViewTabs();
+            if (vs.Count > 0)
+            {
+                int cur = vs.IndexOf(tab);
+                SelectTab(vs[cur < 0 ? (d > 0 ? 0 : vs.Count - 1) : ((cur + d) % vs.Count + vs.Count) % vs.Count], true, true);
+            }
+            BigSound.Move(); RefreshFilterUi(); return;
+        }
         switch (fRow)
         {
-            case 0: fGenre = Cycle(fGenres, fGenre, d); break;
-            case 1: fStore = Cycle(fStores, fStore, d); break;
-            case 2: fDecade = Cycle(fDecades, fDecade, d); break;
-            case 3: fSort = ((fSort + d) % SortNames.Length + SortNames.Length) % SortNames.Length; break;
+            case 1: fGenre = Cycle(fGenres, fGenre, d); break;
+            case 2: fStore = Cycle(fStores, fStore, d); break;
+            case 3: fDecade = Cycle(fDecades, fDecade, d); break;
+            case 4: fSort = ((fSort + d) % SortNames.Length + SortNames.Length) % SortNames.Length; break;
             default: fGenre = fStore = fDecade = ""; fSort = 0; break;
         }
         BigSound.Move();
@@ -841,7 +853,17 @@ public partial class BigPictureWindow : Window
         SelectTab(tab, true);
     }
 
-    void FilterMove(int d) { fRow = Math.Clamp(fRow + d, 0, 4); BigSound.Move(); RefreshFilterUi(); }
+    static readonly HashSet<string> ViewTabNames = new() { "Tous", "Récents", "Installés", "Non installés" };
+
+    /// <summary>Onglets « d'affichage » (Tous, Récents, Installés, Non installés) de l'espace choisi : ils se règlent dans les filtres, la barre du haut ne garde que les logos des plateformes.</summary>
+    List<int> ViewTabs()
+    {
+        var l = new List<int>();
+        for (int i = 0; i < tabs.Count && i < tabGroup.Count; i++) if (tabGroup[i] == bgGroup && ViewTabNames.Contains(tabs[i].Name)) l.Add(i);
+        return l;
+    }
+
+    void FilterMove(int d) { fRow = Math.Clamp(fRow + d, 0, 5); BigSound.Move(); RefreshFilterUi(); }
 
     List<Game> searchPool;
 
@@ -1100,7 +1122,7 @@ public partial class BigPictureWindow : Window
 
     void RefreshGroupUi()
     {
-        for (int k = 0; k < tabChips.Count && k < tabGroup.Count; k++) tabChips[k].Visibility = tabGroup[k] == bgGroup ? Visibility.Visible : Visibility.Collapsed;
+        for (int k = 0; k < tabChips.Count && k < tabGroup.Count; k++) tabChips[k].Visibility = tabGroup[k] == bgGroup && !ViewTabNames.Contains(tabs[k].Name) ? Visibility.Visible : Visibility.Collapsed;      // seuls les logos des plateformes restent en haut
         retro = bgGroup == "emu";      // espace émulation : style rétrogaming (néons, lignes de balayage, police de borne d'arcade)
         if (scanlines != null) scanlines.Visibility = retro ? Visibility.Visible : Visibility.Collapsed;
         if (rootGrid != null)
@@ -2096,7 +2118,7 @@ public partial class BigPictureWindow : Window
                 if ((pressed & 0x8) != 0 || (repeat && (b & 0x8) != 0)) FilterChange(1);
                 if ((pressed & 0x1) != 0) FilterMove(-1);
                 if ((pressed & 0x2) != 0) FilterMove(1);
-                if ((pressed & 0x1000) != 0) { fRow = 4; FilterChange(1); }                              // A : réinitialiser
+                if ((pressed & 0x1000) != 0) { fRow = 5; FilterChange(1); }                              // A : réinitialiser
                 if ((pressed & 0x2000) != 0 || (pressed & 0x10) != 0) CloseFilter();                      // B / Menu : fermer
                 return;
             }
