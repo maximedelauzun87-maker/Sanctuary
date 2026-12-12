@@ -502,6 +502,7 @@ public partial class BigPictureWindow : Window
         col.Children.Add(new TextBlock { Text = "◄ ►  choisir      A  valider      B  quitter", FontSize = 16, Foreground = new SolidColorBrush(Color.FromRgb(130, 136, 160)), HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 30, 0, 0) });
         entry.Children.Add(col);
         root.Children.Add(entry);
+        ShowEntry();      // visible dès la création de la fenêtre : la bibliothèque n'apparaît jamais avant les tuiles
     }
 
     Border MakeEntryTile(int idx, string icon, string name, string sub, Color c1, Color c2)
