@@ -239,12 +239,7 @@
           <Rectangle Fill="#99000000"/>
           <Image Source="{Binding Landscape}" Stretch="Uniform" VerticalAlignment="Center" Margin="0,0,0,50"/>
         </Grid>
-        <Image Source="{Binding CoverShown}" Stretch="UniformToFill" Opacity="0.9">
-          <Image.Effect>
-            <BlurEffect Radius="18"/>
-          </Image.Effect>
-        </Image>
-        <Image Source="{Binding CoverShown}" Stretch="Uniform"/>
+        <Image Source="{Binding CoverShown}" Stretch="Fill"/>
         <Border VerticalAlignment="Bottom" Height="150" Visibility="{Binding NoCoverVisibility}" IsHitTestVisible="False">
           <Border.Background>
             <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">

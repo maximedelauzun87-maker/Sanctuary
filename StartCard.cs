@@ -19,9 +19,8 @@ public static class StartCard
             Active = true; After = then;
             var card = new Border
             {
-                CornerRadius = new CornerRadius(18), Background = new SolidColorBrush(Color.FromRgb(10, 12, 20)),
-                BorderBrush = new SolidColorBrush(Color.FromRgb(124, 92, 255)), BorderThickness = new Thickness(1.5), Margin = new Thickness(24),
-                Effect = new System.Windows.Media.Effects.DropShadowEffect { Color = Color.FromRgb(124, 92, 255), BlurRadius = 24, ShadowDepth = 0, Opacity = 0.6 }
+                Background = new SolidColorBrush(Color.FromRgb(10, 12, 20)),      // cadre plein, sans transparence ni ombre
+                BorderBrush = new SolidColorBrush(Color.FromRgb(124, 92, 255)), BorderThickness = new Thickness(2)
             };
             var sp = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
             try { sp.Children.Add(new Image { Source = new System.Windows.Media.Imaging.BitmapImage(new Uri("pack://application:,,,/logo.png")), Width = 84, Height = 84, Margin = new Thickness(0, 0, 0, 10) }); } catch { }
@@ -35,8 +34,8 @@ public static class StartCard
             card.Child = sp;
             var w = new Window
             {
-                WindowStyle = WindowStyle.None, AllowsTransparency = true, Background = Brushes.Transparent, ResizeMode = ResizeMode.NoResize,
-                ShowInTaskbar = false, Topmost = true, ShowActivated = false, Width = 480, Height = 290, Content = card,
+                WindowStyle = WindowStyle.None, Background = new SolidColorBrush(Color.FromRgb(10, 12, 20)), ResizeMode = ResizeMode.NoResize,
+                ShowInTaskbar = false, Topmost = true, ShowActivated = false, Width = 440, Height = 250, Content = card,
                 WindowStartupLocation = WindowStartupLocation.Manual
             };
             w.Left = (SystemParameters.PrimaryScreenWidth - w.Width) / 2;
