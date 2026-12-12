@@ -77,6 +77,14 @@ public partial class BigPictureWindow : Window
     readonly StackPanel tabsRow = new() { Orientation = Orientation.Horizontal };
     readonly TextBlock title = new(), clock = new(), empty = new(), counter = new(), sub = new();
     readonly WrapPanel pills = new() { Margin = new Thickness(0, 10, 0, 0) };
+    readonly TextBlock history = new() { FontSize = 17, FontFamily = new FontFamily("Consolas, Courier New"), TextWrapping = TextWrapping.Wrap, MaxWidth = 900, Margin = new Thickness(2, 8, 0, 0), Foreground = new SolidColorBrush(Color.FromRgb(205, 210, 226)), Visibility = Visibility.Collapsed };
+    static readonly Dictionary<string, (string Name, string Hist)> ConsoleInfo = new()
+    {
+        ["ps1"] = ("PlayStation · Sony · 1994", "Sortie au Japon en décembre 1994, née d'un projet de lecteur CD avorté avec Nintendo. Elle impose le CD-ROM et la 3D dans le salon et dépasse 100 millions d'exemplaires vendus."),
+        ["ps2"] = ("PlayStation 2 · Sony · 2000", "Sortie en mars 2000 avec un lecteur DVD intégré. C'est la console de salon la plus vendue de l'histoire (environ 155 millions) ; sa production s'est arrêtée en 2013."),
+        ["ps3"] = ("PlayStation 3 · Sony · 2006", "Sortie en novembre 2006 avec le processeur Cell et le Blu-ray. Un lancement difficile et cher, puis un beau rattrapage : environ 87 millions vendues, production arrêtée en 2017."),
+        ["wii"] = ("Wii · Nintendo · 2006", "Sortie en novembre 2006, pilotée par la Wiimote et son détecteur de mouvement. Elle séduit un public qui ne jouait pas et dépasse 100 millions d'exemplaires, portée par Wii Sports."),
+    };
     readonly StackPanel plats = new() { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 2) };
     readonly Border playBtn = new(), sheetBtn = new();
     readonly TextBlock playLabel = new();
@@ -153,6 +161,11 @@ public partial class BigPictureWindow : Window
         tint.Background = new LinearGradientBrush(new GradientStopCollection {
             new(Color.FromArgb(0x55, 124, 92, 255), 0), new(Color.FromArgb(0x00, 0, 0, 0), 0.5) }, 135);
         tint.IsHitTestVisible = false; root.Children.Add(tint);
+        var scanBrush = new DrawingBrush { TileMode = TileMode.Tile, ViewportUnits = BrushMappingMode.Absolute, Viewport = new Rect(0, 0, 4, 4), Viewbox = new Rect(0, 0, 4, 4), ViewboxUnits = BrushMappingMode.Absolute,
+            Drawing = new GeometryDrawing(new SolidColorBrush(Color.FromArgb(0x34, 0, 0, 0)), null, new RectangleGeometry(new Rect(0, 0, 4, 1.5))) };
+        scanBrush.Freeze();
+        scanlines = new Border { IsHitTestVisible = false, Background = scanBrush, Visibility = Visibility.Collapsed };      // lignes de balayage façon écran cathodique (espace émulation)
+        root.Children.Add(scanlines);
         root.Children.Add(new Border { IsHitTestVisible = false, Background = new LinearGradientBrush(new GradientStopCollection {
             new(Color.FromArgb(0xC8, 6, 8, 12), 0), new(Color.FromArgb(0x20, 6, 8, 12), 0.3), new(Color.FromArgb(0xB0, 6, 8, 12), 0.62), new(Color.FromArgb(0xFC, 6, 8, 12), 1) }, 90) });
         root.Children.Add(new Border { IsHitTestVisible = false, Background = new RadialGradientBrush(new GradientStopCollection {
@@ -212,7 +225,7 @@ public partial class BigPictureWindow : Window
         sheetBtn.MouseLeftButtonUp += (_, _) => OpenSheet();
         var btnRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 18, 0, 0) };
         btnRow.Children.Add(playBtn); btnRow.Children.Add(sheetBtn);
-        info.Children.Add(sub); info.Children.Add(title); info.Children.Add(plats); info.Children.Add(pills);      // plus de boutons Jouer / Fiche au-dessus de la jaquette : A ouvre la fiche
+        info.Children.Add(sub); info.Children.Add(title); info.Children.Add(plats); info.Children.Add(history); info.Children.Add(pills);      // plus de boutons Jouer / Fiche au-dessus de la jaquette : A ouvre la fiche
         Grid.SetRow(info, 1); layout.Children.Add(info); infoF = info;
         BuildSide();
         var sideBox = sideBoxF = new Viewbox { Child = sidePanel, StretchDirection = StretchDirection.DownOnly, Stretch = Stretch.Uniform, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, 0) };
@@ -1045,6 +1058,15 @@ public partial class BigPictureWindow : Window
     void RefreshGroupUi()
     {
         for (int k = 0; k < tabChips.Count && k < tabGroup.Count; k++) tabChips[k].Visibility = tabGroup[k] == bgGroup ? Visibility.Visible : Visibility.Collapsed;
+        retro = bgGroup == "emu";      // espace émulation : style rétrogaming (néons, lignes de balayage, police de borne d'arcade)
+        if (scanlines != null) scanlines.Visibility = retro ? Visibility.Visible : Visibility.Collapsed;
+        if (rootGrid != null)
+        {
+            var ff = new FontFamily(retro ? "Consolas, Courier New" : "Bahnschrift, Segoe UI");
+            title.FontFamily = ff; sub.FontFamily = ff;
+            title.FontSize = retro ? 56 : 62;
+            SetAccent(accent);
+        }
         foreach (var (gk, chip) in groupChips) { bool on = gk == bgGroup; chip.Background = on ? accentBrush : new SolidColorBrush(Color.FromArgb(0x38, 255, 255, 255)); chip.Opacity = on ? 1 : 0.75; }
     }
 
@@ -1096,7 +1118,7 @@ public partial class BigPictureWindow : Window
         empty.Text = FilterCount() > 0 && current.Count == 0 ? "Aucun jeu ne correspond aux filtres.\nOuvre les filtres (L3) pour les modifier." : searchQ.Length > 0 ? "Aucun jeu ne correspond à « " + searchQ + " »." : tabs[tab].Name == "Récents" ? "Aucun jeu lancé récemment.\nLes jeux que tu lances apparaissent ici." : "Aucun jeu PC lançable trouvé.\nImporte tes jeux depuis Paramètres.";
         shelf.ItemsSource = current;
         empty.Visibility = current.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-        title.Text = ""; sub.Text = ""; pills.Children.Clear(); plats.Children.Clear(); playBtn.Visibility = Visibility.Collapsed; sheetBtn.Visibility = Visibility.Collapsed; counter.Text = "";
+        title.Text = ""; sub.Text = ""; pills.Children.Clear(); plats.Children.Clear(); history.Visibility = Visibility.Collapsed; playBtn.Visibility = Visibility.Collapsed; sheetBtn.Visibility = Visibility.Collapsed; counter.Text = "";
         SetBackground(null);
         scrollCur = 0; scrollTarget = 0;
         if (current.Count > 0) shelf.SelectedIndex = 0;
@@ -1152,8 +1174,16 @@ public partial class BigPictureWindow : Window
         catch { return Color.FromRgb(124, 92, 255); }
     }
 
+    Border scanlines; bool retro;
+    Color RetroColor()
+    {
+        string n = tab >= 0 && tab < tabs.Count ? tabs[tab].Name : "";
+        return n == "PS1" ? Color.FromRgb(0, 230, 255) : n == "PS2" ? Color.FromRgb(90, 130, 255) : n == "Wii" ? Color.FromRgb(60, 220, 255) : Color.FromRgb(255, 60, 200);      // néons : une couleur par console
+    }
+
     void SetAccent(Color c)
     {
+        if (retro) c = RetroColor();
         var anim = new ColorAnimation(c, TimeSpan.FromMilliseconds(500));
         accentBrush.BeginAnimation(SolidColorBrush.ColorProperty, anim);
         accent = c;
@@ -1567,8 +1597,16 @@ public partial class BigPictureWindow : Window
         }
         timePill = null; timeGame = g;
         var ptxt = main.PlayTimeText(g); if (ptxt != null) { timePill = Pill("⏱ " + ptxt); pills.Children.Add(timePill); }
-        plats.Children.Clear();
-        foreach (var p in g.PlatKeys) { var ic = PlatformIcons.Create(p, 26, Brushes.White); ic.Margin = new Thickness(0, 0, 14, 0); plats.Children.Add(ic); }
+        plats.Children.Clear(); history.Visibility = Visibility.Collapsed;
+        string ck = null; try { if (retro) ck = main.EmuConsoleOf(g); } catch { }
+        if (ck != null && ConsoleInfo.TryGetValue(ck, out var ci))
+        {
+            // espace émulation : la console (logo, nom, éditeur, année) et son histoire tiennent lieu de plateforme
+            var cl = PlatformIcons.Create(ck.ToUpperInvariant(), 34, Brushes.White); cl.Margin = new Thickness(0, 0, 12, 0); cl.VerticalAlignment = VerticalAlignment.Center; plats.Children.Add(cl);
+            plats.Children.Add(new TextBlock { Text = ci.Name.ToUpperInvariant(), FontSize = 22, FontWeight = FontWeights.Black, FontFamily = new FontFamily("Consolas, Courier New"), Foreground = accentBrush, VerticalAlignment = VerticalAlignment.Center });
+            history.Text = ci.Hist; history.Visibility = Visibility.Visible;
+        }
+        else foreach (var p in g.PlatKeys) { var ic = PlatformIcons.Create(p, 26, Brushes.White); ic.Margin = new Thickness(0, 0, 14, 0); plats.Children.Add(ic); }
         plats.Margin = new Thickness(2, 10, 0, 0);
 
         bool play = g.LaunchVisibility == Visibility.Visible || (main.Ps3EntryOf(g) != null && main.Rpcs3Ready) || main.EmuEntryOf(g) != null;
