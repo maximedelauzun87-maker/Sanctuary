@@ -12,7 +12,7 @@ public static class StartCard
     public static bool Active;
     public static Action After;      // appelé quand le cadre a disparu
 
-    public static void Run(string sub, Action then)
+    public static void Run(string sub, Action then, Action prepare = null, int holdMs = 1500)
     {
         try
         {
@@ -42,8 +42,9 @@ public static class StartCard
             w.Left = (SystemParameters.PrimaryScreenWidth - w.Width) / 2;
             w.Top = (SystemParameters.PrimaryScreenHeight - w.Height) / 2;
             w.Show();
+            if (prepare != null) w.Dispatcher.BeginInvoke(new Action(() => { try { prepare(); } catch { } }), DispatcherPriority.Background);      // pendant que le cadre est affiché : la fenêtre suivante se construit, elle n'a plus qu'à s'afficher
             w.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(200)));
-            var t = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(1500) };
+            var t = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(holdMs) };
             t.Tick += (_, _) =>
             {
                 t.Stop();

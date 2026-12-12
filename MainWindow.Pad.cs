@@ -56,19 +56,25 @@ public partial class MainWindow
 
     internal void ToggleBigPicture()
     {
-        if (bigWin != null) { bigWin.Close(); return; }
         if (StartCard.Active) return;
+        if (bigWin != null) { bigWin.Close(); return; }
         StopMusicPreview();
-        StartCard.Run("B I G   P I C T U R E", OpenBigPicture);
+        StartCard.Run("B I G   P I C T U R E", OpenBigPicture, PrepareBigPicture, 900);
+    }
+
+    void PrepareBigPicture()      // construite pendant que le cadre est affiché
+    {
+        if (bigWin != null) return;
+        try { bigWin = new BigPictureWindow(this); bigWin.Closed += (_, _) => { bigWin = null; }; }
+        catch (Exception ex) { bigWin = null; logs.Add("Big Picture : " + ex); }
     }
 
     void OpenBigPicture()
     {
-        if (bigWin != null) return;
         try
         {
-            bigWin = new BigPictureWindow(this);
-            bigWin.Closed += (_, _) => { bigWin = null; };
+            if (bigWin == null) PrepareBigPicture();
+            if (bigWin == null) throw new InvalidOperationException("fenêtre non créée (voir le Journal)");
             bigWin.Show();
             bigWin.Activate();
         }
