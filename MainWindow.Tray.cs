@@ -110,7 +110,7 @@ public partial class MainWindow
     void RestoreFromTray()
     {
         Opacity = 1; ShowInTaskbar = true;
-        Show();
+        Show(); FillScreenNative();
         if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
         Activate();
         if (tray != null) tray.Visible = false;

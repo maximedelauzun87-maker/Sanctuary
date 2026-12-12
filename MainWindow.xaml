@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:local="clr-namespace:RAWGame"
         Title="Sanctuary" Icon="app.ico" Width="1280" Height="820" MinWidth="960" MinHeight="620"
-        WindowStartupLocation="CenterScreen" WindowState="Maximized" WindowStyle="None" ResizeMode="NoResize" FontFamily="Segoe UI"
+        WindowStartupLocation="CenterScreen" WindowStyle="None" ResizeMode="NoResize" FontFamily="Segoe UI"
         Background="{StaticResource BgBrush}" Foreground="{StaticResource TextBrush}"
         KeyDown="Window_KeyDown">
 

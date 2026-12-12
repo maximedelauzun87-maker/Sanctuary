@@ -188,7 +188,7 @@ public partial class MainWindow : Window
         Closing += (_, _) => { lib.Save(); cfg.Save(); };
         Loaded += MainWindow_Loaded;
         ready = true;
-        SourceInitialized += (_, _) => { try { WindowStartupLocation = WindowStartupLocation.Manual; SetFullscreen(true); } catch { } };      // plein écran dès la création de la fenêtre, avant son affichage
+        SourceInitialized += (_, _) => { try { WindowStartupLocation = WindowStartupLocation.Manual; SetFullscreen(true); FillScreenNative(); } catch { } };      // plein écran dès la création de la fenêtre, avant son affichage
         StartRpcs3Watch(); SyncPs3Keys(); WiimotePad.Busy = () => GameRunningNow; WiimotePad.Start(); StartEmuCursorWatch();
         Dispatcher.BeginInvoke(new Action(() => { Ds4Refresh(); Ds4AutoLaunch(); }), System.Windows.Threading.DispatcherPriority.ApplicationIdle);
     }
@@ -227,6 +227,20 @@ public partial class MainWindow : Window
     /// WindowState.Maximized : sur certains PC la fenêtre « maximisée » restait affichée en petit avec un fond noir autour.
     /// </summary>
     bool filled;
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int cx, int cy, uint flags);
+    /// <summary>Plein écran directement sur la fenêtre Windows (pixels réels de l'écran) : plus de petite fenêtre qui grandit ensuite, quel que soit le zoom d'affichage.</summary>
+    void FillScreenNative()
+    {
+        try
+        {
+            if (!fullscreen) return;
+            var h = new System.Windows.Interop.WindowInteropHelper(this).EnsureHandle();
+            var b = System.Windows.Forms.Screen.FromHandle(h).Bounds;
+            SetWindowPos(h, IntPtr.Zero, b.Left, b.Top, b.Width, b.Height, 0x0004 | 0x0010);      // sans changer l'ordre, sans activer, sans afficher
+        }
+        catch { }
+    }
 
     void FillScreen(bool coverTaskbar)
     {
@@ -344,7 +358,7 @@ public partial class MainWindow : Window
         if (!cfg.DescIgdbMigrated) { try { MetaOverrides.ClearAutoDescriptions(); } catch { } cfg.DescIgdbMigrated = true; cfg.Save(); }
         DedupeLibrary();
         SetFullscreen(true);   // démarre toujours en plein écran
-        if (fullscreen) FillScreen(true);      // retaille avec le bon DPI une fois la fenêtre affichée
+        if (fullscreen) { FillScreen(true); FillScreenNative(); }      // retaille avec le bon DPI une fois la fenêtre affichée
         // sans identifiants IGDB : on part des launchers installés pour remplir la bibliothèque
         bool noKey = !igdb.HasIgdb;
         bool empty; lock (lib.Lock) empty = lib.Games.Count == 0;
