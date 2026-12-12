@@ -303,6 +303,7 @@ public partial class BigPictureWindow : Window
         root.Children.Add(empty);
 
         BuildIntro(root);
+        BuildEntry(root);
         // Mise à l'échelle : l'interface est dessinée pour 1080 unités de haut ; sur une TV 1920x1080 en 150 % (= 720 unités) tout serait trop gros
         var scaleBox = new Viewbox { Stretch = Stretch.Uniform, Child = root };
         root.Width = 1920; root.Height = 1080;
@@ -449,7 +450,7 @@ public partial class BigPictureWindow : Window
 
         Loaded += (_, _) =>
         {
-            Dispatcher.BeginInvoke(new Action(SkipIntro), System.Windows.Threading.DispatcherPriority.Background);
+            Dispatcher.BeginInvoke(new Action(() => { SkipIntro(); ShowEntry(); }), System.Windows.Threading.DispatcherPriority.Background);      // écran d'entrée : Jeux PC / Jeux émulés
             var sb = new Storyboard();
             void Anim(DependencyObject target, DependencyProperty prop, double from, double to, double beginMs, double durMs, bool ease = true)
             {
@@ -477,6 +478,121 @@ public partial class BigPictureWindow : Window
             }
             StartMusic();
         };
+    }
+
+        // ---------------------------------------------------------------- écran d'entrée : Jeux PC / Jeux émulés
+    Grid entry; bool entryOn; int entrySel; readonly List<Border> entryTiles = new(); readonly List<TextBlock> entryCounts = new(); Border entryAll;
+
+    bool CanEntry() => tabGroup.Contains("pc") && tabGroup.Contains("emu");
+
+    void BuildEntry(Grid root)
+    {
+        entry = new Grid { Background = new LinearGradientBrush(Color.FromRgb(5, 7, 14), Color.FromRgb(16, 10, 30), 90), Visibility = Visibility.Collapsed };
+        Panel.SetZIndex(entry, 90);
+        var col = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+        col.Children.Add(new TextBlock { Text = "À QUOI VEUX-TU JOUER ?", FontSize = 34, FontWeight = FontWeights.Black, Foreground = new SolidColorBrush(Color.FromRgb(190, 196, 215)), HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 0, 0, 44) });
+        var row = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center };
+        row.Children.Add(MakeEntryTile(0, "🖥", "JEUX PC", "Steam · Epic · GOG · Ubisoft · EA…", Color.FromRgb(0, 190, 150), Color.FromRgb(40, 120, 255)));
+        row.Children.Add(MakeEntryTile(1, "🕹", "JEUX ÉMULÉS", "PS1 · PS2 · PS3 · Wii", Color.FromRgb(170, 80, 255), Color.FromRgb(255, 70, 110)));
+        col.Children.Add(row);
+        entryAll = new Border { Margin = new Thickness(0, 34, 0, 0), Padding = new Thickness(26, 10, 26, 10), CornerRadius = new CornerRadius(22), HorizontalAlignment = HorizontalAlignment.Center, Cursor = Cursors.Hand,
+            BorderThickness = new Thickness(2), BorderBrush = Brushes.Transparent, Background = new SolidColorBrush(Color.FromArgb(0x30, 255, 255, 255)),
+            Child = new TextBlock { Text = "Voir tous mes jeux", FontSize = 20, FontWeight = FontWeights.SemiBold, Foreground = Brushes.White } };
+        entryAll.MouseLeftButtonUp += (_, _) => EntryChoose(2);
+        entryAll.MouseEnter += (_, _) => { entrySel = 2; RefreshEntry(); };
+        col.Children.Add(entryAll);
+        col.Children.Add(new TextBlock { Text = "◄ ►  choisir      A  valider      B  quitter", FontSize = 16, Foreground = new SolidColorBrush(Color.FromRgb(130, 136, 160)), HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 30, 0, 0) });
+        entry.Children.Add(col);
+        root.Children.Add(entry);
+    }
+
+    Border MakeEntryTile(int idx, string icon, string name, string sub, Color c1, Color c2)
+    {
+        var cnt = new TextBlock { FontSize = 26, FontWeight = FontWeights.Bold, Foreground = Brushes.White, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 22, 0, 0) };
+        entryCounts.Add(cnt);
+        var sp = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+        sp.Children.Add(new TextBlock { Text = icon, FontSize = 120, HorizontalAlignment = HorizontalAlignment.Center });
+        sp.Children.Add(new TextBlock { Text = name, FontSize = 46, FontWeight = FontWeights.Black, Foreground = Brushes.White, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 10, 0, 0) });
+        sp.Children.Add(new TextBlock { Text = sub, FontSize = 19, Foreground = new SolidColorBrush(Color.FromRgb(205, 210, 228)), HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 6, 0, 0) });
+        sp.Children.Add(cnt);
+        var t = new Border
+        {
+            Width = 520, Height = 430, Margin = new Thickness(26, 0, 26, 0), CornerRadius = new CornerRadius(26), BorderThickness = new Thickness(4), BorderBrush = Brushes.Transparent, Cursor = Cursors.Hand,
+            RenderTransformOrigin = new Point(0.5, 0.5), RenderTransform = new ScaleTransform(1, 1), Tag = c1, Child = sp,
+            Background = new LinearGradientBrush(Color.FromArgb(0xC0, c1.R, c1.G, c1.B), Color.FromArgb(0xC0, c2.R, c2.G, c2.B), 45)
+        };
+        t.MouseLeftButtonUp += (_, _) => EntryChoose(idx);
+        t.MouseEnter += (_, _) => { entrySel = idx; RefreshEntry(); };
+        entryTiles.Add(t);
+        return t;
+    }
+
+    void RefreshEntry()
+    {
+        for (int i = 0; i < entryTiles.Count; i++)
+        {
+            bool on = entrySel == i;
+            var st = (ScaleTransform)entryTiles[i].RenderTransform;
+            st.ScaleX = st.ScaleY = on ? 1.07 : 0.96;
+            entryTiles[i].Opacity = on ? 1 : 0.55;
+            entryTiles[i].BorderBrush = on ? Brushes.White : Brushes.Transparent;
+        }
+        bool allOn = entrySel == 2;
+        entryAll.BorderBrush = allOn ? Brushes.White : Brushes.Transparent;
+        entryAll.Opacity = allOn ? 1 : 0.7;
+    }
+
+    void ShowEntry()
+    {
+        if (!CanEntry() || entryOn) return;
+        try
+        {
+            int nPc = LibGames().Count, nEmu = EmuGames().Count;
+            entryCounts[0].Text = nPc + (nPc > 1 ? " jeux" : " jeu");
+            entryCounts[1].Text = nEmu + (nEmu > 1 ? " jeux" : " jeu");
+        }
+        catch { }
+        if (musicOpen) CloseMusicList();
+        entrySel = bgGroup == "emu" ? 1 : 0; RefreshEntry();
+        entry.Visibility = Visibility.Visible; entryOn = true;
+    }
+
+    void EntryChoose(int i)
+    {
+        if (!entryOn) return;
+        entryOn = false; entry.Visibility = Visibility.Collapsed; BigSound.Move();
+        SetGroup(i == 0 ? "pc" : i == 1 ? "emu" : "all");
+        Focus();
+    }
+
+    void EntryMove(int dx, int dy)
+    {
+        int s = entrySel;
+        if (dy > 0) s = 2; else if (dy < 0 && s == 2) s = 0; else if (dx != 0 && s != 2) s = Math.Clamp(s + dx, 0, 1);
+        if (s != entrySel) { entrySel = s; BigSound.Move(); RefreshEntry(); }
+    }
+
+    void EntryKey(Key k)
+    {
+        switch (k)
+        {
+            case Key.Left: EntryMove(-1, 0); break;
+            case Key.Right: EntryMove(1, 0); break;
+            case Key.Up: EntryMove(0, -1); break;
+            case Key.Down: EntryMove(0, 1); break;
+            case Key.Enter: case Key.Space: EntryChoose(entrySel); break;
+            case Key.Escape: Close(); break;
+        }
+    }
+
+    void EntryPad(ushort pressed)
+    {
+        if ((pressed & 0x4) != 0 || (pressed & 0x100) != 0 || (pressed & 0x400) != 0) EntryMove(-1, 0);
+        if ((pressed & 0x8) != 0 || (pressed & 0x200) != 0 || (pressed & 0x800) != 0) EntryMove(1, 0);
+        if ((pressed & 0x1) != 0) EntryMove(0, -1);
+        if ((pressed & 0x2) != 0) EntryMove(0, 1);
+        if ((pressed & 0x1000) != 0) EntryChoose(entrySel);
+        if ((pressed & 0x2000) != 0) Close();
     }
 
     // ---------------------------------------------------------------- musique
@@ -1596,6 +1712,7 @@ public partial class BigPictureWindow : Window
     {
         if (SteamDialogPad.Active) { e.Handled = true; return; }      // boîte « Installer » ouverte (ou à peine fermée) : un Échap venu d'un logiciel de manette ne doit pas fermer le Big Picture
         if (introOn) { SkipIntro(); e.Handled = true; return; }
+        if (entryOn) { EntryKey(e.Key); e.Handled = true; return; }
         if (filterOn && sheet == null)
         {
             switch (e.Key)
@@ -1648,7 +1765,7 @@ public partial class BigPictureWindow : Window
         }
         switch (e.Key)
         {
-            case Key.Escape: if (musicOpen) CloseMusicList(); else Close(); break;
+            case Key.Escape: if (musicOpen) CloseMusicList(); else if (CanEntry()) ShowEntry(); else Close(); break;
             case Key.P: ToggleMusicList(); break;
             case Key.Space when zone == 3 && !musicOpen: TogglePause(); break;
             case Key.Left: PadDir(-1, 0); break;
@@ -1840,6 +1957,7 @@ public partial class BigPictureWindow : Window
             if (st.LT > 120 && !both) b |= 0x100; if (st.RT > 120 && !both) b |= 0x200;           // gâchettes = LB / RB
             ushort pressed = (ushort)(b & ~lastButtons);
             if (introOn) { if (pressed != 0) SkipIntro(); lastButtons = b; return; }
+            if (entryOn) { lastButtons = b; EntryPad(pressed); return; }
             if (sheet != null)
             {
                 // stick gauche / croix : on se déplace d'un élément à l'autre ; stick droit : on fait défiler
@@ -1896,7 +2014,7 @@ public partial class BigPictureWindow : Window
             if ((pressed & 0x1) != 0) PadDir(0, -1);
             if ((pressed & 0x2) != 0) PadDir(0, 1);
             if ((pressed & 0x1000) != 0) ActivateZone();     // A
-            if ((pressed & 0x2000) != 0) { if (musicOpen) CloseMusicList(); else if (trailerPlaying && !trailerAuto) StopTrailer(); else if (searchQ.Length > 0) ClearSearch(); else if (zone != 0) { zone = 0; ApplyZone(); } else Close(); }   // B : arrête la bande-annonce, sinon quitte
+            if ((pressed & 0x2000) != 0) { if (musicOpen) CloseMusicList(); else if (trailerPlaying && !trailerAuto) StopTrailer(); else if (searchQ.Length > 0) ClearSearch(); else if (zone != 0) { zone = 0; ApplyZone(); } else if (CanEntry()) ShowEntry(); else Close(); }   // B : arrête la bande-annonce, sinon quitte
             if ((pressed & 0x10) != 0 && !ShieldBridge.Active) PlayTrailer();             // Menu : bande-annonce (pas sur la manette SHIELD : Start ne coupe plus la musique)
             if ((pressed & 0x8000) != 0) { if (zone == 3 || musicOpen) TogglePause(); else { OpenSheet(); sheet?.EditMeta(); } }             // Y : pause / lecture de la musique dans la zone playlist, sinon fiche
             if ((pressed & 0x4000) != 0) ToggleMute();            // X : couper / remettre la musique
