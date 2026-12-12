@@ -34,7 +34,7 @@ public partial class BigPictureWindow : Window
 
     void GroupStep(int dir)
     {
-        var order = new[] { "all", "pc", "emu" }.Where(tabGroup.Contains).ToList();
+        var order = new[] { "pc", "emu" }.Where(tabGroup.Contains).ToList();
         if (order.Count < 2) return;
         int k = Math.Max(0, order.IndexOf(bgGroup));
         SetGroup(order[(k + dir + order.Count) % order.Count]);
@@ -170,7 +170,6 @@ public partial class BigPictureWindow : Window
         top.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         top.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         top.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        top.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         clock.FontSize = 26; clock.FontWeight = FontWeights.Light; clock.VerticalAlignment = VerticalAlignment.Center; clock.HorizontalAlignment = HorizontalAlignment.Right;
         var rightBox = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
         searchChipText = new TextBlock { Text = "🔍  Rechercher", FontSize = 14, TextTrimming = TextTrimming.CharacterEllipsis };
@@ -184,7 +183,7 @@ public partial class BigPictureWindow : Window
             Child = filterChipText, ToolTip = "Filtrer par genre, boutique, année et trier (manette : clic du stick gauche L3 ; clavier : F4)" };
         filterChip.MouseLeftButtonUp += (_, _) => ToggleFilter();
         rightBox.Children.Add(filterChip); rightBox.Children.Add(searchChip); rightBox.Children.Add(clock);
-        Grid.SetColumn(rightBox, 2); top.Children.Add(rightBox);
+        Grid.SetColumn(rightBox, 1); top.Children.Add(rightBox);
         musicChip = new Border { CornerRadius = new CornerRadius(18), Padding = new Thickness(14, 6, 14, 6), Cursor = Cursors.Hand, VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Left,
             Background = new SolidColorBrush(Color.FromArgb(0x40, 255, 255, 255)), BorderBrush = new SolidColorBrush(Color.FromArgb(0x30, 255, 255, 255)), BorderThickness = new Thickness(1),
             MaxWidth = 460, Child = musicBtnText, ToolTip = "Playlist : clique pour la liste, ◀ ▶ pour changer de musique" };
@@ -192,11 +191,11 @@ public partial class BigPictureWindow : Window
         musicChip.Visibility = Visibility.Collapsed;          // plus de playlist
         Grid.SetColumn(musicChip, 0); top.Children.Add(musicChip);
 
-        var glass = glassBar = new Border { CornerRadius = new CornerRadius(28), Padding = new Thickness(22, 6, 22, 4), HorizontalAlignment = HorizontalAlignment.Center,
-            Background = new SolidColorBrush(Color.FromArgb(0x48, 10, 12, 20)), BorderBrush = new SolidColorBrush(Color.FromArgb(0x28, 255, 255, 255)), BorderThickness = new Thickness(1),
+        var glass = glassBar = new Border { CornerRadius = new CornerRadius(28), Padding = new Thickness(14, 4, 14, 2), HorizontalAlignment = HorizontalAlignment.Left,
+            Background = new SolidColorBrush(Color.FromArgb(0x70, 10, 12, 20)), BorderBrush = new SolidColorBrush(Color.FromArgb(0x28, 255, 255, 255)), BorderThickness = new Thickness(1),
             Child = new ScrollViewer { HorizontalScrollBarVisibility = ScrollBarVisibility.Hidden, VerticalScrollBarVisibility = ScrollBarVisibility.Disabled, Content = tabsRow } };
-        glass.Margin = new Thickness(0, 10, 0, 0);
-        Grid.SetRow(glass, 1); Grid.SetColumn(glass, 0); Grid.SetColumnSpan(glass, 3); top.Children.Add(glass);      // onglets sur leur propre ligne : plus rien ne les touche
+        glass.Margin = new Thickness(0, 0, 28, 0);
+        Grid.SetRow(glass, 0); Grid.SetColumn(glass, 0); top.Children.Add(glass);      // une seule barre : groupes + catégories (logos) à gauche, filtres / recherche / heure à droite
         layout.Children.Add(top);
 
         // ----- infos du jeu
@@ -492,15 +491,14 @@ public partial class BigPictureWindow : Window
         var col = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
         col.Children.Add(new TextBlock { Text = "À QUOI VEUX-TU JOUER ?", FontSize = 34, FontWeight = FontWeights.Black, Foreground = new SolidColorBrush(Color.FromRgb(190, 196, 215)), HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 0, 0, 44) });
         var row = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center };
-        row.Children.Add(MakeEntryTile(0, "🖥", "JEUX PC", "Steam · Epic · GOG · Ubisoft · EA…", Color.FromRgb(0, 190, 150), Color.FromRgb(40, 120, 255)));
-        row.Children.Add(MakeEntryTile(1, "🕹", "JEUX ÉMULÉS", "PS1 · PS2 · PS3 · Wii", Color.FromRgb(170, 80, 255), Color.FromRgb(255, 70, 110)));
+        row.Children.Add(MakeEntryTile(0, "🖥", "JEUX PC", "", Color.FromRgb(0, 190, 150), Color.FromRgb(40, 120, 255)));
+        row.Children.Add(MakeEntryTile(1, "🕹", "JEUX ÉMULÉS", "", Color.FromRgb(170, 80, 255), Color.FromRgb(255, 70, 110)));
         col.Children.Add(row);
         entryAll = new Border { Margin = new Thickness(0, 34, 0, 0), Padding = new Thickness(26, 10, 26, 10), CornerRadius = new CornerRadius(22), HorizontalAlignment = HorizontalAlignment.Center, Cursor = Cursors.Hand,
             BorderThickness = new Thickness(2), BorderBrush = Brushes.Transparent, Background = new SolidColorBrush(Color.FromArgb(0x30, 255, 255, 255)),
             Child = new TextBlock { Text = "Voir tous mes jeux", FontSize = 20, FontWeight = FontWeights.SemiBold, Foreground = Brushes.White } };
         entryAll.MouseLeftButtonUp += (_, _) => EntryChoose(2);
         entryAll.MouseEnter += (_, _) => { entrySel = 2; RefreshEntry(); };
-        col.Children.Add(entryAll);
         col.Children.Add(new TextBlock { Text = "◄ ►  choisir      A  valider      B  quitter", FontSize = 16, Foreground = new SolidColorBrush(Color.FromRgb(130, 136, 160)), HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 30, 0, 0) });
         entry.Children.Add(col);
         root.Children.Add(entry);
@@ -513,7 +511,6 @@ public partial class BigPictureWindow : Window
         var sp = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
         sp.Children.Add(new TextBlock { Text = icon, FontSize = 120, HorizontalAlignment = HorizontalAlignment.Center });
         sp.Children.Add(new TextBlock { Text = name, FontSize = 46, FontWeight = FontWeights.Black, Foreground = Brushes.White, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 10, 0, 0) });
-        sp.Children.Add(new TextBlock { Text = sub, FontSize = 19, Foreground = new SolidColorBrush(Color.FromRgb(205, 210, 228)), HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 6, 0, 0) });
         sp.Children.Add(cnt);
         var t = new Border
         {
@@ -561,14 +558,14 @@ public partial class BigPictureWindow : Window
     {
         if (!entryOn) return;
         entryOn = false; entry.Visibility = Visibility.Collapsed; BigSound.Move();
-        SetGroup(i == 0 ? "pc" : i == 1 ? "emu" : "all");
+        SetGroup(i == 0 ? "pc" : "emu");
         Focus();
     }
 
     void EntryMove(int dx, int dy)
     {
         int s = entrySel;
-        if (dy > 0) s = 2; else if (dy < 0 && s == 2) s = 0; else if (dx != 0 && s != 2) s = Math.Clamp(s + dx, 0, 1);
+        if (dx != 0) s = Math.Clamp(s + dx, 0, 1);
         if (s != entrySel) { entrySel = s; BigSound.Move(); RefreshEntry(); }
     }
 
@@ -795,7 +792,7 @@ public partial class BigPictureWindow : Window
     {
         var toks = searchQ.Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(MainWindow.NormName).Where(t => t.Length > 0).ToList();
         var first = toks.Count > 0 ? toks[0] : "";
-        return (searchPool ??= LibGames()).Where(g => { var n = MainWindow.NormName(g.Name); var dv = MainWindow.NormName((g.Developers ?? "") + " " + (g.Publishers ?? "")); return toks.All(t => n.Contains(t) || dv.Contains(t)); })      // nom du jeu ou du développeur
+        return (searchPool ??= GroupPool()).Where(g => { var n = MainWindow.NormName(g.Name); var dv = MainWindow.NormName((g.Developers ?? "") + " " + (g.Publishers ?? "")); return toks.All(t => n.Contains(t) || dv.Contains(t)); })      // nom du jeu ou du développeur
 
             .OrderBy(g => MainWindow.NormName(g.Name).StartsWith(first) ? 0 : 1).ThenBy(g => g.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
     }
@@ -856,7 +853,7 @@ public partial class BigPictureWindow : Window
     void ToggleSearch()
     {
         if (searchOn) { CloseSearch(); return; }
-        searchPool = LibGames();                  // calculée une fois : la saisie reste fluide
+        searchPool = GroupPool();                  // calculée une fois : la saisie reste fluide
         CloseMusicList();
         searchOn = true; kbR = 0; kbC = 0;
         searchPop.Visibility = Visibility.Visible;
@@ -998,6 +995,13 @@ public partial class BigPictureWindow : Window
                 return Sorted(LibGames().Where(g => ids.Contains(g.Id)));
             }));
         }
+        emuAll = () => Sorted(EmuGames());
+        emuRecent = () =>
+        {
+            var lp = main.Cfg.LastPlayed ?? new();
+            return EmuGames().Where(g => lp.ContainsKey(g.Id.ToString())).OrderByDescending(g => lp[g.Id.ToString()]).Take(30).ToList();
+        };
+        tabs.Add(("Tous", emuAll)); tabs.Add(("Récents", emuRecent));      // espace émulation : ses propres « Tous » et « Récents »
         foreach (var (cname, ckey) in new[] { ("PS1", "ps1"), ("PS2", "ps2"), ("PS3", "ps3"), ("Wii", "wii") })
         {
             var k = ckey;
@@ -1010,7 +1014,7 @@ public partial class BigPictureWindow : Window
             var ids = col.Games.Select(x => x.Id).ToHashSet();
             return Sorted(LibGames().Where(g => ids.Contains(g.Id)));
         }));
-        tabs.RemoveAll(t => { try { return t.Name != "Tous" && t.Name != "Récents" && t.Items().Count == 0; } catch { return false; } });   // pas de catégorie vide
+        tabs.RemoveAll(t => { try { return (t.Items == emuAll || t.Items == emuRecent || (t.Name != "Tous" && t.Name != "Récents")) && t.Items().Count == 0; } catch { return false; } });   // pas de catégorie vide
         for (int i = 0; i < tabs.Count; i++)
         {
             int idx = i;
@@ -1021,26 +1025,20 @@ public partial class BigPictureWindow : Window
         }
         // deux groupes : Jeux PC / Émulation (R3 ou G pour passer de l'un à l'autre)
         tabGroup.Clear();
-        foreach (var t in tabs) tabGroup.Add(EmuTabNames.Contains(t.Name) ? "emu" : t.Name is "Tous" or "Récents" ? "all" : "pc");
+        foreach (var t in tabs) tabGroup.Add(EmuTabNames.Contains(t.Name) || t.Items == emuAll || t.Items == emuRecent ? "emu" : "pc");
         bool hasEmu = tabGroup.Contains("emu");
-        if (!hasEmu && bgGroup == "emu") bgGroup = "all";
+        if (!hasEmu && bgGroup == "emu") bgGroup = "pc";
         groupChips.Clear();
         int pos = 0;
-        foreach (var (gk, gl) in new[] { ("all", "Tous"), ("pc", "🖥  PC"), ("emu", "🕹  Émulation") })
-        {
-            if (gk == "emu" && !hasEmu) continue;
-            var key = gk;
-            var gc = new Border { Padding = new Thickness(14, 6, 14, 6), Margin = new Thickness(0, 0, 10, 0), CornerRadius = new CornerRadius(16), Cursor = Cursors.Hand, Child = new TextBlock { Text = gl, FontSize = 15, FontWeight = FontWeights.Bold } };
-            gc.MouseLeftButtonUp += (_, _) => SetGroup(key);
-            groupChips.Add((gk, gc)); tabsRow.Children.Insert(pos++, gc);
-        }
-        tabsRow.Children.Insert(pos, new Border { Width = 1, Margin = new Thickness(4, 8, 22, 8), Background = new SolidColorBrush(Color.FromArgb(0x50, 255, 255, 255)) });
+        // plus de pastilles Tous / PC / Émulation : le groupe se choisit sur l'écran d'entrée (B) ou avec G / R3
         RefreshGroupUi();
     }
 
+    Func<List<Game>> emuAll, emuRecent;
     readonly List<string> tabGroup = new();
     readonly List<(string Key, Border Chip)> groupChips = new();
-    string bgGroup = "all";
+    string bgGroup = "pc";      // deux espaces bien séparés : "pc" (jeux PC) et "emu" (jeux émulés)
+    List<Game> GroupPool() => bgGroup == "emu" ? EmuGames() : LibGames();
     static readonly HashSet<string> EmuTabNames = new() { "PS1", "PS2", "PS3", "Wii" };
 
     void RefreshGroupUi()
@@ -1052,11 +1050,11 @@ public partial class BigPictureWindow : Window
     void SetGroup(string g)
     {
         if (g == bgGroup || !tabGroup.Contains(g)) return;
-        bgGroup = g; RefreshGroupUi();
+        bgGroup = g; searchPool = null; RefreshGroupUi();
         SelectTab(tabGroup.IndexOf(g), false, true);
     }
 
-    void ToggleGroup() { var order = new[] { "all", "pc", "emu" }.Where(tabGroup.Contains).ToList(); if (order.Count > 1) SetGroup(order[(order.IndexOf(bgGroup) + 1) % order.Count]); }
+    void ToggleGroup() { var order = new[] { "pc", "emu" }.Where(tabGroup.Contains).ToList(); if (order.Count > 1) SetGroup(order[(order.IndexOf(bgGroup) + 1) % order.Count]); }
 
     static readonly string[] PcStores = { "Steam", "Epic Games (Legendary)", "Ubisoft Connect", "EA App", "GOG", "Amazon Games (Nile)", "Rockstar Games", "STOVE", "IndieGala", "Xbox PC", "Abandonware" };
 
@@ -1070,10 +1068,8 @@ public partial class BigPictureWindow : Window
         if (EmuTabNames.Contains(name))          // émulation : le nom de l'émulateur (pas celui de la console)
         {
             var emu = name == "PS1" ? "DuckStation" : name == "PS2" ? "PCSX2" : name == "Wii" ? "Dolphin" : "RPCS3";
-            var sp = new StackPanel { Orientation = Orientation.Horizontal, ToolTip = emu };
-            sp.Children.Add(logo);
-            sp.Children.Add(new TextBlock { Text = emu, FontSize = 18, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(2, 0, 4, 0) });
-            return sp;
+            logo.ToolTip = emu;          // logo seul, sans nom
+            return logo;
         }
         return logo;
     }
