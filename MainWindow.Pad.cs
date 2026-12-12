@@ -146,11 +146,35 @@ public partial class MainWindow
     int ActivePadMask() => Rpcs3Running() ? (cfg.Ps3PadMask != 0 ? cfg.Ps3PadMask : 0x380) : cfg.PadMask;   // défaut : LB + RB + R3
 
     /// <summary>+ et − maintenus 1,5 s sur la Wiimote pendant un jeu Wii : ferme Dolphin tout de suite, sans la question « arrêter l'émulation ? ».</summary>
-    void WiimoteQuitGame()
+    void WiimoteQuitGame() => QuitDolphin("Wiimote : + et − maintenus");
+
+    long dolphinChk, quitSince; bool dolphinRun;
+    /// <summary>Dolphin tourne-t-il ? (vérifié au plus une fois par seconde)</summary>
+    bool DolphinRunning()
+    {
+        long now = Environment.TickCount64;
+        if (now - dolphinChk > 1000) { dolphinChk = now; try { var ps = System.Diagnostics.Process.GetProcessesByName("Dolphin"); dolphinRun = ps.Length > 0; foreach (var x in ps) x.Dispose(); } catch { dolphinRun = false; } }
+        return dolphinRun;
+    }
+
+    /// <summary>Manette (Xbox, DualShock via DS4Windows…) pendant un jeu Dolphin : LB + RB + Start + Back maintenus 1,5 s ferment Dolphin, sans question.</summary>
+    void PollQuitCombo()
+    {
+        if (!DolphinRunning()) { quitSince = 0; return; }
+        bool held = false;
+        try { for (uint u = 0; u < 4 && !held; u++) if (XInputState(u, out var xs) == 0 && (xs.Buttons & 0x330) == 0x330) held = true; } catch { }
+        if (!held) { quitSince = 0; return; }
+        long now = Environment.TickCount64;
+        if (quitSince == 0) { quitSince = now; return; }
+        if (now - quitSince >= 1500) { quitSince = 0; QuitDolphin("Manette : LB + RB + Start + Back maintenus"); }
+    }
+
+    void QuitDolphin(string by)
     {
         var procs = System.Diagnostics.Process.GetProcessesByName("Dolphin");
         if (procs.Length == 0) return;
-        logs.Add("Wiimote : + et − maintenus → fermeture de Dolphin");
+        dolphinChk = 0; dolphinRun = false;
+        logs.Add(by + " → fermeture de Dolphin");
         System.Threading.Tasks.Task.Run(() =>
         {
             foreach (var p in procs)
@@ -166,6 +190,7 @@ public partial class MainWindow
         if (WiimotePad.TryGet(out _, out var wiiHome)) { wiiHomeWas = wiiHome; } else wiiHomeWas = false;      // bouton Accueil de la Wiimote : ouvre / ferme le Big Picture
         // (ouverture du Big Picture par boutons enregistrés par manette : retirée)                  // boutons enregistrés par manette (Paramètres) ; coupés pendant RPCS3 (conflit avec son overlay)
         PollShieldOpen();
+        PollQuitCombo();                                     // quitter un jeu Dolphin à la manette
         PollDisplayCombo();                                  // Menu + stick droit : changer d'écran
         PollOverlayGuide();                                  // bouton Xbox central pendant un jeu : overlay Sanctuary
         if (cfg.PadCombo == 2) return;                      // combinaison désactivée : Controller Companion ou le raccourci Ctrl + Alt + B s'en chargent

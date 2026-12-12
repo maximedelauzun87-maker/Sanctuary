@@ -38,7 +38,7 @@ public static class Emulators
         new("snes", "SNES", "Super Nintendo (Snes9x)", "19", new[] { "snes9x-x64.exe", "snes9x.exe", "bsnes.exe", "Mesen.exe", "higan.exe" },
             new[] { ".sfc", ".smc", ".fig", ".swc", ".zip" }, p => new[] { p }),
         new("wii", "Wii", "Wii (Dolphin)", "5", new[] { "Dolphin.exe" },
-            new[] { ".wbfs", ".rvz", ".wad", ".wia", ".gcz", ".gcm", ".ciso", ".iso" }, p => new[] { "-b", "-C", "Dolphin.Display.Fullscreen=True", "-e", p }),      // -C : plein écran forcé pour cette partie (GameCube comme Wii)
+            new[] { ".wbfs", ".rvz", ".wad", ".wia", ".gcz", ".gcm", ".ciso", ".iso" }, p => MainWindow.IsGameCubeFile(p) ? new[] { "-b", "-C", "Dolphin.Display.Fullscreen=True", "-C", "GFX.Settings.AspectRatio=1", "-e", p } : new[] { "-b", "-C", "Dolphin.Display.Fullscreen=True", "-e", p }),      // -C : plein écran forcé pour cette partie (GameCube comme Wii)
     };
 
     public static EmuDef Of(string key) => All.FirstOrDefault(d => d.Key == key);
