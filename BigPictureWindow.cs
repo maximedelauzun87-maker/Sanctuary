@@ -275,8 +275,8 @@ public partial class BigPictureWindow : Window
         VirtualizingPanel.SetCacheLengthUnit(shelf, VirtualizationCacheLengthUnit.Item);
         RenderOptions.SetBitmapScalingMode(shelf, BitmapScalingMode.LowQuality);
         shelf.ItemsPanel = (ItemsPanelTemplate)XamlReader.Parse(
-            "<ItemsPanelTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'><VirtualizingStackPanel Orientation='Horizontal' Margin='760,0,760,0'/></ItemsPanelTemplate>");
-        shelf.ItemContainerStyle = (Style)XamlReader.Parse(@"
+            "<ItemsPanelTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'><VirtualizingStackPanel Orientation='Horizontal'/></ItemsPanelTemplate>");
+        var shelfBase = (Style)XamlReader.Parse(@"
 <Style xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml' TargetType='ListBoxItem'>
   <Setter Property='Margin' Value='14,30,14,34'/>
   <Setter Property='Focusable' Value='False'/>
@@ -302,6 +302,9 @@ public partial class BigPictureWindow : Window
     </ControlTemplate>
   </Setter.Value></Setter>
 </Style>");
+        shelf.ItemContainerStyle = shelfBase;
+        // la première et la dernière jaquette reçoivent un grand espace en bout de rangée : toutes, y compris les extrémités, peuvent se placer pile au centre de l'écran
+        shelf.ItemContainerStyleSelector = new ShelfEnds(this, shelfBase);
         var itemTpl = new DataTemplate();
         var vb = new FrameworkElementFactory(typeof(Viewbox));
         vb.SetValue(WidthProperty, 190.0); vb.SetValue(HeightProperty, 285.0);
@@ -1258,7 +1261,7 @@ public partial class BigPictureWindow : Window
         }
         else
         {
-            shelf.ItemsPanel = (ItemsPanelTemplate)XamlReader.Parse("<ItemsPanelTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'><VirtualizingStackPanel Orientation='Horizontal' Margin='760,0,760,0'/></ItemsPanelTemplate>");
+            shelf.ItemsPanel = (ItemsPanelTemplate)XamlReader.Parse("<ItemsPanelTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'><VirtualizingStackPanel Orientation='Horizontal'/></ItemsPanelTemplate>");
             ScrollViewer.SetCanContentScroll(shelf, true); VirtualizingPanel.SetIsVirtualizing(shelf, true);
             ScrollViewer.SetHorizontalScrollBarVisibility(shelf, ScrollBarVisibility.Hidden);
             ScrollViewer.SetVerticalScrollBarVisibility(shelf, ScrollBarVisibility.Disabled);
@@ -1290,6 +1293,27 @@ public partial class BigPictureWindow : Window
     }
 
     /// <summary>Fait glisser doucement la rangée pour garder la jaquette sélectionnée au centre.</summary>
+    sealed class ShelfEnds : StyleSelector
+    {
+        readonly BigPictureWindow w; readonly Style baseStyle; Style first, last, only; double built;
+        public ShelfEnds(BigPictureWindow win, Style b) { w = win; baseStyle = b; }
+        public override Style SelectStyle(object item, DependencyObject container)
+        {
+            if (w.gridMode || w.current.Count == 0) return baseStyle;
+            double vp = w.shelf.ActualWidth > 200 ? w.shelf.ActualWidth : SystemParameters.PrimaryScreenWidth;
+            double pad = Math.Max(14, vp / 2 - 98);      // 190 px de jaquette + 3 de cadre, centre à 98 px du bord
+            if (Math.Abs(pad - built) > 1)
+            {
+                built = pad;
+                first = new Style(typeof(ListBoxItem), baseStyle); first.Setters.Add(new Setter(FrameworkElement.MarginProperty, new Thickness(pad, 30, 14, 34)));
+                last = new Style(typeof(ListBoxItem), baseStyle); last.Setters.Add(new Setter(FrameworkElement.MarginProperty, new Thickness(14, 30, pad, 34)));
+                only = new Style(typeof(ListBoxItem), baseStyle); only.Setters.Add(new Setter(FrameworkElement.MarginProperty, new Thickness(pad, 30, pad, 34)));
+            }
+            bool isFirst = ReferenceEquals(item, w.current[0]), isLast = ReferenceEquals(item, w.current[w.current.Count - 1]);
+            return isFirst && isLast ? only : isFirst ? first : isLast ? last : baseStyle;
+        }
+    }
+
     void CenterSelected()
     {
         if (introOn || Selected == null) return;
