@@ -188,7 +188,15 @@ public partial class MainWindow : Window
         Closing += (_, _) => { lib.Save(); cfg.Save(); };
         Loaded += MainWindow_Loaded;
         ready = true;
-        SourceInitialized += (_, _) => { try { WindowStartupLocation = WindowStartupLocation.Manual; SetFullscreen(true); FillScreenNative(); } catch { } };      // plein écran dès la création de la fenêtre, avant son affichage
+        // plein écran sans petite fenêtre : la fenêtre naît à la taille de l'écran mais HORS de l'écran ; elle ne vient à l'écran, d'un seul coup, qu'une fois l'accueil dessiné
+        try
+        {
+            WindowStartupLocation = WindowStartupLocation.Manual; MinWidth = 0; MinHeight = 0;
+            Left = -32000; Top = -32000; Width = SystemParameters.PrimaryScreenWidth; Height = SystemParameters.PrimaryScreenHeight;
+            WindowStyle = WindowStyle.None; ResizeMode = ResizeMode.NoResize;
+            fullscreen = true; filled = true; MaxBtn.Content = "❐"; cfg.Fullscreen = true;
+        }
+        catch { }
         StartRpcs3Watch(); SyncPs3Keys(); WiimotePad.Busy = () => GameRunningNow; WiimotePad.Start(); StartEmuCursorWatch();
         Dispatcher.BeginInvoke(new Action(() => { Ds4Refresh(); Ds4AutoLaunch(); }), System.Windows.Threading.DispatcherPriority.ApplicationIdle);
     }
@@ -236,7 +244,7 @@ public partial class MainWindow : Window
         {
             if (!fullscreen) return;
             var h = new System.Windows.Interop.WindowInteropHelper(this).EnsureHandle();
-            var b = System.Windows.Forms.Screen.FromHandle(h).Bounds;
+            var b = (Left < -20000 ? System.Windows.Forms.Screen.PrimaryScreen : System.Windows.Forms.Screen.FromHandle(h)).Bounds;
             SetWindowPos(h, IntPtr.Zero, b.Left, b.Top, b.Width, b.Height, 0x0004 | 0x0010);      // sans changer l'ordre, sans activer, sans afficher
         }
         catch { }
@@ -353,12 +361,11 @@ public partial class MainWindow : Window
         Activated += MainWindow_Activated;
         try { ShowPage("home"); } catch { }      // l'accueil s'affiche tout de suite, en plein écran ; le nettoyage et le chargement viennent ensuite
         await Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.Background);
+        if (!StartHidden) FillScreenNative();      // l'accueil est dessiné : la fenêtre, déjà à la taille de l'écran, passe à l'écran d'un seul coup
         PurgeJunk();
         try { if (colStore.Collections.RemoveAll(c => c.Name.Trim().Equals("Abandonware", StringComparison.OrdinalIgnoreCase)) > 0) { colStore.Updated = Fr.Now; colStore.Save(); } } catch { }          // la collection Abandonware n'existe plus (les jeux restent dans la bibliothèque)
         if (!cfg.DescIgdbMigrated) { try { MetaOverrides.ClearAutoDescriptions(); } catch { } cfg.DescIgdbMigrated = true; cfg.Save(); }
         DedupeLibrary();
-        SetFullscreen(true);   // démarre toujours en plein écran
-        if (fullscreen) { FillScreen(true); FillScreenNative(); }      // retaille avec le bon DPI une fois la fenêtre affichée
         // sans identifiants IGDB : on part des launchers installés pour remplir la bibliothèque
         bool noKey = !igdb.HasIgdb;
         bool empty; lock (lib.Lock) empty = lib.Games.Count == 0;
