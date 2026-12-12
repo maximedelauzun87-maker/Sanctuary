@@ -362,6 +362,7 @@ public partial class MainWindow : Window
         try { ShowPage("home"); } catch { }      // l'accueil s'affiche tout de suite, en plein écran ; le nettoyage et le chargement viennent ensuite
         await Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.Background);
         if (!StartHidden) FillScreenNative();      // l'accueil est dessiné : la fenêtre, déjà à la taille de l'écran, passe à l'écran d'un seul coup
+        StartSplash();
         PurgeJunk();
         try { if (colStore.Collections.RemoveAll(c => c.Name.Trim().Equals("Abandonware", StringComparison.OrdinalIgnoreCase)) > 0) { colStore.Updated = Fr.Now; colStore.Save(); } } catch { }          // la collection Abandonware n'existe plus (les jeux restent dans la bibliothèque)
         if (!cfg.DescIgdbMigrated) { try { MetaOverrides.ClearAutoDescriptions(); } catch { } cfg.DescIgdbMigrated = true; cfg.Save(); }

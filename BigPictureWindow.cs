@@ -444,12 +444,10 @@ public partial class BigPictureWindow : Window
         loadedLogo = logoImg;
         sp.Children.Add(letters); sp.Children.Add(bar); sp.Children.Add(subT);
         intro.Children.Add(sp);
-        intro.Visibility = Visibility.Collapsed;      // plus d'intro animée : le cadre de démarrage la remplace
         root.Children.Add(intro);
 
         Loaded += (_, _) =>
         {
-            Dispatcher.BeginInvoke(new Action(SkipIntro), System.Windows.Threading.DispatcherPriority.Background);      // pas d'intro
             var sb = new Storyboard();
             void Anim(DependencyObject target, DependencyProperty prop, double from, double to, double beginMs, double durMs, bool ease = true)
             {

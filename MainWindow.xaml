@@ -929,5 +929,26 @@
         </ScrollViewer>
       </Grid>
     </DockPanel>
+    <Grid x:Name="SplashLayer" Grid.ColumnSpan="99" Grid.RowSpan="99" Panel.ZIndex="999" Background="#040509">
+      <Ellipse Width="900" Height="900" Opacity="0.55">
+        <Ellipse.Fill>
+          <RadialGradientBrush>
+            <GradientStop Color="#807C5CFF" Offset="0"/>
+            <GradientStop Color="#302AA0FF" Offset="0.5"/>
+            <GradientStop Color="#00000000" Offset="1"/>
+          </RadialGradientBrush>
+        </Ellipse.Fill>
+      </Ellipse>
+      <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+        <Image Source="logo.png" Width="140" Height="140" Margin="0,0,0,18"/>
+        <TextBlock Text="S A N C T U A R Y" FontSize="64" FontWeight="Black" Foreground="White" HorizontalAlignment="Center">
+          <TextBlock.Effect><DropShadowEffect Color="#7C5CFF" BlurRadius="30" ShadowDepth="0" Opacity="0.9"/></TextBlock.Effect>
+        </TextBlock>
+        <Border Height="4" Width="560" Margin="0,12,0,14" CornerRadius="2" HorizontalAlignment="Center">
+          <Border.Background><LinearGradientBrush StartPoint="0,0" EndPoint="1,0"><GradientStop Color="#00DC82" Offset="0"/><GradientStop Color="#7C5CFF" Offset="1"/></LinearGradientBrush></Border.Background>
+        </Border>
+        <TextBlock Text="B U R E A U" FontSize="22" FontWeight="SemiBold" Foreground="#BEC4D7" HorizontalAlignment="Center"/>
+      </StackPanel>
+    </Grid>
   </Grid>
 </Window>
