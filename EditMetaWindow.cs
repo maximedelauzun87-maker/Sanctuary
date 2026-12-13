@@ -58,7 +58,7 @@ public class EditMetaWindow : Window
         try { if (main.Cfg.PlayManual != null && main.Cfg.PlayManual.ContainsKey(game.Id.ToString())) { var tm = main.PlayMinutesTotal(game); playTime.Text = playTimeInit = ((int)(tm / 60)) + "h" + ((int)(tm % 60)).ToString("00"); } } catch { }
         image.Text = game.Image ?? ""; desc.Text = IsPlaceholderDesc(currentDescription) ? "" : currentDescription;          // les messages « Pas de description… » ne sont pas une vraie description : champ vide
         desc.AcceptsReturn = true; desc.TextWrapping = TextWrapping.Wrap; desc.VerticalScrollBarVisibility = ScrollBarVisibility.Auto;
-        desc.VerticalContentAlignment = VerticalAlignment.Top; desc.Padding = new Thickness(8);
+        desc.VerticalContentAlignment = VerticalAlignment.Top; desc.Padding = new Thickness(8); desc.MinHeight = 340; desc.AcceptsTab = false; desc.IsReadOnly = false; desc.IsEnabled = true;          // grand champ de saisie, même vide
         status.SetResourceReference(TextBlock.ForegroundProperty, "MutedBrush");
 
         // ---------- helpers de mise en page

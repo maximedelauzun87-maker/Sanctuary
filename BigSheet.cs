@@ -416,6 +416,8 @@ public class BigSheet : Grid
     {
         JsonNode d = null;
         var ov = MetaOverrides.Get(game.Id);
+        bool mine = !string.IsNullOrWhiteSpace(ov?.Description);          // description écrite à la main : affichée tout de suite, sans attendre IGDB ni traduction
+        if (mine) desc.Text = ov.Description;
         if (game.Id > 0)
         {
             try { d = await main.Igdb.GameAsync(game.Id); } catch { }
@@ -445,7 +447,13 @@ public class BigSheet : Grid
         info.Text = sb.Length > 0 ? sb.ToString().TrimEnd() : "Aucune information disponible pour ce jeu (ajoute une clé IGDB dans Paramètres pour les fiches détaillées).";
 
         var text = ov?.Description ?? IgdbClient.S(d?["description_raw"]);
+        bool fromWeb = false;
+        if (string.IsNullOrWhiteSpace(text))          // pas de description IGDB : on la cherche sur un site en français (Steam, Wikipédia)
+        {
+            try { text = await main.FrenchDescription(game); fromWeb = !string.IsNullOrWhiteSpace(text); } catch { }
+        }
         if (string.IsNullOrWhiteSpace(text)) desc.Text = "Pas de description.";
+        else if (mine || fromWeb) desc.Text = text;          // déjà en français : pas de traduction
         else
         {
             desc.Text = text;

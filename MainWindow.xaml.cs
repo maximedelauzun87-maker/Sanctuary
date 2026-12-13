@@ -315,6 +315,9 @@ public partial class MainWindow : Window
     }
 
     /// <summary>Enregistre (ou rétablit si null) les métadonnées éditées d'un jeu, les applique partout et rouvre sa fiche.</summary>
+    /// <summary>Description en français d'un jeu (Steam en français puis Wikipédia) ; null si introuvable.</summary>
+    internal Task<string> FrenchDescription(Game g) => MetaSources.FrenchDescAsync(Igdb.Http, g.Name, g.SteamApp);
+
     internal void SaveMeta(Game g, MetaEdit m, List<Game> navList, bool reopen = true)
     {
         string oldImage = g.Image;

@@ -299,7 +299,9 @@ public partial class DetailWindow : Window
         try
         {
             var ce = DescCache.Get(game.Id);
-            if (ce != null && !string.IsNullOrWhiteSpace(ce.Desc))
+            var mo0 = MetaOverrides.Get(game.Id)?.Description;
+            if (!string.IsNullOrWhiteSpace(mo0)) { original = mo0; descSource = "moi"; webEnglish = false; translated = null; showingFr = false; LangBtn.Visibility = Visibility.Collapsed; Render(); }          // ma description écrite à la main : affichée tout de suite, sans attendre IGDB
+            else if (ce != null && !string.IsNullOrWhiteSpace(ce.Desc))
             {
                 original = ce.Desc; devNames = ce.Dev; pubNames = ce.Pub; descSource = "IGDB";
                 if (!string.IsNullOrWhiteSpace(MetaOverrides.Get(game.Id)?.Description)) { original = MetaOverrides.Get(game.Id).Description; descSource = "moi"; }
