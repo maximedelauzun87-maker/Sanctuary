@@ -159,13 +159,20 @@ public partial class MainWindow
     }
 
     static readonly Dictionary<string, bool> gcCache = new();
+    static readonly System.Text.RegularExpressions.Regex GcTitles = new(@"super mario sunshine|wind waker|smash bros\.? melee|double dash|luigi'?s mansion|thousand[- ]year door|path of radiance|star fox (adventures|assault)|f-?zero gx|eternal darkness|skies of arcadia|tales of symphonia|killer ?7|pok[eé]mon (colosseum|xd)|sonic adventure 2|twin snakes|mario party [4567]|super mario strikers", System.Text.RegularExpressions.RegexOptions.IgnoreCase);          // jeux connus uniquement sur GameCube : repli si le fichier ne se lit pas
+
+    /// <summary>Un jeu GameCube n'est pas un jeu Wii : sa plateforme devient « GameCube ».</summary>
+    static void FixGcPlatform(Game g)
+    {
+        try { if (g?.Platforms == null) return; for (int i = 0; i < g.Platforms.Count; i++) if (g.Platforms[i] is "Wii" or "Nintendo Wii") g.Platforms[i] = "GameCube"; } catch { }
+    }
 
     /// <summary>Vrai si le fichier (lu par Dolphin) est un jeu GameCube : extension .gcm/.gcz/.ciso, dossier « GameCube », sinon l'en-tête du disque (code magique GameCube 0xC2339F3D).</summary>
     internal static bool IsGameCubeFile(string path)
     {
         if (string.IsNullOrEmpty(path)) return false;
         lock (gcCache) { if (gcCache.TryGetValue(path, out var known)) return known; }
-        bool gc = false;
+        bool gc = false, headKnown = false;
         try
         {
             var ext = System.IO.Path.GetExtension(path).ToLowerInvariant();
@@ -175,8 +182,9 @@ public partial class MainWindow
             {
                 using var fs = System.IO.File.OpenRead(path);
                 var b = new byte[0x20]; fs.Position = ext == ".iso" ? 0 : 0x58;          // .rvz / .wia : copie de l'en-tête du disque à 0x58
-                if (fs.Read(b, 0, b.Length) == b.Length) gc = b[0x1C] == 0xC2 && b[0x1D] == 0x33 && b[0x1E] == 0x9F && b[0x1F] == 0x3D;
+                if (fs.Read(b, 0, b.Length) == b.Length) { gc = b[0x1C] == 0xC2 && b[0x1D] == 0x33 && b[0x1E] == 0x9F && b[0x1F] == 0x3D; headKnown = b[0x18] == 0x5D && b[0x19] == 0x1C && b[0x1A] == 0x9E && b[0x1B] == 0xA3 || gc; }          // en-tête lu : GameCube ou Wii, sans doute possible
             }
+            if (!gc && !headKnown && GcTitles.IsMatch(System.IO.Path.GetFileNameWithoutExtension(path))) gc = true;          // en-tête illisible (format inhabituel, disque absent) : titres connus uniquement GameCube
         }
         catch { }
         lock (gcCache) gcCache[path] = gc;
@@ -213,7 +221,7 @@ public partial class MainWindow
         {
             if (e.Game != null) { Add(e.Game); continue; }
             var id = LocalId(e.Title + "|" + e.Console);
-            Add(new Game { Id = id, Name = e.Title, Slug = "loc-" + Math.Abs(id), Platforms = new List<string> { e.Console switch { "ps1" => "PlayStation", "ps2" => "PlayStation 2", "psp" => "PlayStation Portable", "snes" => "Super Nintendo", "n64" => "Nintendo 64", "x360" => "Xbox 360", _ => "Wii" } } });
+            Add(new Game { Id = id, Name = e.Title, Slug = "loc-" + Math.Abs(id), Platforms = new List<string> { e.Console == "wii" && IsGameCubeFile(e.Path) ? "GameCube" : e.Console switch { "ps1" => "PlayStation", "ps2" => "PlayStation 2", "psp" => "PlayStation Portable", "snes" => "Super Nintendo", "n64" => "Nintendo 64", "x360" => "Xbox 360", _ => "Wii" } } });
         }
         return res;
     }
@@ -410,18 +418,24 @@ public partial class MainWindow
                 {
                     if (e.Game != null) { games.Add(e.Game); continue; }
                     var id = LocalId(e.Title + "|" + def.Key);
-                    games.Add(new Game { Id = id, Name = e.Title, Slug = "loc-" + Math.Abs(id), Platforms = new List<string> { def.Key switch { "ps1" => "PlayStation", "ps2" => "PlayStation 2", "psp" => "PlayStation Portable", "snes" => "Super Nintendo", "n64" => "Nintendo 64", "x360" => "Xbox 360", _ => "Wii" } } });
+                    games.Add(new Game { Id = id, Name = e.Title, Slug = "loc-" + Math.Abs(id), Platforms = new List<string> { def.Key == "wii" && gcMode ? "GameCube" : def.Key switch { "ps1" => "PlayStation", "ps2" => "PlayStation 2", "psp" => "PlayStation Portable", "snes" => "Super Nintendo", "n64" => "Nintendo 64", "x360" => "Xbox 360", _ => "Wii" } } });
                 }
                 // dossier de ROM introuvable (disque débranché…) : on ne touche à rien
                 bool scanned = Emulators.RomRoot(cfg.RomRoot).Length > 0 || (cfg.RomDirs.TryGetValue(def.Key, out var rdir) && Directory.Exists(rdir));
                 if (!scanned) continue;
                 games = games.GroupBy(g => g.Id).Select(x => x.First()).ToList();
+                if (gcMode)          // GameCube : plateforme « GameCube » (et non « Wii »), y compris pour les fiches déjà enregistrées
+                {
+                    foreach (var gx in games) FixGcPlatform(gx);
+                    try { lock (lib.Lock) foreach (var gid in gcIds) if (lib.Games.TryGetValue(gid.ToString(), out var lgx)) FixGcPlatform(lgx); } catch { }
+                }
                 var c = colStore.Collections.FirstOrDefault(k => PlatformIcons.KeyOf(k.Name) == ckey);
                 if (c == null) { if (games.Count == 0) continue; c = NewCollection(cname); }
                 if (c != null)
                 {
                     var keep = games.Select(g => g.Id).ToHashSet(); var names = games.Select(g => NormName(g.Name)).ToHashSet();
                     if (!backedUp) { BackupUserData(); backedUp = true; }
+                    if (gcMode) foreach (var gcx in c.Games) if (gcIds.Contains(gcx.Id)) FixGcPlatform(gcx);
                     // seuls les jeux ajoutés par le scan sont retirés quand leur ROM disparaît : ceux que tu ajoutes à la main restent
                     var syncF = Path.Combine(Paths.Data, "emu_synced_" + ckey + ".txt");
                     HashSet<int> prev = null;

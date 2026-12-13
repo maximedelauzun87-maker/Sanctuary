@@ -153,13 +153,6 @@ public partial class MainWindow
     void ExitApp()
     {
         try { OvResumeEmu(); } catch { }          // un émulateur mis en pause par l'overlay ne reste pas gelé
-        if (cfg.PadIsolation && PadIsolation.HiddenConfigured)
-        {
-            // sans Sanctuary, les jeux ne verraient plus la manette cachée : on propose de la réafficher
-            if (MessageBox.Show(this, "L'isolation de la manette est active : ta manette sera invisible pour les jeux tant que Sanctuary est fermé.\n\nLa réafficher maintenant ? (une autorisation administrateur sera demandée ; l'isolation devra être réactivée dans les Paramètres)", "Sanctuary", MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes)
-            { cfg.PadIsolation = false; cfg.Save(); try { PadIsolation.DisableAsync().Wait(70000); } catch { } }
-        }
-        try { PadIsolation.Stop(); } catch { }
         exiting = true;
         try { tray?.Dispose(); } catch { }
         try { bigWin?.Close(); } catch { }
