@@ -153,6 +153,7 @@ public partial class MainWindow
         var k = PlatformIcons.KeyOf(c.Name);
         if (k == "rpcs3") return ps3Cache.Entries.Count > 0;
         k = k == "pcsx2" ? "ps2" : k == "duckstation" ? "ps1" : k == "dolphin" ? "wii" : k;
+        if (k == "gc") return emuCache.Entries.Any(x => x.Console == "wii" && IsGameCubeFile(x.Path));
         return (k == "ps1" || k == "ps2" || k == "wii" || k == "snes" || k == "n64") && emuCache.Entries.Any(x => x.Console == k);
     }
 
@@ -393,10 +394,17 @@ public partial class MainWindow
         try
         {
             bool backedUp = false;
-            foreach (var def in Emulators.All.Where(d => EmuEnabled.Contains(d.Key)))
+            var gcIds = emuCache.Entries.Where(x => x.Console == "wii" && IsGameCubeFile(x.Path)).Select(x => x.Game != null ? x.Game.Id : LocalId(x.Title + "|wii")).ToHashSet();          // jeux GameCube : leur propre collection, à part de Wii
+            var emuPasses = new List<(EmuDef Def, string CKey, string CName, bool Gc)>();
+            foreach (var d0 in Emulators.All.Where(d => EmuEnabled.Contains(d.Key)))
+            {
+                emuPasses.Add((d0, d0.Key, d0.Collection, false));
+                if (d0.Key == "wii") emuPasses.Add((d0, "gc", "GameCube", true));
+            }
+            foreach (var (def, ckey, cname, gcMode) in emuPasses)
             {
                 var games = new List<Game>();
-                foreach (var e in emuCache.Entries.Where(x => x.Console == def.Key))
+                foreach (var e in emuCache.Entries.Where(x => x.Console == def.Key && (def.Key != "wii" || IsGameCubeFile(x.Path) == gcMode)))
                 {
                     if (e.Game != null) { games.Add(e.Game); continue; }
                     var id = LocalId(e.Title + "|" + def.Key);
@@ -406,18 +414,19 @@ public partial class MainWindow
                 bool scanned = Emulators.RomRoot(cfg.RomRoot).Length > 0 || (cfg.RomDirs.TryGetValue(def.Key, out var rdir) && Directory.Exists(rdir));
                 if (!scanned) continue;
                 games = games.GroupBy(g => g.Id).Select(x => x.First()).ToList();
-                var c = colStore.Collections.FirstOrDefault(k => PlatformIcons.KeyOf(k.Name) == def.Key);
-                if (c == null) { if (games.Count == 0) continue; c = NewCollection(def.Collection); }
+                var c = colStore.Collections.FirstOrDefault(k => PlatformIcons.KeyOf(k.Name) == ckey);
+                if (c == null) { if (games.Count == 0) continue; c = NewCollection(cname); }
                 if (c != null)
                 {
                     var keep = games.Select(g => g.Id).ToHashSet(); var names = games.Select(g => NormName(g.Name)).ToHashSet();
                     if (!backedUp) { BackupUserData(); backedUp = true; }
                     // seuls les jeux ajoutés par le scan sont retirés quand leur ROM disparaît : ceux que tu ajoutes à la main restent
-                    var syncF = Path.Combine(Paths.Data, "emu_synced_" + def.Key + ".txt");
+                    var syncF = Path.Combine(Paths.Data, "emu_synced_" + ckey + ".txt");
                     HashSet<int> prev = null;
                     try { if (File.Exists(syncF)) prev = File.ReadAllLines(syncF).Select(l => int.TryParse(l, out var iv) ? iv : 0).Where(iv => iv != 0).ToHashSet(); } catch { }
                     bool strict = cfg.RomDirs.TryGetValue(def.Key, out var sdir) && Directory.Exists(sdir);          // dossier de ROM choisi pour cette console : la collection en est le reflet exact
-                    c.Games.RemoveAll(x => !keep.Contains(x.Id) && (strict || (prev == null && def.Key != "wii") || (prev != null && prev.Contains(x.Id))));
+                    c.Games.RemoveAll(x => !keep.Contains(x.Id) && (strict || (prev == null && ckey != "wii" && ckey != "gc") || (prev != null && prev.Contains(x.Id))));
+                    if (ckey == "wii") c.Games.RemoveAll(x => gcIds.Contains(x.Id));          // un jeu GameCube ne reste pas dans la collection Wii
                     try { File.WriteAllLines(syncF, keep.Select(i => i.ToString())); } catch { }
                     BulkAddToCollection(c, games);
                 }

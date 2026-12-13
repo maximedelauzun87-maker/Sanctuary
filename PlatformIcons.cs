@@ -63,6 +63,8 @@ public static class PlatformIcons
         if (R(@"rpcs3")) return "rpcs3";
         if (R(@"duckstation")) return "duckstation";
         if (R(@"dolphin")) return "dolphin";
+        if (R(@"snes9x")) return "snes9x";
+        if (R(@"^rmg$|\brmg\b")) return "rmg";
         if (R(@"pcsx2")) return "pcsx2";
         if (R(@"playstation\s?(vita|portable)|\bps\s?vita\b|\bvita\b")) return "vita";
         if (R(@"\bpsp\b|playstation\s?portable")) return "psp";
@@ -128,7 +130,7 @@ public static class PlatformIcons
         if (key == "xboxpc") return Create("Xbox", size, fill);          // Xbox PC : le logo Xbox
         if (key == "ra") return RaLogo(size, fill);
         if (key == "rpcs3") return Rpcs3Logo(size, fill);
-        if (key == "duckstation" || key == "dolphin")          // logo (canard / dauphin) embarqué dans l'application : plus de pastille « DS » hors ligne
+        if (key == "duckstation" || key == "dolphin" || key == "snes9x" || key == "rmg")          // logo (canard / dauphin) embarqué dans l'application : plus de pastille « DS » hors ligne
         {
             try
             {
