@@ -98,6 +98,14 @@ public static class MetaSources
         return m;
     }
 
+    /// <summary>Description en français d'un jeu : Steam (en français) puis Wikipédia (fr) ; null si aucun des deux n'en a.</summary>
+    public static async Task<string> FrenchDescAsync(HttpClient http, string title, int steamApp = 0)
+    {
+        try { var st = await SteamAsync(http, new Game { Name = title, SteamApp = steamApp }); if (st != null && !string.IsNullOrWhiteSpace(st.Description)) return st.Description; } catch { }
+        try { var w = await WikiAsync(http, new Game { Name = title }); if (w != null && !string.IsNullOrWhiteSpace(w.Description)) return w.Description; } catch { }
+        return null;
+    }
+
     static string Strip(string html)
     {
         if (string.IsNullOrEmpty(html)) return null;
