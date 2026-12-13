@@ -159,6 +159,7 @@ public partial class MainWindow
     }
 
     static readonly Dictionary<string, bool> gcCache = new();
+    static readonly System.Text.RegularExpressions.Regex GcTitles = new(@"super mario sunshine|wind waker|smash bros\.? melee|double dash|luigi'?s mansion|thousand[- ]year door|path of radiance|star fox (adventures|assault)|f-?zero gx|eternal darkness|skies of arcadia|tales of symphonia|killer ?7|pok[eé]mon (colosseum|xd)|sonic adventure 2|twin snakes|mario party [4567]|super mario strikers", System.Text.RegularExpressions.RegexOptions.IgnoreCase);          // jeux connus uniquement sur GameCube : repli si le fichier ne se lit pas
 
     /// <summary>Un jeu GameCube n'est pas un jeu Wii : sa plateforme devient « GameCube ».</summary>
     static void FixGcPlatform(Game g)
@@ -171,7 +172,7 @@ public partial class MainWindow
     {
         if (string.IsNullOrEmpty(path)) return false;
         lock (gcCache) { if (gcCache.TryGetValue(path, out var known)) return known; }
-        bool gc = false;
+        bool gc = false, headKnown = false;
         try
         {
             var ext = System.IO.Path.GetExtension(path).ToLowerInvariant();
@@ -181,8 +182,9 @@ public partial class MainWindow
             {
                 using var fs = System.IO.File.OpenRead(path);
                 var b = new byte[0x20]; fs.Position = ext == ".iso" ? 0 : 0x58;          // .rvz / .wia : copie de l'en-tête du disque à 0x58
-                if (fs.Read(b, 0, b.Length) == b.Length) gc = b[0x1C] == 0xC2 && b[0x1D] == 0x33 && b[0x1E] == 0x9F && b[0x1F] == 0x3D;
+                if (fs.Read(b, 0, b.Length) == b.Length) { gc = b[0x1C] == 0xC2 && b[0x1D] == 0x33 && b[0x1E] == 0x9F && b[0x1F] == 0x3D; headKnown = b[0x18] == 0x5D && b[0x19] == 0x1C && b[0x1A] == 0x9E && b[0x1B] == 0xA3 || gc; }          // en-tête lu : GameCube ou Wii, sans doute possible
             }
+            if (!gc && !headKnown && GcTitles.IsMatch(System.IO.Path.GetFileNameWithoutExtension(path))) gc = true;          // en-tête illisible (format inhabituel, disque absent) : titres connus uniquement GameCube
         }
         catch { }
         lock (gcCache) gcCache[path] = gc;
