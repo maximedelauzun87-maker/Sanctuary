@@ -676,6 +676,7 @@ tb.Text = string.IsNullOrWhiteSpace(txt)
             overlayWin = null; OvResumeEmu();          // le jeu reprend
         };
         overlayWin = w;
+        if (retroOverlay) OvPauseEmu();          // jeu rétro : en pause tant que l'overlay est ouvert
         w.Opacity = 0; w.Show();
         var fade = new System.Windows.Media.Animation.DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(180));          // apparition en fondu
         fade.Completed += (_, _) => { w.BeginAnimation(UIElement.OpacityProperty, null); w.Opacity = 1; };          // l'animation lâche l'opacité (la capture d'écran la modifie)
