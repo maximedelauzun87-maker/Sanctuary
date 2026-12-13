@@ -203,7 +203,7 @@ public partial class MainWindow
     static readonly string[] Families = { "PC", "Abonnement", "PlayStation", "Xbox", "Nintendo", "Rétro", "Autres", "Émulation", "Recompilation" };
     static int FamilyOrder(string f) => Array.IndexOf(Families, f);
     /// <summary>Collection d'émulation (RPCS3, PS1, PS2, PSP) : rangée avec PlayStation, mais ses jeux restent ceux de l'émulation détectée.</summary>
-    internal static bool IsEmuName(string name) => System.Text.RegularExpressions.Regex.IsMatch((name ?? "").ToLowerInvariant(), @"\brpcs3\b|émulat|emulat|\bps\s?[12]\b|playstation\s?[12]\b|^playstation$|^wii$|dolphin");
+    internal static bool IsEmuName(string name) => System.Text.RegularExpressions.Regex.IsMatch((name ?? "").ToLowerInvariant(), @"\brpcs3\b|émulat|emulat|\bps\s?[12]\b|playstation\s?[12]\b|^playstation$|^wii$|dolphin|^snes$|^super nintendo$");
 
     /// <summary>Nom du logo à afficher sur le bouton JOUER d'un jeu émulé : celui de l'émulateur (PCSX2, DuckStation…).</summary>
     internal static string EmuLogoName(string console)

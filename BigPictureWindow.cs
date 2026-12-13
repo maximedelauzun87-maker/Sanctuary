@@ -84,6 +84,7 @@ public partial class BigPictureWindow : Window
         ["ps3"] = ("PlayStation 3", "PlayStation_3"),
         ["wii"] = ("Wii", "Wii"),
         ["gc"] = ("GameCube", "GameCube"),
+        ["snes"] = ("Super Nintendo", "Super_Nintendo_Entertainment_System"),
     };
     static readonly System.Net.Http.HttpClient consoleHttp = CreateConsoleHttp();
     static System.Net.Http.HttpClient CreateConsoleHttp() { var h = new System.Net.Http.HttpClient { Timeout = TimeSpan.FromSeconds(15) }; h.DefaultRequestHeaders.UserAgent.ParseAdd("Sanctuary/1.0 (game library)"); return h; }
@@ -1081,7 +1082,7 @@ public partial class BigPictureWindow : Window
             return EmuGames().Where(g => lp.ContainsKey(g.Id.ToString())).OrderByDescending(g => lp[g.Id.ToString()]).Take(30).ToList();
         };
         tabs.Add(("Tous", emuAll)); tabs.Add(("Récents", emuRecent));      // espace émulation : ses propres « Tous » et « Récents »
-        foreach (var (cname, ckey) in new[] { ("PS1", "ps1"), ("PS2", "ps2"), ("PS3", "ps3"), ("Wii", "wii"), ("GameCube", "gc") })
+        foreach (var (cname, ckey) in new[] { ("PS1", "ps1"), ("PS2", "ps2"), ("PS3", "ps3"), ("Wii", "wii"), ("GameCube", "gc"), ("SNES", "snes") })
         {
             var k = ckey;
             tabs.Add((cname, () => Sorted(EmuGames().Where(g => main.EmuConsoleOf(g) == k))));
@@ -1118,7 +1119,7 @@ public partial class BigPictureWindow : Window
     readonly List<(string Key, Border Chip)> groupChips = new();
     string bgGroup = "pc";      // deux espaces bien séparés : "pc" (jeux PC) et "emu" (jeux émulés)
     List<Game> GroupPool() => bgGroup == "emu" ? EmuGames() : LibGames();
-    static readonly HashSet<string> EmuTabNames = new() { "PS1", "PS2", "PS3", "Wii", "GameCube" };
+    static readonly HashSet<string> EmuTabNames = new() { "PS1", "PS2", "PS3", "Wii", "GameCube", "SNES" };
 
     void RefreshGroupUi()
     {
@@ -1156,7 +1157,7 @@ public partial class BigPictureWindow : Window
         if (name == "Recompilation") { logo.ToolTip = "Recompilation"; return logo; }          // logo seul : les deux flèches de recompilation
         if (EmuTabNames.Contains(name))          // émulation : le nom de l'émulateur (pas celui de la console)
         {
-            var emu = name == "PS1" ? "DuckStation" : name == "PS2" ? "PCSX2" : name == "Wii" || name == "GameCube" ? "Dolphin" : "RPCS3";
+            var emu = name == "PS1" ? "DuckStation" : name == "PS2" ? "PCSX2" : name == "Wii" || name == "GameCube" ? "Dolphin" : name == "SNES" ? "Snes9x" : "RPCS3";
             logo.ToolTip = emu;          // logo seul, sans nom
             return logo;
         }

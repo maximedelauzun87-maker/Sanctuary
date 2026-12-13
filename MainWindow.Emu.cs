@@ -77,7 +77,7 @@ public partial class MainWindow
     /// <summary>Seul RPCS3 gère de l'émulation dans Sanctuary : les ROM PS1 / PS2 / PSP / SNES / Wii ne sont plus lues.</summary>
     const bool OtherEmulators = true;
     /// <summary>Consoles dont l'émulateur est géré par Sanctuary (en plus de RPCS3).</summary>
-    internal static readonly HashSet<string> EmuEnabled = new() { "ps1", "ps2", "wii" };      // Wii / GameCube : Dolphin
+    internal static readonly HashSet<string> EmuEnabled = new() { "ps1", "ps2", "wii", "snes" };      // Wii / GameCube : Dolphin
 
     internal EmuEntry EmuEntryOf(Game g)
     {
@@ -153,7 +153,7 @@ public partial class MainWindow
         var k = PlatformIcons.KeyOf(c.Name);
         if (k == "rpcs3") return ps3Cache.Entries.Count > 0;
         k = k == "pcsx2" ? "ps2" : k == "duckstation" ? "ps1" : k == "dolphin" ? "wii" : k;
-        return (k == "ps1" || k == "ps2" || k == "wii") && emuCache.Entries.Any(x => x.Console == k);
+        return (k == "ps1" || k == "ps2" || k == "wii" || k == "snes") && emuCache.Entries.Any(x => x.Console == k);
     }
 
     static readonly Dictionary<string, bool> gcCache = new();
@@ -309,7 +309,7 @@ public partial class MainWindow
         try
         {
             // dossiers habituels : tout ce qui est dans le dossier PS2 est un jeu PCSX2, tout ce qui est dans le dossier PS1 un jeu DuckStation
-            foreach (var (k0, cands0) in new[] { ("ps2", new[] { @"F:\Emulation\PS2", @"F:\PS2" }), ("ps1", new[] { @"F:\Emulation\PS1", @"F:\Emulation\PSX", @"F:\PS1", @"F:\PSX" }), ("wii", new[] { @"F:\Emulation\Wii", @"F:\Emulation\GameCube", @"F:\Emulation\Dolphin", @"F:\Wii" }) })
+            foreach (var (k0, cands0) in new[] { ("ps2", new[] { @"F:\Emulation\PS2", @"F:\PS2" }), ("ps1", new[] { @"F:\Emulation\PS1", @"F:\Emulation\PSX", @"F:\PS1", @"F:\PSX" }), ("snes", new[] { @"F:\Emulation\SNES", @"F:\Emulation\Super Nintendo", @"F:\SNES" }), ("wii", new[] { @"F:\Emulation\Wii", @"F:\Emulation\GameCube", @"F:\Emulation\Dolphin", @"F:\Wii" }) })
                 if (!cfg.RomDirs.TryGetValue(k0, out var cur0) || !Directory.Exists(cur0))
                 { var d0 = cands0.FirstOrDefault(Directory.Exists); if (d0 != null) { cfg.RomDirs[k0] = d0; cfg.Save(); } }
             var root = Emulators.RomRoot(cfg.RomRoot);
