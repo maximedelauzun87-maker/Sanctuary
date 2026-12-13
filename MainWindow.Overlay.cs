@@ -161,6 +161,7 @@ public partial class MainWindow
         if (overlayWin != null) return;
         Game g = null;
         try { lock (lib.Lock) g = lib.Games.Values.FirstOrDefault(x => livePlaying.Contains(x.Id)); } catch { }
+        if (g == null) { try { g = EmuPlayingGame(); } catch { } }          // jeu émulé lancé depuis Sanctuary (Wii, GameCube, SNES, N64…) : repéré par le suivi de session
 
         var cyan = Color.FromRgb(0x00, 0xF0, 0xFF);
         SolidColorBrush Br(Color c, byte a = 255) { var b = new SolidColorBrush(Color.FromArgb(a, c.R, c.G, c.B)); b.Freeze(); return b; }
@@ -612,6 +613,11 @@ tb.Text = string.IsNullOrWhiteSpace(txt)
                     if ((m & 4) != 0 || slx < -16000) m |= 0x40000;
                     if ((m & 8) != 0 || slx > 16000) m |= 0x80000;
                 }
+                if (!found && WiimotePad.TryGetOverlay(out var wm0))          // Wiimote (croix, A, B) ou Nunchuk (stick, Z = A, C = B)
+                {
+                    found = true; m = wm0; ry = 0;
+                    if ((m & 1) != 0) m |= 0x10000; if ((m & 2) != 0) m |= 0x20000; if ((m & 4) != 0) m |= 0x40000; if ((m & 8) != 0) m |= 0x80000;
+                }
                 if (!found) return;
                 if (lastMask < 0) { lastMask = m; return; }                // touches déjà enfoncées à l'ouverture : ignorées
                 int dirs = m & 0xF0000;
@@ -665,9 +671,10 @@ tb.Text = string.IsNullOrWhiteSpace(txt)
             timer.Stop(); topTimer.Stop(); visTimer.Stop(); padTimer.Stop(); toastTimer.Stop(); ovToast = null;
             if (forcedFg && gameHwnd != IntPtr.Zero) OvForeground(gameHwnd);          // le jeu reprend le focus
             OvUnpin(); Mouse.OverrideCursor = null;
-            overlayWin = null;
+            overlayWin = null; OvResumeEmu();          // le jeu reprend
         };
         overlayWin = w;
+        OvPauseEmu();          // jeu émulé : en pause tant que l'overlay est ouvert
         w.Opacity = 0; w.Show();
         var fade = new System.Windows.Media.Animation.DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(180));          // apparition en fondu
         fade.Completed += (_, _) => { w.BeginAnimation(UIElement.OpacityProperty, null); w.Opacity = 1; };          // l'animation lâche l'opacité (la capture d'écran la modifie)
@@ -697,8 +704,43 @@ tb.Text = string.IsNullOrWhiteSpace(txt)
         }));
     }
 
+    [System.Runtime.InteropServices.DllImport("ntdll.dll")] static extern int NtSuspendProcess(IntPtr h);
+    [System.Runtime.InteropServices.DllImport("ntdll.dll")] static extern int NtResumeProcess(IntPtr h);
+    readonly List<int> ovPaused = new();          // émulateurs mis en pause par l'overlay (Dolphin, Snes9x, RMG…)
+    /// <summary>Met l'émulateur en pause pendant que l'overlay est ouvert (gèle le processus : image, son et logique).</summary>
+    void OvPauseEmu()
+    {
+        try
+        {
+            foreach (var p in QuitTargets())
+                try { if (!ovPaused.Contains(p.Id) && NtSuspendProcess(p.Handle) == 0) { ovPaused.Add(p.Id); logs.Add("Overlay : " + p.ProcessName + " en pause"); } } catch { }
+        }
+        catch { }
+    }
+    void OvResumeEmu()
+    {
+        foreach (var id in ovPaused.ToList())
+            try { using var p = Process.GetProcessById(id); NtResumeProcess(p.Handle); } catch { }
+        ovPaused.Clear();
+    }
+
+    /// <summary>Jeu émulé en cours (lancé depuis Sanctuary) : le suivi de session le connaît même quand aucun exécutable n'est repérable.</summary>
+    Game EmuPlayingGame()
+    {
+        int[] ids; lock (playTracking) ids = playTracking.ToArray();
+        foreach (var id in ids)
+        {
+            Game found = null;
+            lock (lib.Lock) lib.Games.TryGetValue(id.ToString(), out found);
+            found ??= EmuDetectedGames().FirstOrDefault(x => x.Id == id);
+            if (found != null) return found;
+        }
+        return null;
+    }
+
     void OverlayQuitGame(Game g)
     {
+        OvResumeEmu();          // un processus gelé ne se ferme pas proprement
         var procs = new List<Process>();
         var exe = LiveExeOf(g);
         if (!string.IsNullOrEmpty(exe)) { try { procs.AddRange(Process.GetProcessesByName(exe)); } catch { } }

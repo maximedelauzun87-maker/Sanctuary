@@ -21,6 +21,34 @@ public static class WiimotePad
     public static volatile string OverlayBtn = "home";
     public static event Action OverlayDown;          // levé à l'appui sur le bouton choisi (hors Accueil, qui a son propre événement)
     static bool ovBtnPrev, ovFired; static long ovSince;
+    static volatile int ovPadMask; static long ovPadTick;
+    /// <summary>Boutons de la Wiimote / du Nunchuk pour naviguer dans l'overlay (même pendant un jeu Dolphin, où la Wiimote est lue en lecture seule) : masque façon XInput (croix, A, B, + = Start, − = Back).</summary>
+    public static bool TryGetOverlay(out int mask)
+    {
+        mask = 0;
+        if (!dolphinUp) { if (!connected) return false; mask = buttons; return true; }
+        if (Environment.TickCount64 - Interlocked.Read(ref ovPadTick) > 4000) return false;
+        mask = ovPadMask; return true;
+    }
+    static void OverlayPadFeed(byte[] buf, int n)
+    {
+        byte b1 = buf[1], b2 = buf[2]; int m = 0;
+        if ((b1 & 0x08) != 0) m |= Up; if ((b1 & 0x04) != 0) m |= Down; if ((b1 & 0x01) != 0) m |= Left; if ((b1 & 0x02) != 0) m |= Right;
+        if ((b1 & 0x10) != 0) m |= Menu; if ((b2 & 0x10) != 0) m |= View;
+        if ((b2 & 0x08) != 0) m |= BtnA; if ((b2 & 0x04) != 0) m |= BtnB;
+        int off = buf[0] switch { 0x32 => 3, 0x34 => 3, 0x35 => 6, 0x36 => 13, 0x37 => 16, _ => -1 };          // début des octets de l'extension selon le type de rapport choisi par Dolphin
+        if (off >= 0 && n >= off + 6)
+        {
+            int sx = buf[off], sy = buf[off + 1], nb = buf[off + 5];
+            if (sx != 0 || sy != 0)          // Nunchuk branché : stick = croix, Z = A, C = B
+            {
+                if (sx < 70) m |= Left; else if (sx > 186) m |= Right;
+                if (sy > 186) m |= Up; else if (sy < 70) m |= Down;
+                if ((nb & 0x01) == 0) m |= BtnA; if ((nb & 0x02) == 0) m |= BtnB;
+            }
+        }
+        ovPadMask = m; Interlocked.Exchange(ref ovPadTick, Environment.TickCount64);
+    }
     /// <summary>Bouton ou combinaison choisi pour l'overlay : appelé pour chaque rapport de boutons, même pendant un jeu (Dolphin pilote alors la Wiimote).</summary>
     static void OverlayTick(byte b1, byte b2)
     {
@@ -185,7 +213,7 @@ public static class WiimotePad
                 {
                     if (buf[0] >= 0x30 && buf[0] <= 0x3F)
                     {
-                        OverlayTick(buf[1], buf[2]);          // overlay Sanctuary : fonctionne aussi pendant un jeu Dolphin
+                        OverlayTick(buf[1], buf[2]); OverlayPadFeed(buf, n);          // overlay Sanctuary : fonctionne aussi pendant un jeu Dolphin (ouverture et navigation)
                         bool hm = (buf[1] & 0x10) != 0 && (buf[2] & 0x10) != 0; long cs1 = Interlocked.Read(ref comboSince);      // + et − ensemble
                         if (hm) { if (cs1 == 0) Interlocked.Exchange(ref comboSince, Environment.TickCount64); } else if (cs1 != 0) Interlocked.Exchange(ref comboSince, 0);
                     }

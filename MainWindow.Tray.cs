@@ -152,6 +152,7 @@ public partial class MainWindow
 
     void ExitApp()
     {
+        try { OvResumeEmu(); } catch { }          // un émulateur mis en pause par l'overlay ne reste pas gelé
         if (cfg.PadIsolation && PadIsolation.HiddenConfigured)
         {
             // sans Sanctuary, les jeux ne verraient plus la manette cachée : on propose de la réafficher
