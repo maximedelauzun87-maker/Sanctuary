@@ -56,7 +56,7 @@ public class EditMetaWindow : Window
         target.Text = MetaOverrides.Get(game.Id)?.Target ?? "";
         try { if (main.Cfg.Ps3TrophyLinks != null && main.Cfg.Ps3TrophyLinks.TryGetValue(TrophyKey(), out var tl)) trophy.Text = tl == "none" ? "aucun" : tl; else if (main.Ps3EntryOf(game) != null) trophy.Text = main.Sources.Rpcs3DirFor(main.Ps3TrophyName(game)) ?? ""; trophyInit = trophy.Text; } catch { }
         try { if (main.Cfg.PlayManual != null && main.Cfg.PlayManual.ContainsKey(game.Id.ToString())) { var tm = main.PlayMinutesTotal(game); playTime.Text = playTimeInit = ((int)(tm / 60)) + "h" + ((int)(tm % 60)).ToString("00"); } } catch { }
-        image.Text = game.Image ?? ""; desc.Text = currentDescription ?? "";
+        image.Text = game.Image ?? ""; desc.Text = IsPlaceholderDesc(currentDescription) ? "" : currentDescription;          // les messages « Pas de description… » ne sont pas une vraie description : champ vide
         desc.AcceptsReturn = true; desc.TextWrapping = TextWrapping.Wrap; desc.VerticalScrollBarVisibility = ScrollBarVisibility.Auto;
         desc.VerticalContentAlignment = VerticalAlignment.Top; desc.Padding = new Thickness(8);
         status.SetResourceReference(TextBlock.ForegroundProperty, "MutedBrush");
@@ -265,6 +265,12 @@ public class EditMetaWindow : Window
         DockPanel.SetDock(barBorder, Dock.Bottom); root.Children.Add(barBorder);
         root.Children.Add(body);
         Content = root;
+    }
+
+    static bool IsPlaceholderDesc(string t)
+    {
+        t = (t ?? "").TrimStart();
+        return t.Length == 0 || t.StartsWith("Chargement") || t.StartsWith("Pas de description") || t.StartsWith("Description indisponible");
     }
 
     async Task AutoFill(string title)
