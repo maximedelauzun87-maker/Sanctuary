@@ -317,7 +317,7 @@ public class Config
     [JsonPropertyName("pad_mask")] public int PadMask { get; set; }        // combinaison personnalisée (mode 5) : boutons XInput + LT 0x10000 + RT 0x20000
     [JsonPropertyName("media_full")] public bool MediaFull { get; set; }
     [JsonPropertyName("run_bg")] public bool RunInBackground { get; set; } = true;
-    [JsonPropertyName("wiimote_overlay")] public string WiimoteOverlay { get; set; } = "home";          // bouton de la Wiimote qui ouvre l'overlay pendant un jeu : home, 1, 2, plus, minus
+    [JsonPropertyName("wiimote_overlay")] public string WiimoteOverlay { get; set; } = "minus";          // bouton de la Wiimote qui ouvre l'overlay pendant un jeu : 1, 2, plus, minus (Accueil reste au jeu : menu Wii)
     [JsonPropertyName("pad_windows")] public bool PadWindows { get; set; }                     // la manette pilote la souris dans tout Windows (hors jeux plein écran)
     [JsonPropertyName("ov_iso")] public bool PadIsolation { get; set; }                       // isolation de la manette pendant l'overlay (ViGEmBus + HidHide)
     [JsonPropertyName("autostart")] public bool AutoStartWindows { get; set; } = true;

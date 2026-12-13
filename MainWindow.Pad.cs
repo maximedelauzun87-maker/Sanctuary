@@ -39,11 +39,12 @@ public partial class MainWindow
         shareTimer.Tick += (_, _) => PollShare();
         shareTimer.Start();
         WiimotePad.QuitCombo += () => Dispatcher.BeginInvoke(new Action(WiimoteQuitGame));
-        WiimotePad.OverlayBtn = cfg.WiimoteOverlay ?? "home";
+        if (cfg.WiimoteOverlay is null or "home" or "") cfg.WiimoteOverlay = "minus";          // Accueil appartient au jeu (menu Wii de Dolphin)
+        WiimotePad.OverlayBtn = cfg.WiimoteOverlay;
         WiimotePad.OverlayDown += () => Dispatcher.BeginInvoke(new Action(WiimoteOverlay));          // bouton choisi dans Paramètres : overlay pendant un jeu émulé
-        WiimotePad.HomeDown += () => Dispatcher.BeginInvoke(new Action(() => { if ((cfg.WiimoteOverlay ?? "home") == "home" && DolphinRunning()) { WiimoteOverlay(); return; } logs.Add("Wiimote : Accueil → Big Picture"); ToggleBigPicture(); }));      // bouton Accueil de la Wiimote : ouvre / ferme le Big Picture
+        WiimotePad.HomeDown += () => Dispatcher.BeginInvoke(new Action(() => { if (DolphinRunning()) return; logs.Add("Wiimote : Accueil → Big Picture"); ToggleBigPicture(); }));      // bouton Accueil de la Wiimote : ouvre / ferme le Big Picture
         try { PadWinCheck.IsChecked = cfg.PadWindows; } catch { }
-        try { foreach (System.Windows.Controls.ComboBoxItem it in WiimoteOverlayBox.Items) if ((string)it.Tag == (cfg.WiimoteOverlay ?? "home")) WiimoteOverlayBox.SelectedItem = it; } catch { }
+        try { foreach (System.Windows.Controls.ComboBoxItem it in WiimoteOverlayBox.Items) if ((string)it.Tag == cfg.WiimoteOverlay) WiimoteOverlayBox.SelectedItem = it; } catch { }
         ShieldBridge.StartRaw();
         _ = MusicDir;          // crée le dossier « Musique »                              // bouton NVIDIA (appareil HID secondaire de la SHIELD)
         InitPadMouse();
