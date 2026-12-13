@@ -309,15 +309,16 @@ public class EditMetaWindow : Window
     async Task Apply(WebMeta wm, MetaHit hit)
     {
         var d = wm.Description;
-        if (wm.English && !string.IsNullOrWhiteSpace(d) && main.Cfg.Translate)
-            try { d = await main.Translator.TranslateAsync(game.Id, d, CancellationToken.None); } catch { }
+        bool notTranslated = false;
+        if (wm.English && !string.IsNullOrWhiteSpace(d))          // description anglaise : toujours traduite en français ici
+            try { var tr = await main.Translator.TranslateAsync(game.Id, d, CancellationToken.None); if (!string.IsNullOrWhiteSpace(tr)) d = tr; else notTranslated = true; } catch { notTranslated = true; }
         if (!string.IsNullOrWhiteSpace(d)) desc.Text = d;
         if (wm.Genres.Count > 0) genres.Text = string.Join(", ", wm.Genres);
         if (wm.Platforms.Count > 0 && string.IsNullOrWhiteSpace(platforms.Text)) platforms.Text = string.Join(", ", wm.Platforms);
         if (!string.IsNullOrWhiteSpace(wm.Released) && DateTime.TryParse(wm.Released, new System.Globalization.CultureInfo("fr-FR"), System.Globalization.DateTimeStyles.None, out var dt)) released.Text = dt.ToString("yyyy-MM-dd");
         var img = !string.IsNullOrEmpty(wm.Image) ? wm.Image : hit?.Image;
         if (!string.IsNullOrEmpty(img) && img.StartsWith("http", StringComparison.OrdinalIgnoreCase) && (hit != null || string.IsNullOrWhiteSpace(image.Text))) image.Text = img;
-        status.Text = "✔ Rempli depuis " + wm.Source + (string.IsNullOrEmpty(wm.Developer) ? "" : " · développeur : " + wm.Developer) + ". Vérifie puis enregistre.";
+        status.Text = "✔ Rempli depuis " + wm.Source + (string.IsNullOrEmpty(wm.Developer) ? "" : " · développeur : " + wm.Developer) + ". Vérifie puis enregistre." + (notTranslated ? " (Traduction en français indisponible : description laissée en anglais.)" : "");
     }
 
     static List<string> Split(string s) =>
