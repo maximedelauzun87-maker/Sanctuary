@@ -40,7 +40,7 @@ public partial class MainWindow
         shareTimer.Start();
         WiimotePad.QuitCombo += () => Dispatcher.BeginInvoke(new Action(WiimoteQuitGame));
         WiimotePad.OverlayBtn = "off";          // pas d'overlay Sanctuary pour les jeux rétro
-        WiimotePad.HomeDown += () => Dispatcher.BeginInvoke(new Action(() => { if (DolphinRunning()) return; logs.Add("Wiimote : Accueil → Big Picture"); ToggleBigPicture(); }));      // bouton Accueil de la Wiimote : ouvre / ferme le Big Picture
+        WiimotePad.HomeDown += () => Dispatcher.BeginInvoke(new Action(() => { if (DolphinRunning()) return; long hnow = Environment.TickCount64; if (hnow - wiiHomeLast < 2000 || hnow - bpClosedAt < 2000) return; wiiHomeLast = hnow; if (bigWin != null && !bigWin.IsActive) { logs.Add("Wiimote : Accueil → retour au Big Picture"); try { bigWin.Show(); if (bigWin.WindowState == WindowState.Minimized) bigWin.WindowState = WindowState.Normal; bigWin.Activate(); SteamDialogPad.ForceForeground(new System.Windows.Interop.WindowInteropHelper(bigWin).Handle); } catch { } return; } logs.Add("Wiimote : Accueil → Big Picture"); ToggleBigPicture(); }));      // bouton Accueil de la Wiimote : ouvre / ferme le Big Picture
         try { PadWinCheck.IsChecked = cfg.PadWindows; } catch { }
         ShieldBridge.StartRaw();
         _ = MusicDir;          // crée le dossier « Musique »                              // bouton NVIDIA (appareil HID secondaire de la SHIELD)
@@ -66,7 +66,7 @@ public partial class MainWindow
     void PrepareBigPicture()      // construite pendant que le cadre est affiché
     {
         if (bigWin != null) return;
-        try { bigWin = new BigPictureWindow(this); bigWin.Closed += (_, _) => { bigWin = null; }; }
+        try { bigWin = new BigPictureWindow(this); bigWin.Closed += (_, _) => { bigWin = null; bpClosedAt = Environment.TickCount64; }; }
         catch (Exception ex) { bigWin = null; logs.Add("Big Picture : " + ex); }
     }
 
@@ -134,6 +134,7 @@ public partial class MainWindow
         shieldWas = held;
     }
 
+    long wiiHomeLast, bpClosedAt;          // anti-rebond : Accueil ne rouvre pas le Big Picture dans les 2 s qui suivent sa fermeture
     int shareIdle, stickHold; bool wiiHomeWas, wiiConnLogged; string wiiDiagLogged;
     long rpcsChk; bool rpcsRun;
     /// <summary>RPCS3 tourne-t-il ? (vérifié au plus une fois par seconde)</summary>
