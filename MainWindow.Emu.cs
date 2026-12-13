@@ -160,6 +160,12 @@ public partial class MainWindow
 
     static readonly Dictionary<string, bool> gcCache = new();
 
+    /// <summary>Un jeu GameCube n'est pas un jeu Wii : sa plateforme devient « GameCube ».</summary>
+    static void FixGcPlatform(Game g)
+    {
+        try { if (g?.Platforms == null) return; for (int i = 0; i < g.Platforms.Count; i++) if (g.Platforms[i] is "Wii" or "Nintendo Wii") g.Platforms[i] = "GameCube"; } catch { }
+    }
+
     /// <summary>Vrai si le fichier (lu par Dolphin) est un jeu GameCube : extension .gcm/.gcz/.ciso, dossier « GameCube », sinon l'en-tête du disque (code magique GameCube 0xC2339F3D).</summary>
     internal static bool IsGameCubeFile(string path)
     {
@@ -213,7 +219,7 @@ public partial class MainWindow
         {
             if (e.Game != null) { Add(e.Game); continue; }
             var id = LocalId(e.Title + "|" + e.Console);
-            Add(new Game { Id = id, Name = e.Title, Slug = "loc-" + Math.Abs(id), Platforms = new List<string> { e.Console switch { "ps1" => "PlayStation", "ps2" => "PlayStation 2", "psp" => "PlayStation Portable", "snes" => "Super Nintendo", "n64" => "Nintendo 64", "x360" => "Xbox 360", _ => "Wii" } } });
+            Add(new Game { Id = id, Name = e.Title, Slug = "loc-" + Math.Abs(id), Platforms = new List<string> { e.Console == "wii" && IsGameCubeFile(e.Path) ? "GameCube" : e.Console switch { "ps1" => "PlayStation", "ps2" => "PlayStation 2", "psp" => "PlayStation Portable", "snes" => "Super Nintendo", "n64" => "Nintendo 64", "x360" => "Xbox 360", _ => "Wii" } } });
         }
         return res;
     }
@@ -410,18 +416,24 @@ public partial class MainWindow
                 {
                     if (e.Game != null) { games.Add(e.Game); continue; }
                     var id = LocalId(e.Title + "|" + def.Key);
-                    games.Add(new Game { Id = id, Name = e.Title, Slug = "loc-" + Math.Abs(id), Platforms = new List<string> { def.Key switch { "ps1" => "PlayStation", "ps2" => "PlayStation 2", "psp" => "PlayStation Portable", "snes" => "Super Nintendo", "n64" => "Nintendo 64", "x360" => "Xbox 360", _ => "Wii" } } });
+                    games.Add(new Game { Id = id, Name = e.Title, Slug = "loc-" + Math.Abs(id), Platforms = new List<string> { def.Key == "wii" && gcMode ? "GameCube" : def.Key switch { "ps1" => "PlayStation", "ps2" => "PlayStation 2", "psp" => "PlayStation Portable", "snes" => "Super Nintendo", "n64" => "Nintendo 64", "x360" => "Xbox 360", _ => "Wii" } } });
                 }
                 // dossier de ROM introuvable (disque débranché…) : on ne touche à rien
                 bool scanned = Emulators.RomRoot(cfg.RomRoot).Length > 0 || (cfg.RomDirs.TryGetValue(def.Key, out var rdir) && Directory.Exists(rdir));
                 if (!scanned) continue;
                 games = games.GroupBy(g => g.Id).Select(x => x.First()).ToList();
+                if (gcMode)          // GameCube : plateforme « GameCube » (et non « Wii »), y compris pour les fiches déjà enregistrées
+                {
+                    foreach (var gx in games) FixGcPlatform(gx);
+                    try { lock (lib.Lock) foreach (var gid in gcIds) if (lib.Games.TryGetValue(gid.ToString(), out var lgx)) FixGcPlatform(lgx); } catch { }
+                }
                 var c = colStore.Collections.FirstOrDefault(k => PlatformIcons.KeyOf(k.Name) == ckey);
                 if (c == null) { if (games.Count == 0) continue; c = NewCollection(cname); }
                 if (c != null)
                 {
                     var keep = games.Select(g => g.Id).ToHashSet(); var names = games.Select(g => NormName(g.Name)).ToHashSet();
                     if (!backedUp) { BackupUserData(); backedUp = true; }
+                    if (gcMode) foreach (var gcx in c.Games) if (gcIds.Contains(gcx.Id)) FixGcPlatform(gcx);
                     // seuls les jeux ajoutés par le scan sont retirés quand leur ROM disparaît : ceux que tu ajoutes à la main restent
                     var syncF = Path.Combine(Paths.Data, "emu_synced_" + ckey + ".txt");
                     HashSet<int> prev = null;
