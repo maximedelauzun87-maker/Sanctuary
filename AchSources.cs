@@ -452,6 +452,7 @@ public class AchSources
         if (System.Text.RegularExpressions.Regex.IsMatch(t, @"psp|portable")) return 41;
         if (System.Text.RegularExpressions.Regex.IsMatch(t, @"ps1|psx|playstation( ?1)?$|playstation$")) return 12;
         if (System.Text.RegularExpressions.Regex.IsMatch(t, @"snes|super nintendo|super famicom")) return 3;
+        if (System.Text.RegularExpressions.Regex.IsMatch(t, @"nintendo 64|\bn64\b")) return 2;
         if (System.Text.RegularExpressions.Regex.IsMatch(t, @"gamecube")) return 16;
         if (System.Text.RegularExpressions.Regex.IsMatch(t, @"wii(?!\s?u)")) return 19;
         return 0;

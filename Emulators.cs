@@ -37,6 +37,8 @@ public static class Emulators
             new[] { ".iso", ".cso", ".pbp" }, p => new[] { p, "--fullscreen" }),
         new("snes", "SNES", "Super Nintendo (Snes9x)", "19", new[] { "snes9x-x64.exe", "snes9x.exe", "bsnes.exe", "Mesen.exe", "higan.exe" },
             new[] { ".sfc", ".smc", ".fig", ".swc", ".zip" }, p => new[] { "-fullscreen", p }),
+        new("n64", "N64", "Nintendo 64 (RMG)", "4", new[] { "RMG.exe" },
+            new[] { ".z64", ".n64", ".v64" }, p => new[] { "-q", "-f", p }),
         new("wii", "Wii", "Wii (Dolphin)", "5", new[] { "Dolphin.exe" },
             new[] { ".wbfs", ".rvz", ".wad", ".wia", ".gcz", ".gcm", ".ciso", ".iso" }, p => MainWindow.IsGameCubeFile(p) ? new[] { "-b", "-C", "Dolphin.Display.Fullscreen=True", "-C", "GFX.Settings.AspectRatio=1", "-e", p } : new[] { "-b", "-C", "Dolphin.Display.Fullscreen=True", "-e", p }),      // -C : plein écran forcé pour cette partie (GameCube comme Wii)
     };
@@ -52,15 +54,17 @@ public static class Emulators
         var ext = System.IO.Path.GetExtension(low);
         if (Ps3Hint.IsMatch(low)) return null;
         if (ext is ".sfc" or ".smc" or ".fig" or ".swc") return "snes";
+        if (ext is ".z64" or ".n64" or ".v64") return "n64";
         if (ext is ".wbfs" or ".rvz" or ".wad" or ".wia" or ".gcz" or ".gcm" or ".ciso") return "wii";
         if (ext == ".pbp" || ext == ".cso") return Regex.IsMatch(low, @"ps2|playstation ?2") ? "ps2" : (Regex.IsMatch(low, @"ps1|psx|psone|playstation ?1") ? "ps1" : "psp");
         var dirs = System.IO.Path.GetDirectoryName(low) ?? "";
         bool H(string rx) => Regex.IsMatch(dirs, rx);
-        if (H(@"(^|[\\ _\-\.])(wii ?u|n64|nes|gba|ds|3ds)([\\ _\-\.]|$)")) return null;
+        if (H(@"(^|[\\ _\-\.])(wii ?u|nes|gba|ds|3ds)([\\ _\-\.]|$)")) return null;
         if (H(@"(^|[\\ _\-\.])(psp|playstation ?portable)([\\ _\-\.]|$)")) return "psp";
         if (H(@"(^|[\\ _\-\.])(ps2|playstation ?2)([\\ _\-\.]|$)")) return "ps2";
         if (H(@"(^|[\\ _\-\.])(ps1|psx|psone|ps ?one|playstation ?1|playstation)([\\ _\-\.]|$)")) return "ps1";
         if (H(@"(^|[\\ _\-\.])(snes|super ?nintendo|super ?famicom|sfc)([\\ _\-\.]|$)")) return "snes";
+        if (H(@"(^|[\\ _\-\.])(n64|nintendo ?64)([\\ _\-\.]|$)")) return "n64";
         if (H(@"(^|[\\ _\-\.])(wii|gamecube|game ?cube|gc|dolphin)([\\ _\-\.]|$)")) return "wii";
         return null;
     }
