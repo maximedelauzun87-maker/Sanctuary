@@ -21,7 +21,8 @@ public static class WiimotePad
     public static volatile string OverlayBtn = "home";
     public static event Action OverlayDown;          // levé à l'appui sur le bouton choisi (hors Accueil, qui a son propre événement)
     static bool ovBtnPrev, ovFired; static long ovSince;
-    static volatile int ovPadMask; static long ovPadTick;
+    static volatile int ovPadMask; static long ovPadTick; static byte lastFeedId;
+    public static volatile string OvDiag = "aucun rapport reçu";          // dernier rapport lu pendant un jeu (pour le Journal)
     /// <summary>Boutons de la Wiimote / du Nunchuk pour naviguer dans l'overlay (même pendant un jeu Dolphin, où la Wiimote est lue en lecture seule) : masque façon XInput (croix, A, B, + = Start, − = Back).</summary>
     public static bool TryGetOverlay(out int mask)
     {
@@ -47,7 +48,9 @@ public static class WiimotePad
                 if ((nb & 0x01) == 0) m |= BtnA; if ((nb & 0x02) == 0) m |= BtnB;
             }
         }
+        OvDiag = "rapport 0x" + buf[0].ToString("X2") + " · boutons " + b1.ToString("X2") + "/" + b2.ToString("X2") + (off >= 0 && n >= off + 6 ? " · extension " + buf[off] + "," + buf[off + 1] + " / " + buf[off + 5] : " · sans extension lisible");
         ovPadMask = m; Interlocked.Exchange(ref ovPadTick, Environment.TickCount64);
+        if (buf[0] != lastFeedId) { lastFeedId = buf[0]; Diag = "Wiimote pendant le jeu : rapport 0x" + buf[0].ToString("X2") + (off >= 0 ? " (extension lue à partir de l'octet " + off + ")" : " (sans extension : le stick du Nunchuk ne peut pas être lu)"); }          // diagnostic : visible dans le Journal
     }
     /// <summary>Bouton ou combinaison choisi pour l'overlay : appelé pour chaque rapport de boutons, même pendant un jeu (Dolphin pilote alors la Wiimote).</summary>
     static void OverlayTick(byte b1, byte b2)

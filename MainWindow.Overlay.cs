@@ -141,7 +141,7 @@ public partial class MainWindow
             if (down && !ovGuideWas)
             {
                 if (overlayWin != null) { overlayWin.Close(); eaten = true; }
-                else if ((bigWin == null || !bigWin.IsActive) && IsEmuMenuProc(OvForegroundName()))
+                else if ((bigWin == null || !bigWin.IsActive) && IsEmuProc(OvForegroundName()))          // émulateurs (PS1 à PS3, PSP, Wii, GameCube, SNES, N64) : pas d'overlay Sanctuary
                 {
                     // émulateur au premier plan : ni overlay Sanctuary ni Big Picture ; RPCS3 lit lui-même le bouton Guide (menu Home), les autres reçoivent la touche de leur menu
                     var vk = EmuMenuKey(OvForegroundName());
@@ -161,7 +161,8 @@ public partial class MainWindow
         if (overlayWin != null) return;
         Game g = null;
         try { lock (lib.Lock) g = lib.Games.Values.FirstOrDefault(x => livePlaying.Contains(x.Id)); } catch { }
-        if (g == null) { try { g = EmuPlayingGame(); } catch { } }          // jeu émulé lancé depuis Sanctuary (Wii, GameCube, SNES, N64…) : repéré par le suivi de session
+        if (g == null) { try { g = EmuPlayingGame(); } catch { } }
+        try { LogAdd("Overlay : jeu = " + (g?.Name ?? "aucun") + (g != null ? " · fiches de succès : " + AchGamesFor(g).Count(a => a.Total > 0) : "")); } catch { }          // jeu émulé lancé depuis Sanctuary (Wii, GameCube, SNES, N64…) : repéré par le suivi de session
 
         var cyan = Color.FromRgb(0x00, 0xF0, 0xFF);
         SolidColorBrush Br(Color c, byte a = 255) { var b = new SolidColorBrush(Color.FromArgb(a, c.R, c.G, c.B)); b.Freeze(); return b; }
@@ -280,6 +281,7 @@ tb.Text = string.IsNullOrWhiteSpace(txt)
             });
         }
         else achLoading.Text = g == null ? "Aucun jeu détecté." : "Aucune donnée de succès pour ce jeu.";
+        try { LogAdd("Overlay : jeu = " + (g?.Name ?? "aucun") + " · fiches de succès trouvées = " + hits.Count + " · Wiimote : " + WiimotePad.OvDiag); } catch { }          // aide au diagnostic : jeu repéré, succès et dernier rapport de la Wiimote
 
         // ── page « Temps de jeu »
         var timePage = new StackPanel();
@@ -674,7 +676,6 @@ tb.Text = string.IsNullOrWhiteSpace(txt)
             overlayWin = null; OvResumeEmu();          // le jeu reprend
         };
         overlayWin = w;
-        OvPauseEmu();          // jeu émulé : en pause tant que l'overlay est ouvert
         w.Opacity = 0; w.Show();
         var fade = new System.Windows.Media.Animation.DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(180));          // apparition en fondu
         fade.Completed += (_, _) => { w.BeginAnimation(UIElement.OpacityProperty, null); w.Opacity = 1; };          // l'animation lâche l'opacité (la capture d'écran la modifie)
@@ -735,6 +736,17 @@ tb.Text = string.IsNullOrWhiteSpace(txt)
             found ??= EmuDetectedGames().FirstOrDefault(x => x.Id == id);
             if (found != null) return found;
         }
+        try          // titre de la fenêtre de l'émulateur (Dolphin : « … | Donkey Kong Country Returns (SF8E01) ») : fonctionne aussi pour un jeu lancé hors de Sanctuary
+        {
+            var titles = QuitTargets().Select(q => { try { return NormName(q.MainWindowTitle ?? ""); } catch { return ""; } }).Where(t => t.Length > 0).ToList();
+            if (titles.Count > 0)
+            {
+                var best = EmuDetectedGames().Where(x => NormName(x.Name).Length >= 4 && titles.Any(t => t.Contains(NormName(x.Name)))).OrderByDescending(x => NormName(x.Name).Length).FirstOrDefault();
+                if (best != null) return best;
+            }
+        }
+        catch { }
+        if (lastEmuGame != null && QuitTargets().Length > 0) return lastEmuGame;          // l'émulateur tourne : c'est le dernier jeu lancé depuis Sanctuary
         return null;
     }
 

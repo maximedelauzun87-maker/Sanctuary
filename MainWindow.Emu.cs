@@ -111,6 +111,7 @@ public partial class MainWindow
         var def = Emulators.Of(entry.Console);
         if (!File.Exists(entry.Path)) return "ROM introuvable : " + entry.Path;
         var exe = EmuExeFor(entry.Console);
+        lastEmuGame = g; lastEmuGameAt = DateTime.Now;          // dernier jeu émulé lancé depuis Sanctuary (l'overlay s'en sert)
         if (exe == null)
         {
             // pas d'émulateur : on le télécharge, puis on lance le jeu
@@ -183,6 +184,7 @@ public partial class MainWindow
     }
 
     /// <summary>Console d'un jeu d'émulation détecté : ps1, ps2, psp, snes, wii, gc (GameCube) ou ps3 (RPCS3) ; null sinon.</summary>
+    Game lastEmuGame; DateTime lastEmuGameAt;
     internal string EmuConsoleOf(Game g)
     {
         var e = EmuEntryOf(g); if (e != null) return e.Console == "wii" && IsGameCubeFile(e.Path) ? "gc" : e.Console;      // Dolphin : les jeux GameCube ont leur propre console
