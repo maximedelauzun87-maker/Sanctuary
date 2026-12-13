@@ -290,6 +290,17 @@ public class EditMetaWindow : Window
         {
             var wm = await MetaSources.ResolveAsync(main.Igdb.Http, w.Picked, main.Cfg.RawgKey);
             if (wm == null) { status.Text = "Fiche introuvable pour ce résultat."; return; }
+            if (string.IsNullOrWhiteSpace(wm.Description))          // la fiche choisie n'a pas de description : on la cherche ailleurs (Steam, RAWG, Wikipédia)
+            {
+                try
+                {
+                    status.Text = "Recherche de la description…";
+                    MetaSources.Forget(w.Picked.Title);
+                    var alt = await MetaSources.FetchAsync(main.Igdb.Http, new Game { Id = game.Id, Name = w.Picked.Title, SteamApp = w.Picked.SteamApp > 0 ? w.Picked.SteamApp : game.SteamApp }, main.LogAdd, main.Cfg.IgdbId, main.Cfg.IgdbSecret);
+                    if (alt != null && !string.IsNullOrWhiteSpace(alt.Description)) { wm.Description = alt.Description; wm.English = alt.English; }
+                }
+                catch { }
+            }
             await Apply(wm, w.Picked);
         }
         catch (Exception ex) { status.Text = "Erreur : " + ex.Message; }
