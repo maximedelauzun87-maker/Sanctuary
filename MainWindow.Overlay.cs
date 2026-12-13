@@ -135,7 +135,7 @@ public partial class MainWindow
         try
         {
             bool down = false;
-            for (uint u = 0; u < 4 && !down; u++) { if (PadIsolation.Active && u != PadIsolation.PhysicalSlot) continue; down = PadGuide(u); }
+            for (uint u = 0; u < 4 && !down; u++) { down = PadGuide(u); }
             if (!down && ShieldBridge.GuideDown) down = true;      // SHIELD lue directement
             bool eaten = false;
             if (down && !ovGuideWas)
@@ -164,6 +164,7 @@ public partial class MainWindow
         if (g == null) { try { g = EmuPlayingGame(); } catch { } }
         try { LogAdd("Overlay : jeu = " + (g?.Name ?? "aucun") + (g != null ? " · fiches de succès : " + AchGamesFor(g).Count(a => a.Total > 0) : "")); } catch { }          // jeu émulé lancé depuis Sanctuary (Wii, GameCube, SNES, N64…) : repéré par le suivi de session
 
+        if (cfg.OverlayPause) { try { OvPauseGame(g); } catch { } }          // jeu PC : gelé pendant l'overlay (la manette ne le fait plus bouger) ; repris à la fermeture
         var cyan = Color.FromRgb(0x00, 0xF0, 0xFF);
         SolidColorBrush Br(Color c, byte a = 255) { var b = new SolidColorBrush(Color.FromArgb(a, c.R, c.G, c.B)); b.Freeze(); return b; }
         void Key(byte vk) { keybd_event(vk, 0, 0, UIntPtr.Zero); keybd_event(vk, 0, 2, UIntPtr.Zero); }
@@ -531,7 +532,7 @@ tb.Text = string.IsNullOrWhiteSpace(txt)
 
         // manette branchée : elle seule pilote l'overlay (curseur caché et figé, souris ignorée)
         bool anyPad = false;
-        for (uint u = 0; u < 4 && !anyPad; u++) { if (PadIsolation.Active && u != PadIsolation.PhysicalSlot) continue; try { anyPad = XInputState(u, out _) == 0; } catch { } }
+        for (uint u = 0; u < 4 && !anyPad; u++) { try { anyPad = XInputState(u, out _) == 0; } catch { } }
         if (!anyPad && ShieldBridge.Active) anyPad = true;          // SHIELD lue directement
         if (anyPad)
         {
@@ -598,7 +599,7 @@ tb.Text = string.IsNullOrWhiteSpace(txt)
                 int m = 0, ry = 0; bool found = false;
                 for (uint u = 0; u < 4 && !found; u++)
                 {
-                    if (PadIsolation.Active && u != PadIsolation.PhysicalSlot) continue;          // la manette virtuelle (neutre) est ignorée
+                             // la manette virtuelle (neutre) est ignorée
                     if (XInputState(u, out var st) != 0) continue;
                     found = true;
                     m = st.Buttons; ry = st.RY;
@@ -723,6 +724,56 @@ tb.Text = string.IsNullOrWhiteSpace(txt)
         foreach (var id in ovPaused.ToList())
             try { using var p = Process.GetProcessById(id); NtResumeProcess(p.Handle); } catch { }
         ovPaused.Clear();
+        try { File.Delete(OvPausedFile); } catch { }
+    }
+
+    static string OvPausedFile => Path.Combine(Paths.Data, "ov_paused.txt");
+
+    /// <summary>Met le jeu PC en pause pendant l'overlay : processus du jeu connu (exécutable), sinon fenêtre au premier plan. Les émulateurs, le bureau et les navigateurs ne sont jamais gelés.</summary>
+    void OvPauseGame(Game g)
+    {
+        var targets = new List<Process>();
+        try { var exe = g != null ? LiveExeOf(g) : ""; if (!string.IsNullOrEmpty(exe)) targets.AddRange(Process.GetProcessesByName(exe)); } catch { }
+        if (targets.Count == 0)
+        {
+            try
+            {
+                var fg = GetForegroundWindow();
+                if (fg != IntPtr.Zero) { GetWindowThreadProcessId(fg, out var fpid); if (fpid != (uint)Environment.ProcessId) targets.Add(Process.GetProcessById((int)fpid)); }
+            }
+            catch { }
+        }
+        var skip = new[] { "explorer", "chrome", "msedge", "firefox", "brave", "opera", "vlc", "applicationframehost", "shellexperiencehost", "searchhost", "startmenuexperiencehost", "textinputhost", "lockapp", "dwm", "csrss", "winlogon", "steam", "steamwebhelper", "epicgameslauncher", "galaxyclient", "ubisoftconnect", "eadesktop", "origin" };
+        var lines = new List<string>();
+        foreach (var p in targets)
+        {
+            try
+            {
+                var n = p.ProcessName.ToLowerInvariant();
+                if (p.Id == Environment.ProcessId || skip.Contains(n) || IsEmuProc(n)) continue;
+                if (ovPaused.Contains(p.Id)) continue;
+                if (NtSuspendProcess(p.Handle) == 0) { ovPaused.Add(p.Id); lines.Add(p.Id + "|" + n); LogAdd("Overlay : " + n + " en pause"); }
+            }
+            catch (Exception ex) { LogAdd("Overlay : pause impossible (" + ex.Message + ") — jeu lancé en administrateur ?"); }
+        }
+        try { if (lines.Count > 0) File.WriteAllLines(OvPausedFile, lines); } catch { }          // si Sanctuary plante, le jeu est repris au prochain démarrage
+    }
+
+    /// <summary>Au démarrage : reprend un jeu resté gelé par un overlay interrompu (plantage de Sanctuary).</summary>
+    void OvRecoverPaused()
+    {
+        try
+        {
+            if (!File.Exists(OvPausedFile)) return;
+            foreach (var ln in File.ReadAllLines(OvPausedFile))
+            {
+                var parts = ln.Split('|');
+                if (parts.Length != 2 || !int.TryParse(parts[0], out var id)) continue;
+                try { using var p = Process.GetProcessById(id); if (p.ProcessName.ToLowerInvariant() == parts[1]) NtResumeProcess(p.Handle); } catch { }
+            }
+            File.Delete(OvPausedFile);
+        }
+        catch { }
     }
 
     /// <summary>Jeu émulé en cours (lancé depuis Sanctuary) : le suivi de session le connaît même quand aucun exécutable n'est repérable.</summary>
@@ -803,31 +854,19 @@ tb.Text = string.IsNullOrWhiteSpace(txt)
         catch (Exception ex) { status.Text = "⚠ " + label + " : " + ex.Message; }
     }
 
-    /// <summary>Paramètres > Overlay : isolation de la manette (le jeu ne reçoit plus la manette pendant l'overlay).</summary>
+    /// <summary>Paramètres > Overlay : pause du jeu pendant l'overlay, pilote ViGEmBus (SHIELD) et diagnostic SHIELD.</summary>
     void BuildOverlayPage()
     {
         var p = OverlayPanel; p.Children.Clear();
         var hint = TryFindResource("Hint") as Style; var muted = TryFindResource("MutedBrush") as Brush;
-        p.Children.Add(new TextBlock { Style = hint, TextWrapping = TextWrapping.Wrap, Text = "Isolation de la manette (avancé) : pendant l'overlay, le jeu ne reçoit plus la manette, tu navigues sans bouger ton personnage. Sanctuary cache ta vraie manette aux jeux (HidHide) et leur transmet une manette Xbox virtuelle (ViGEmBus). Il faut installer ces deux pilotes ; une autorisation administrateur est demandée à l'activation." });
+        var pauseChk = new CheckBox { Content = "Mettre le jeu en pause pendant l'overlay", IsChecked = cfg.OverlayPause, Margin = new Thickness(0, 0, 0, 4) };
+        pauseChk.Click += (_, _) => { cfg.OverlayPause = pauseChk.IsChecked == true; cfg.Save(); };
+        p.Children.Add(pauseChk);
+        p.Children.Add(new TextBlock { Style = hint, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 14), Text = "Le jeu PC est gelé tant que l'overlay est ouvert : tu navigues à la manette sans qu'elle fasse bouger ton personnage, et il reprend à la fermeture. Évite-le en ligne : un jeu gelé trop longtemps peut te déconnecter. Les émulateurs ne sont jamais gelés." });
         var status = new TextBlock { Foreground = muted, Margin = new Thickness(0, 8, 0, 8), TextWrapping = TextWrapping.Wrap };
-        status.Text = PadIsolation.Active ? "✔ Isolation active." : (PadIsolation.Missing() is string mm ? "⚠ " + mm : "Isolation inactive.");
-        var chk = new CheckBox { Content = "Isoler la manette pendant l'overlay", IsChecked = cfg.PadIsolation, Margin = new Thickness(0, 6, 0, 0) };
-        chk.Click += async (_, _) =>
-        {
-            cfg.PadIsolation = chk.IsChecked == true; cfg.Save();
-            status.Text = cfg.PadIsolation ? "Activation en cours… (une demande d'autorisation administrateur peut s'afficher)" : "Désactivation en cours…";
-            var r = cfg.PadIsolation ? await PadIsolation.EnableAsync(() => overlayWin != null) : await PadIsolation.DisableAsync();
-            if (cfg.PadIsolation && !r.Ok) { cfg.PadIsolation = false; cfg.Save(); chk.IsChecked = false; }
-            status.Text = (r.Ok ? "✔ " : "⚠ ") + r.Message;
-        };
-        p.Children.Add(chk);
-        var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 8, 0, 0) };
-        var b1 = new Button { Content = "⬇  ViGEmBus", Padding = new Thickness(12, 6, 12, 6), Margin = new Thickness(0, 0, 8, 0) }; b1.Click += async (_, _) => { b1.IsEnabled = false; await InstallDriverAsync("nefarius/ViGEmBus", "ViGEmBus", status); b1.IsEnabled = true; status.Text = PadIsolation.Missing() is string m1 ? "⚠ " + m1 : "✔ ViGEmBus et HidHide sont installés."; };
-        var b2 = new Button { Content = "⬇  HidHide", Padding = new Thickness(12, 6, 12, 6), Margin = new Thickness(0, 0, 8, 0) }; b2.Click += async (_, _) => { b2.IsEnabled = false; await InstallDriverAsync("nefarius/HidHide", "HidHide", status); b2.IsEnabled = true; status.Text = PadIsolation.Missing() is string m2 ? "⚠ " + m2 : "✔ ViGEmBus et HidHide sont installés."; };
-        var b3 = new Button { Content = "🛠  Réafficher la manette (réparer)", Padding = new Thickness(12, 6, 12, 6) };
-        b3.Click += async (_, _) => { cfg.PadIsolation = false; cfg.Save(); chk.IsChecked = false; status.Text = "Réparation en cours…"; var r = await PadIsolation.DisableAsync(); status.Text = (r.Ok ? "✔ " : "⚠ ") + r.Message; };
-        row.Children.Add(b1); row.Children.Add(b2); row.Children.Add(b3);
-        p.Children.Add(row); p.Children.Add(status);
+        status.Text = "ViGEmBus (nécessaire pour la manette NVIDIA SHIELD) : " + (ShieldBridge.BusInstalled() ? "installé." : "non installé.");
+        var b1 = new Button { Content = "⬇  ViGEmBus", Padding = new Thickness(12, 6, 12, 6), HorizontalAlignment = HorizontalAlignment.Left }; b1.Click += async (_, _) => { b1.IsEnabled = false; await InstallDriverAsync("nefarius/ViGEmBus", "ViGEmBus", status); b1.IsEnabled = true; status.Text = "ViGEmBus : " + (ShieldBridge.BusInstalled() ? "installé ✔ (redémarre le PC si besoin)." : "non installé."); };
+        p.Children.Add(b1); p.Children.Add(status);
         // diagnostic manette NVIDIA SHIELD
         var sh = new TextBlock { Foreground = muted, Margin = new Thickness(0, 10, 0, 0), TextWrapping = TextWrapping.Wrap, FontFamily = new FontFamily("Consolas"), FontSize = 12 };
         void ShRefresh()

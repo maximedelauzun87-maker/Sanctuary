@@ -319,6 +319,7 @@ public class Config
     [JsonPropertyName("run_bg")] public bool RunInBackground { get; set; } = true;
     [JsonPropertyName("wiimote_overlay")] public string WiimoteOverlay { get; set; } = "1+2";          // bouton de la Wiimote qui ouvre l'overlay pendant un jeu : 1, 2, plus, minus (Accueil reste au jeu : menu Wii)
     [JsonPropertyName("pad_windows")] public bool PadWindows { get; set; }                     // la manette pilote la souris dans tout Windows (hors jeux plein écran)
+    [JsonPropertyName("ov_pause")] public bool OverlayPause { get; set; } = true;                       // jeu PC mis en pause (processus gelé) pendant l'overlay
     [JsonPropertyName("ov_iso")] public bool PadIsolation { get; set; }                       // isolation de la manette pendant l'overlay (ViGEmBus + HidHide)
     [JsonPropertyName("autostart")] public bool AutoStartWindows { get; set; } = true;
     [JsonPropertyName("autostart_init")] public bool AutoStartInit { get; set; }

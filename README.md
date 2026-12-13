@@ -50,7 +50,7 @@ Les outils sont dans le dossier `outils` (à côté de l'exe ou `C:\Sanctuary\ou
 
 Page **🏆 Succès** : progression de tous vos jeux (Steam, PlayStation, Xbox, Epic via Legendary, GOG, RetroAchievements, trophées PS3 de RPCS3…), filtres par plateforme, tris, badge ⭐ 100 %.
 
-Pendant une partie, l'**overlay** liste les succès ; **Ⓐ** sur un succès affiche son **astuce en français** (guide PSTHC pour PlayStation, TrueAchievements pour Xbox, TrueSteamAchievements pour Steam…), uniquement pour le succès choisi ; **Ⓑ** ferme l'astuce. Les pages sont lues par un navigateur intégré (WebView2) caché.
+Pendant une partie, l'**overlay** liste les succès ; **Ⓐ** sur un succès affiche son **astuce en français** (guide PSTHC pour PlayStation, TrueAchievements pour Xbox, TrueSteamAchievements pour Steam…), uniquement pour le succès choisi ; **Ⓑ** ferme l'astuce. Les pages sont lues par un navigateur intégré (WebView2) caché. Pour un jeu PC, le **jeu est mis en pause** tant que l'overlay est ouvert (option dans Paramètres > Overlay), ce qui évite d'isoler la manette ; il reprend à la fermeture.
 
 ## RPCS3
 
