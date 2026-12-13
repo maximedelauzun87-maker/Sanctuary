@@ -1368,7 +1368,6 @@ public partial class MainWindow : Window
             games = ranked;
         }
         var list = games.ToList();
-        if (libGroup == "any" && filter.RankBy == 0) list = list.Where(IsPcG).Concat(list.Where(g => !IsPcG(g))).ToList();   // jeux PC jouables d'abord, consoles (référence) ensuite
         if (filter.RankBy > 0) sort = filter.RankBy == 1 ? 2 : 3;      // numéros #1, #2… affichés
 
         // numéro de classement affiché sur la jaquette pour les deux classements

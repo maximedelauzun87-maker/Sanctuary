@@ -50,6 +50,32 @@ public partial class MainWindow
         catch (Exception ex) { LogAdd("Dolphin : réglage automatique des manettes impossible (" + ex.Message + ")"); }
     }
 
+    /// <summary>Avant de lancer Dolphin : jeu GameCube = format 16:9 forcé dans GFX.ini (la valeur d'origine est gardée puis remise pour les jeux Wii). Marche même si la ligne de commande -C n'est pas prise en compte.</summary>
+    void PrepareDolphinGfx(string exe, bool gc)
+    {
+        try
+        {
+            var dir = Path.GetDirectoryName(exe);
+            bool portable = File.Exists(Path.Combine(dir, "portable.txt")) || Directory.Exists(Path.Combine(dir, "User"));
+            var cfgDir = portable ? Path.Combine(dir, "User", "Config") : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Dolphin Emulator", "Config");
+            var gfx = Path.Combine(cfgDir, "GFX.ini"); var marker = Path.Combine(cfgDir, "sanctuary_aspect.txt");
+            if (!gc && !File.Exists(marker)) return;
+            Directory.CreateDirectory(cfgDir);
+            var t = File.Exists(gfx) ? File.ReadAllText(gfx) : "";
+            var rx = new Regex(@"^AspectRatio\s*=\s*(\d+)\s*$", RegexOptions.Multiline);
+            var m = rx.Match(t);
+            string want;
+            if (gc) { if (!File.Exists(marker)) File.WriteAllText(marker, m.Success ? m.Groups[1].Value : "0"); want = "1"; }
+            else { want = File.ReadAllText(marker).Trim(); if (want.Length == 0) want = "0"; File.Delete(marker); }
+            var line = "AspectRatio = " + want;
+            if (m.Success) t = rx.Replace(t, line, 1);
+            else if (Regex.IsMatch(t, @"^\[Settings\]", RegexOptions.Multiline)) t = Regex.Replace(t, @"^\[Settings\]\r?\n", "[Settings]\n" + line + "\n", RegexOptions.Multiline);
+            else t += (t.Length > 0 && !t.EndsWith("\n") ? "\n" : "") + "[Settings]\n" + line + "\n";
+            File.WriteAllText(gfx, t);
+        }
+        catch (Exception ex) { LogAdd("Dolphin : réglage du format d'image impossible (" + ex.Message + ")"); }
+    }
+
     static string DolphinGcBlock(int slot, uint xi) =>
         $"[GCPad{slot}]\nDevice = XInput/{xi}/Gamepad\n" +
         "Buttons/A = `Button A`\nButtons/B = `Button X`\nButtons/X = `Button B`\nButtons/Y = `Button Y`\nButtons/Z = `Shoulder R`\nButtons/Start = Start\n" +
