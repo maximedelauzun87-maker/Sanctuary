@@ -179,7 +179,7 @@ public partial class MainWindow
         {
             ColList.Children.Add(SectionHeader("🕹", "ÉMULATION", emuCols.Sum(x => x.C.Games.Count), emuCols.Count));
             foreach (var x in emuCols.OrderBy(x => x.C.Name, StringComparer.CurrentCultureIgnoreCase))
-                ColList.Children.Add(ColEntry("c:" + x.C.Slug, x.C.Shown, x.C.Games.Count, x.C.Shown is "Snes9x" or "RMG" ? x.C.Shown : x.C.Shown == "Dolphin GameCube" ? "Dolphin" : x.C.Name));
+                ColList.Children.Add(ColEntry("c:" + x.C.Slug, x.C.Shown, x.C.Games.Count, x.C.Shown is "Snes9x" or "RMG" ? x.C.Shown : x.C.Shown == "Dolphin GameCube" ? "GameCube" : x.C.Name));
         }
     }
 

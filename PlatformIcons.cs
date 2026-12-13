@@ -130,7 +130,7 @@ public static class PlatformIcons
         if (key == "xboxpc") return Create("Xbox", size, fill);          // Xbox PC : le logo Xbox
         if (key == "ra") return RaLogo(size, fill);
         if (key == "rpcs3") return Rpcs3Logo(size, fill);
-        if (key == "duckstation" || key == "dolphin" || key == "snes9x" || key == "rmg")          // logo (canard / dauphin) embarqué dans l'application : plus de pastille « DS » hors ligne
+        if (key == "duckstation" || key == "dolphin" || key == "snes9x" || key == "rmg" || key == "gc")          // logo (canard / dauphin) embarqué dans l'application : plus de pastille « DS » hors ligne
         {
             try
             {

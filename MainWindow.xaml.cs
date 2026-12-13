@@ -1298,7 +1298,7 @@ public partial class MainWindow : Window
         {
             var shown = c.Shown; bool on = curPlatName == shown;
             var row = new StackPanel { Orientation = Orientation.Horizontal };
-            var logo = PlatformIcons.Create(PlatformIcons.KeyOf(c.Name) == "wii" ? "Dolphin" : EmuChipName(c.Name) is "Snes9x" or "RMG" ? EmuChipName(c.Name) : EmuChipName(c.Name) == "Dolphin GameCube" ? "Dolphin" : c.Name, 16, Res("TextBrush")); logo.Margin = new Thickness(0, 0, 6, 0);
+            var logo = PlatformIcons.Create(PlatformIcons.KeyOf(c.Name) == "wii" ? "Dolphin" : EmuChipName(c.Name) is "Snes9x" or "RMG" ? EmuChipName(c.Name) : EmuChipName(c.Name) == "Dolphin GameCube" ? "GameCube" : c.Name, 16, Res("TextBrush")); logo.Margin = new Thickness(0, 0, 6, 0);
             row.Children.Add(logo);
             row.Children.Add(new TextBlock { Text = $"{EmuChipName(shown)}  {c.Games.Count}", FontSize = 12, FontWeight = FontWeights.SemiBold, Foreground = Res("TextBrush"), VerticalAlignment = VerticalAlignment.Center });
             var t = new Border { CornerRadius = new CornerRadius(8), Padding = new Thickness(10, 4, 12, 4), Margin = new Thickness(0, 0, 8, 6), Cursor = Cursors.Hand, Child = row,
