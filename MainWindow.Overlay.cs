@@ -96,6 +96,8 @@ public partial class MainWindow
     }
 
     static bool IsEmuProc(string n) => !string.IsNullOrEmpty(n) && EmuProcs.Any(e => n.Contains(e));
+    static readonly string[] EmuMenuProcs = { "rpcs3", "duckstation", "pcsx2", "ppsspp" };          // émulateurs qui ont leur propre menu (bouton Guide / Échap) : PS1, PS2, PS3, PSP
+    static bool IsEmuMenuProc(string n) => !string.IsNullOrEmpty(n) && EmuMenuProcs.Any(e => n.Contains(e));          // Dolphin (Wii, GameCube), Snes9x, RMG (N64) : overlay Sanctuary
 
     /// <summary>Nom du processus de la fenêtre au premier plan (minuscules), « » si inconnu ou si c'est Sanctuary.</summary>
     static string OvForegroundName()
@@ -139,7 +141,7 @@ public partial class MainWindow
             if (down && !ovGuideWas)
             {
                 if (overlayWin != null) { overlayWin.Close(); eaten = true; }
-                else if ((bigWin == null || !bigWin.IsActive) && IsEmuProc(OvForegroundName()))
+                else if ((bigWin == null || !bigWin.IsActive) && IsEmuMenuProc(OvForegroundName()))
                 {
                     // émulateur au premier plan : ni overlay Sanctuary ni Big Picture ; RPCS3 lit lui-même le bouton Guide (menu Home), les autres reçoivent la touche de leur menu
                     var vk = EmuMenuKey(OvForegroundName());
@@ -706,6 +708,7 @@ tb.Text = string.IsNullOrWhiteSpace(txt)
             foreach (var p in Process.GetProcesses())
                 try { if (p.MainWindowHandle != IntPtr.Zero && (p.MainModule?.FileName ?? "").IndexOf(@"\steamapps\common\", StringComparison.OrdinalIgnoreCase) >= 0) procs.Add(p); } catch { }
         }
+        if (procs.Count == 0) { try { procs.AddRange(QuitTargets()); } catch { } }          // jeu émulé (Dolphin, Snes9x, RMG…) : on ferme l'émulateur
         if (procs.Count == 0) { SetStatus("Overlay : processus du jeu introuvable."); return; }
         foreach (var p in procs)
             try { if (!p.CloseMainWindow() || !p.WaitForExit(4000)) p.Kill(); } catch { }

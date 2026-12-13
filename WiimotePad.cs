@@ -17,6 +17,10 @@ public static class WiimotePad
     public static volatile string Diag = "";
     /// <summary>Levé dès l'appui sur Accueil (sur le fil de lecture) : un appui très court n'est plus manqué.</summary>
     public static event Action HomeDown;
+    /// <summary>Bouton qui ouvre l'overlay pendant un jeu : home, 1, 2, plus, minus (réglé dans Paramètres).</summary>
+    public static volatile string OverlayBtn = "home";
+    public static event Action OverlayDown;          // levé à l'appui sur le bouton choisi (hors Accueil, qui a son propre événement)
+    static bool ovBtnPrev;
     static volatile bool nunchuk, zHeld, wiiA;
     static volatile int deskBtns, stickRx = 128, stickRy = 128;
     /// <summary>Pour piloter la souris de Windows : boutons sans la croix fictive du stick, et stick du Nunchuk analogique (±32767 façon XInput).</summary>
@@ -214,7 +218,8 @@ public static class WiimotePad
                         if (sy > 186) m |= Up; else if (sy < 70) m |= Down;
                     }
                     else { deskBtns = m; stickRx = stickRy = 128; }
-                    zHeld = z; buttons = m; { bool hNow = (b2 & 0x80) != 0; if (hNow && !home) { try { HomeDown?.Invoke(); } catch { } } home = hNow; }
+                    zHeld = z; buttons = m; { bool ovNow = OverlayBtn switch { "1" => (b2 & 0x02) != 0, "2" => (b2 & 0x01) != 0, "plus" => (b1 & 0x10) != 0, "minus" => (b2 & 0x10) != 0, _ => false }; if (ovNow && !ovBtnPrev) { try { OverlayDown?.Invoke(); } catch { } } ovBtnPrev = ovNow; }
+                    { bool hNow = (b2 & 0x80) != 0; if (hNow && !home) { try { HomeDown?.Invoke(); } catch { } } home = hNow; }
                     if (buf[0] == 0x37 && n >= 16)          // IR basic : 2 points par 5 octets (x, y sur 10 bits)
                     {
                         double px = 0, py = 0; int cnt = 0;

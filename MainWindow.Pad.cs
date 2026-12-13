@@ -39,8 +39,11 @@ public partial class MainWindow
         shareTimer.Tick += (_, _) => PollShare();
         shareTimer.Start();
         WiimotePad.QuitCombo += () => Dispatcher.BeginInvoke(new Action(WiimoteQuitGame));
-        WiimotePad.HomeDown += () => Dispatcher.BeginInvoke(new Action(() => { logs.Add("Wiimote : Accueil → Big Picture"); ToggleBigPicture(); }));      // bouton Accueil de la Wiimote : ouvre / ferme le Big Picture
+        WiimotePad.OverlayBtn = cfg.WiimoteOverlay ?? "home";
+        WiimotePad.OverlayDown += () => Dispatcher.BeginInvoke(new Action(WiimoteOverlay));          // bouton choisi dans Paramètres : overlay pendant un jeu émulé
+        WiimotePad.HomeDown += () => Dispatcher.BeginInvoke(new Action(() => { if ((cfg.WiimoteOverlay ?? "home") == "home" && DolphinRunning()) { WiimoteOverlay(); return; } logs.Add("Wiimote : Accueil → Big Picture"); ToggleBigPicture(); }));      // bouton Accueil de la Wiimote : ouvre / ferme le Big Picture
         try { PadWinCheck.IsChecked = cfg.PadWindows; } catch { }
+        try { foreach (System.Windows.Controls.ComboBoxItem it in WiimoteOverlayBox.Items) if ((string)it.Tag == (cfg.WiimoteOverlay ?? "home")) WiimoteOverlayBox.SelectedItem = it; } catch { }
         ShieldBridge.StartRaw();
         _ = MusicDir;          // crée le dossier « Musique »                              // bouton NVIDIA (appareil HID secondaire de la SHIELD)
         InitPadMouse();
@@ -146,6 +149,14 @@ public partial class MainWindow
     int ActivePadMask() => Rpcs3Running() ? (cfg.Ps3PadMask != 0 ? cfg.Ps3PadMask : 0x380) : cfg.PadMask;   // défaut : LB + RB + R3
 
     /// <summary>+ et − maintenus 1,5 s sur la Wiimote pendant un jeu Wii : ferme Dolphin tout de suite, sans la question « arrêter l'émulation ? ».</summary>
+    void WiimoteOverlay()
+    {
+        try { if (overlayWin != null) { overlayWin.Close(); return; } if (!DolphinRunning()) return; logs.Add("Wiimote : bouton → overlay"); ShowOverlay(); } catch { }
+    }
+    void WiimoteOverlayBox_Changed(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
+    {
+        if (WiimoteOverlayBox.SelectedItem is System.Windows.Controls.ComboBoxItem it && it.Tag is string t) { cfg.WiimoteOverlay = t; cfg.Save(); WiimotePad.OverlayBtn = t; }
+    }
     void WiimoteQuitGame() => QuitDolphin("Wiimote : + et − maintenus");
 
     long dolphinChk, quitSince; bool dolphinRun;

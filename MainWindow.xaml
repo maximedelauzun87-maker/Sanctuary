@@ -899,6 +899,19 @@
                 <CheckBox x:Name="PadWinCheck" Content="Utiliser la manette comme souris sur le bureau" Margin="0,4,0,2" Click="PadWinCheck_Click" ToolTip="Actif sur le bureau et dans les programmes, jamais pendant un jeu en plein écran ni pendant un jeu lancé depuis Sanctuary"/>
                 <TextBlock Style="{StaticResource Hint}" Margin="22,0,0,6" TextWrapping="Wrap" Text="Stick gauche = souris · A = clic · X = clic droit · stick droit = molette. Jamais pendant un jeu."/>
                 <Separator Margin="0,8,0,14" Opacity="0.35"/>
+                <TextBlock Text="Wiimote" Style="{StaticResource SubTitle}" Margin="0,0,0,2"/>
+                <StackPanel Orientation="Horizontal" Margin="0,4,0,2">
+                    <TextBlock Text="Bouton qui ouvre l'overlay pendant un jeu :" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                    <ComboBox x:Name="WiimoteOverlayBox" MinWidth="130" SelectionChanged="WiimoteOverlayBox_Changed">
+                        <ComboBoxItem Content="Accueil (Home)" Tag="home"/>
+                        <ComboBoxItem Content="Bouton 1" Tag="1"/>
+                        <ComboBoxItem Content="Bouton 2" Tag="2"/>
+                        <ComboBoxItem Content="Bouton +" Tag="plus"/>
+                        <ComboBoxItem Content="Bouton −" Tag="minus"/>
+                    </ComboBox>
+                </StackPanel>
+                <TextBlock Style="{StaticResource Hint}" Margin="0,0,0,6" TextWrapping="Wrap" Text="Sans jeu émulé en cours, Accueil ouvre le Big Picture. + et − ensemble (maintenus) quittent toujours le jeu."/>
+                <Separator Margin="0,8,0,14" Opacity="0.35"/>
                 <TextBlock Text="Manette PlayStation (DS4Windows)" Style="{StaticResource SubTitle}" Margin="0,0,0,2"/>
                 <TextBlock Style="{StaticResource Hint}" Margin="0,0,0,8" TextWrapping="Wrap" Text="DS4Windows fait passer une DS4 ou une DualSense pour une manette Xbox : elle marche alors partout (Big Picture, RPCS3, jeux). Sanctuary le télécharge et le lance pour toi."/>
                 <WrapPanel Margin="0,0,0,4">
