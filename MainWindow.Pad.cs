@@ -39,7 +39,7 @@ public partial class MainWindow
         shareTimer.Tick += (_, _) => PollShare();
         shareTimer.Start();
         WiimotePad.QuitCombo += () => Dispatcher.BeginInvoke(new Action(WiimoteQuitGame));
-        if (cfg.WiimoteOverlay is null or "home" or "") cfg.WiimoteOverlay = "minus";          // Accueil appartient au jeu (menu Wii de Dolphin)
+        if (cfg.WiimoteOverlay is null or "home" or "") cfg.WiimoteOverlay = "1+2";          // Accueil appartient au jeu (menu Wii de Dolphin)
         WiimotePad.OverlayBtn = cfg.WiimoteOverlay;
         WiimotePad.OverlayDown += () => Dispatcher.BeginInvoke(new Action(WiimoteOverlay));          // bouton choisi dans Paramètres : overlay pendant un jeu émulé
         WiimotePad.HomeDown += () => Dispatcher.BeginInvoke(new Action(() => { if (DolphinRunning()) return; logs.Add("Wiimote : Accueil → Big Picture"); ToggleBigPicture(); }));      // bouton Accueil de la Wiimote : ouvre / ferme le Big Picture
