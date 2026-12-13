@@ -149,11 +149,13 @@ public partial class MainWindow
     void WiimoteQuitGame() => QuitDolphin("Wiimote : + et − maintenus");
 
     long dolphinChk, quitSince; bool dolphinRun;
+    static readonly string[] QuitProcs = { "Dolphin", "snes9x", "snes9x-x64", "RMG", "bsnes", "Mesen" };      // émulateurs fermés par le combo manette (Dolphin, Snes9x, RMG…)
+    static System.Diagnostics.Process[] QuitTargets() => QuitProcs.SelectMany(n => System.Diagnostics.Process.GetProcessesByName(n)).ToArray();
     /// <summary>Dolphin tourne-t-il ? (vérifié au plus une fois par seconde)</summary>
     bool DolphinRunning()
     {
         long now = Environment.TickCount64;
-        if (now - dolphinChk > 1000) { dolphinChk = now; try { var ps = System.Diagnostics.Process.GetProcessesByName("Dolphin"); dolphinRun = ps.Length > 0; foreach (var x in ps) x.Dispose(); } catch { dolphinRun = false; } }
+        if (now - dolphinChk > 1000) { dolphinChk = now; try { var ps = QuitTargets(); dolphinRun = ps.Length > 0; foreach (var x in ps) x.Dispose(); } catch { dolphinRun = false; } }
         return dolphinRun;
     }
 
@@ -171,10 +173,10 @@ public partial class MainWindow
 
     void QuitDolphin(string by)
     {
-        var procs = System.Diagnostics.Process.GetProcessesByName("Dolphin");
+        var procs = QuitTargets();
         if (procs.Length == 0) return;
         dolphinChk = 0; dolphinRun = false;
-        logs.Add(by + " → fermeture de Dolphin");
+        logs.Add(by + " → fermeture de l'émulateur");
         System.Threading.Tasks.Task.Run(() =>
         {
             foreach (var p in procs)
@@ -190,7 +192,7 @@ public partial class MainWindow
         if (WiimotePad.TryGet(out _, out var wiiHome)) { wiiHomeWas = wiiHome; } else wiiHomeWas = false;      // bouton Accueil de la Wiimote : ouvre / ferme le Big Picture
         // (ouverture du Big Picture par boutons enregistrés par manette : retirée)                  // boutons enregistrés par manette (Paramètres) ; coupés pendant RPCS3 (conflit avec son overlay)
         PollShieldOpen();
-        PollQuitCombo();                                     // quitter un jeu Dolphin à la manette
+        PollQuitCombo();                                     // quitter un jeu Dolphin / SNES / N64 à la manette
         PollDisplayCombo();                                  // Menu + stick droit : changer d'écran
         PollOverlayGuide();                                  // bouton Xbox central pendant un jeu : overlay Sanctuary
         if (cfg.PadCombo == 2) return;                      // combinaison désactivée : Controller Companion ou le raccourci Ctrl + Alt + B s'en chargent
