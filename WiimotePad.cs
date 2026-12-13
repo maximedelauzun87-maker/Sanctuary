@@ -21,6 +21,21 @@ public static class WiimotePad
     public static volatile string OverlayBtn = "home";
     public static event Action OverlayDown;          // levé à l'appui sur le bouton choisi (hors Accueil, qui a son propre événement)
     static bool ovBtnPrev, ovFired; static long ovSince;
+    /// <summary>Bouton ou combinaison choisi pour l'overlay : appelé pour chaque rapport de boutons, même pendant un jeu (Dolphin pilote alors la Wiimote).</summary>
+    static void OverlayTick(byte b1, byte b2)
+    {
+        bool k1 = (b2 & 0x02) != 0, k2 = (b2 & 0x01) != 0, pl = (b1 & 0x10) != 0, mi = (b2 & 0x10) != 0;          // boutons 1, 2, + et −
+        string ob = OverlayBtn; bool combo = ob.Contains('+') && ob != "plus";
+        bool ovNow = ob switch { "1" => k1, "2" => k2, "plus" => pl, "minus" => mi, "1+2" => k1 && k2, "plus+1" => pl && k1, "plus+2" => pl && k2, "minus+1" => mi && k1, "minus+2" => mi && k2, _ => false };
+        if (!ovNow) { ovFired = false; ovSince = 0; }
+        else if (!ovFired)
+        {
+            if (!combo) { ovFired = true; try { OverlayDown?.Invoke(); } catch { } }
+            else if (ovSince == 0) ovSince = Environment.TickCount64;
+            else if (Environment.TickCount64 - ovSince >= 500) { ovFired = true; try { OverlayDown?.Invoke(); } catch { } }          // combinaison tenue une demi-seconde : pas d'appel par erreur en jouant
+        }
+        ovBtnPrev = ovNow;
+    }
     static volatile bool nunchuk, zHeld, wiiA;
     static volatile int deskBtns, stickRx = 128, stickRy = 128;
     /// <summary>Pour piloter la souris de Windows : boutons sans la croix fictive du stick, et stick du Nunchuk analogique (±32767 façon XInput).</summary>
@@ -170,6 +185,7 @@ public static class WiimotePad
                 {
                     if (buf[0] >= 0x30 && buf[0] <= 0x3F)
                     {
+                        OverlayTick(buf[1], buf[2]);          // overlay Sanctuary : fonctionne aussi pendant un jeu Dolphin
                         bool hm = (buf[1] & 0x10) != 0 && (buf[2] & 0x10) != 0; long cs1 = Interlocked.Read(ref comboSince);      // + et − ensemble
                         if (hm) { if (cs1 == 0) Interlocked.Exchange(ref comboSince, Environment.TickCount64); } else if (cs1 != 0) Interlocked.Exchange(ref comboSince, 0);
                     }
@@ -218,10 +234,7 @@ public static class WiimotePad
                         if (sy > 186) m |= Up; else if (sy < 70) m |= Down;
                     }
                     else { deskBtns = m; stickRx = stickRy = 128; }
-                    zHeld = z; buttons = m; { bool b1k = (b2 & 0x02) != 0, b2k = (b2 & 0x01) != 0, pl = (b1 & 0x10) != 0, mi = (b2 & 0x10) != 0;          // boutons 1, 2, + et −
-                      string ob = OverlayBtn; bool combo = ob.Contains('+') && ob != "plus"; bool ovNow = ob switch { "1" => b1k, "2" => b2k, "plus" => pl, "minus" => mi, "1+2" => b1k && b2k, "plus+1" => pl && b1k, "plus+2" => pl && b2k, "minus+1" => mi && b1k, "minus+2" => mi && b2k, _ => false };
-                      if (!ovNow) { ovFired = false; ovSince = 0; } else if (!ovFired) { if (!combo) { ovFired = true; try { OverlayDown?.Invoke(); } catch { } } else { if (ovSince == 0) ovSince = Environment.TickCount64; else if (Environment.TickCount64 - ovSince >= 500) { ovFired = true; try { OverlayDown?.Invoke(); } catch { } } } }          // combinaison : tenue une demi-seconde, pour ne pas partir par erreur en jouant
-                      ovBtnPrev = ovNow; }
+                    zHeld = z; buttons = m; OverlayTick(b1, b2);
                     { bool hNow = (b2 & 0x80) != 0; if (hNow && !home) { try { HomeDown?.Invoke(); } catch { } } home = hNow; }
                     if (buf[0] == 0x37 && n >= 16)          // IR basic : 2 points par 5 octets (x, y sur 10 bits)
                     {
