@@ -165,12 +165,15 @@ public partial class MainWindow
         try { LogAdd("Overlay : jeu = " + (g?.Name ?? "aucun") + (g != null ? " · fiches de succès : " + AchGamesFor(g).Count(a => a.Total > 0) : "")); } catch { }          // jeu émulé lancé depuis Sanctuary (Wii, GameCube, SNES, N64…) : repéré par le suivi de session
 
         if (cfg.OverlayPause) { try { OvPauseGame(g); } catch { } }          // jeu PC : gelé pendant l'overlay (la manette ne le fait plus bouger) ; repris à la fermeture
-        var cyan = Color.FromRgb(0x00, 0xF0, 0xFF);
+        bool wiiLook = retroOverlay;          // jeu Dolphin (Wii / GameCube) : habillage clair façon menu Wii
+        var cyan = wiiLook ? Color.FromRgb(0x00, 0x9A, 0xDA) : Color.FromRgb(0x00, 0xF0, 0xFF);
+        var tintC = wiiLook ? Color.FromRgb(0x28, 0x50, 0x78) : Colors.White;
         SolidColorBrush Br(Color c, byte a = 255) { var b = new SolidColorBrush(Color.FromArgb(a, c.R, c.G, c.B)); b.Freeze(); return b; }
         void Key(byte vk) { keybd_event(vk, 0, 0, UIntPtr.Zero); keybd_event(vk, 0, 2, UIntPtr.Zero); }
         TextBlock T(string text, double size, bool bold, Brush fg) => new TextBlock { Text = text, FontSize = size, FontWeight = bold ? FontWeights.Bold : FontWeights.Normal, Foreground = fg, TextWrapping = TextWrapping.Wrap };
-        var grey = Br(Colors.White, 0xB0);
-        var panelBg = Br(Color.FromRgb(0x10, 0x14, 0x1E), 0xEE);
+        Brush txtBr = wiiLook ? Br(Color.FromRgb(0x2B, 0x3A, 0x4B)) : Brushes.White;
+        var grey = wiiLook ? Br(Color.FromRgb(0x5E, 0x70, 0x84)) : Br(Colors.White, 0xB0);
+        var panelBg = wiiLook ? Br(Color.FromRgb(0xF6, 0xFA, 0xFE), 0xF4) : Br(Color.FromRgb(0x10, 0x14, 0x1E), 0xEE);
 
         // ── page « Succès » : liste en texte (débloqués récemment, puis à débloquer)
         var achList = new StackPanel();
@@ -179,6 +182,16 @@ public partial class MainWindow
         var achScroll = new ScrollViewer { Content = achList, VerticalScrollBarVisibility = ScrollBarVisibility.Hidden, Focusable = false };
         List<AchGame> hits = new();
         if (g != null) { try { hits = AchGamesFor(g).Where(a => a.Total > 0).ToList(); } catch { } }
+        if (retroOverlay && g != null)          // jeu Wii / GameCube : on affiche les trophées RetroAchievements (jeu même jamais joué sur le compte : cherché par son nom dans la liste de sa console)
+        {
+            var raHits = hits.Where(a => a.Source == "ra").ToList();
+            if (raHits.Count > 0) hits = raHits;
+            else if (!string.IsNullOrWhiteSpace(cfg.RaUser) && !string.IsNullOrWhiteSpace(cfg.RaKey))
+            {
+                string plat0 = string.Join(" ", g.Platforms ?? new List<string>()).ToLowerInvariant();
+                hits = new List<AchGame> { new AchGame { Source = "ra", Name = g.Name, Detail = "RetroAchievements · " + (plat0.Contains("gamecube") ? "GameCube" : "Wii"), Total = 1 } };
+            }
+        }
         var aRows = new List<(AchItem It, Border Box, TextBlock Guide)>();
         int aSel = 0; bool inList = false;
         string kindOf = hits.Count > 0 ? AchKind(hits[0].Detail) : "";          // plateforme du jeu : choisit le site de guide
@@ -222,7 +235,7 @@ tb.Text = string.IsNullOrWhiteSpace(txt)
         {
             bool unlocked = it.Earned == true;
             var box = new StackPanel();
-            box.Children.Add(T((unlocked ? "✔  " : "🔒  ") + (string.IsNullOrWhiteSpace(it.Title) ? "Succès" : it.Title) + (unlocked && it.Date > 0 ? "   · " + DateTimeOffset.FromUnixTimeSeconds((long)it.Date).LocalDateTime.ToString("dd/MM/yyyy") : (it.Rarity != null ? "   · " + it.Rarity.Value.ToString("0.#") + " %" : "")), 16, true, unlocked ? Br(Color.FromRgb(0x8B, 0xD1, 0x5C)) : Brushes.White));
+            box.Children.Add(T((unlocked ? "✔  " : "🔒  ") + (string.IsNullOrWhiteSpace(it.Title) ? "Succès" : it.Title) + (unlocked && it.Date > 0 ? "   · " + DateTimeOffset.FromUnixTimeSeconds((long)it.Date).LocalDateTime.ToString("dd/MM/yyyy") : (it.Rarity != null ? "   · " + it.Rarity.Value.ToString("0.#") + " %" : "")), 16, true, unlocked ? Br(Color.FromRgb(0x8B, 0xD1, 0x5C)) : txtBr));
             if (!string.IsNullOrWhiteSpace(it.Desc)) { var d = T(it.Desc, 13, false, grey); d.Margin = new Thickness(26, 2, 0, 0); box.Children.Add(d); }
             var gtb = T("", 13, false, Br(cyan)); gtb.Margin = new Thickness(26, 8, 0, 0); gtb.Visibility = Visibility.Collapsed; box.Children.Add(gtb);
             var bd = new Border { Child = box, Padding = new Thickness(8, 6, 8, 6), Margin = new Thickness(0, 0, 0, 6), CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1), BorderBrush = Brushes.Transparent, Background = Brushes.Transparent };
@@ -238,9 +251,9 @@ tb.Text = string.IsNullOrWhiteSpace(txt)
             Dispatcher.BeginInvoke(new Action(() => { if (wasIn && aRows.Count > 0) { inList = true; aSel = Math.Min(wasSel, aRows.Count - 1); HighlightA(); } }), System.Windows.Threading.DispatcherPriority.Background);
             if (hits.Count > 0)
             {
-                int e0 = hits.Sum(a => a.Earned), t0 = hits.Sum(a => a.Total);
+                int e0 = retroOverlay ? list.Count(x => x.Earned == true) : hits.Sum(a => a.Earned), t0 = retroOverlay ? list.Count : hits.Sum(a => a.Total);
                 achList.Children.Add(T($"{e0} / {t0} succès débloqués  ·  {(t0 > 0 ? (int)Math.Round(100.0 * e0 / t0) : 0)} %", 20, true, Br(cyan)));
-                achList.Children.Add(new ProgressBar { Minimum = 0, Maximum = 100, Value = t0 > 0 ? 100.0 * e0 / t0 : 0, Height = 8, Margin = new Thickness(0, 8, 0, 0), BorderThickness = new Thickness(0), Foreground = Br(cyan), Background = Br(Colors.White, 0x22) });
+                achList.Children.Add(new ProgressBar { Minimum = 0, Maximum = 100, Value = t0 > 0 ? 100.0 * e0 / t0 : 0, Height = 8, Margin = new Thickness(0, 8, 0, 0), BorderThickness = new Thickness(0), Foreground = Br(cyan), Background = Br(tintC, 0x22) });
                 achList.Children.Add(new Border { Height = 16 });
             }
             var got = list.Where(x => x.Earned == true).OrderByDescending(x => x.Date).Take(5).ToList();
@@ -248,7 +261,7 @@ tb.Text = string.IsNullOrWhiteSpace(txt)
             if (got.Count > 0) { achList.Children.Add(T("DÉBLOQUÉS RÉCEMMENT", 12, true, Br(cyan))); achList.Children.Add(new Border { Height = 8 }); foreach (var it in got) AchRow(it); }
             if (todo.Count > 0) { achList.Children.Add(T("À DÉBLOQUER  ·  ✚ + Ⓐ : astuce  ·  Ⓧ : guide web", 12, true, grey)); achList.Children.Add(new Border { Height = 8 }); foreach (var it in todo) AchRow(it); }
             // astuce sous chaque trophée (version courte, la page PSTHC n'est lue qu'une fois) ; Ⓐ affiche l'astuce en entier
-            if (g == null) return;
+            if (g == null || retroOverlay) return;          // les astuces PSTHC concernent les jeux PlayStation
             int gen = ++tipGen; var snap = aRows.ToList(); string gname0 = g.Name;
             _ = Task.Run(async () =>
             {
@@ -278,21 +291,21 @@ tb.Text = string.IsNullOrWhiteSpace(txt)
                     var fresh = await LoadAchItemsAsync(src);
                     await Dispatcher.InvokeAsync(() => RenderAch(fresh));
                 }
-                catch (Exception ex) { LogAdd("Overlay succès : " + ex.Message); await Dispatcher.InvokeAsync(() => { achLoading.Text = "Liste des succès indisponible."; }); }
+                catch (Exception ex) { LogAdd("Overlay succès : " + ex.Message); await Dispatcher.InvokeAsync(() => { achLoading.Text = retroOverlay ? ex.Message : "Liste des succès indisponible."; }); }
             });
         }
-        else achLoading.Text = g == null ? "Aucun jeu détecté." : "Aucune donnée de succès pour ce jeu.";
+        else achLoading.Text = g == null ? "Aucun jeu détecté." : retroOverlay ? "Trophées RetroAchievements : renseigne ton pseudo et ta clé API RetroAchievements dans les Paramètres de Sanctuary." : "Aucune donnée de succès pour ce jeu.";
         try { LogAdd("Overlay : jeu = " + (g?.Name ?? "aucun") + " · fiches de succès trouvées = " + hits.Count + " · Wiimote : " + WiimotePad.OvDiag); } catch { }          // aide au diagnostic : jeu repéré, succès et dernier rapport de la Wiimote
 
         // ── page « Temps de jeu »
         var timePage = new StackPanel();
-        timePage.Children.Add(T(g != null ? g.Name : "Jeu en cours", 28, true, Brushes.White));
+        timePage.Children.Add(T(g != null ? g.Name : "Jeu en cours", 28, true, txtBr));
         timePage.Children.Add(new Border { Height = 18 });
         timePage.Children.Add(T("SESSION", 12, true, Br(cyan)));
-        var sessionTb = T("", 44, true, Brushes.White); sessionTb.FontFamily = new FontFamily("Consolas"); timePage.Children.Add(sessionTb);
+        var sessionTb = T("", 44, true, txtBr); sessionTb.FontFamily = new FontFamily("Consolas"); timePage.Children.Add(sessionTb);
         timePage.Children.Add(new Border { Height = 12 });
         timePage.Children.Add(T("TEMPS TOTAL", 12, true, Br(cyan)));
-        var totalTb = T("", 28, true, Brushes.White); totalTb.FontFamily = new FontFamily("Consolas"); timePage.Children.Add(totalTb);
+        var totalTb = T("", 28, true, txtBr); totalTb.FontFamily = new FontFamily("Consolas"); timePage.Children.Add(totalTb);
 
         // ── page « Captures » : les dernières captures d'écran enregistrées
         var capsPage = new StackPanel();
@@ -306,8 +319,8 @@ tb.Text = string.IsNullOrWhiteSpace(txt)
                 var dir = Path.Combine(Paths.Data, "Captures");
                 var files = Directory.Exists(dir) ? new DirectoryInfo(dir).GetFiles("*.png").OrderByDescending(x => x.LastWriteTime).Take(12).ToList() : new List<FileInfo>();
                 if (files.Count == 0) capsPage.Children.Add(T("Aucune capture pour l'instant : choisis « Capture d'écran » dans le menu.", 15, false, grey));
-                foreach (var fi in files) { capsPage.Children.Add(T("📸  " + fi.Name, 14, false, Brushes.White)); var d = T(fi.LastWriteTime.ToString("dd/MM/yyyy HH:mm"), 12, false, grey); d.Margin = new Thickness(26, 2, 0, 8); capsPage.Children.Add(d); }
-                capsPage.Children.Add(T("Dossier : " + dir, 12, false, Br(Colors.White, 0x70)));
+                foreach (var fi in files) { capsPage.Children.Add(T("📸  " + fi.Name, 14, false, txtBr)); var d = T(fi.LastWriteTime.ToString("dd/MM/yyyy HH:mm"), 12, false, grey); d.Margin = new Thickness(26, 2, 0, 8); capsPage.Children.Add(d); }
+                capsPage.Children.Add(T("Dossier : " + dir, 12, false, Br(tintC, 0x70)));
             }
             catch (Exception ex) { capsPage.Children.Add(T("Lecture impossible : " + ex.Message, 13, false, grey)); }
         }
@@ -328,14 +341,14 @@ tb.Text = string.IsNullOrWhiteSpace(txt)
                 string NameOf(Contact c) => !string.IsNullOrWhiteSpace(c.Name) ? c.Name : (contactLive.TryGetValue(c, out var lq) && !string.IsNullOrWhiteSpace(lq.Persona) ? lq.Persona : (!string.IsNullOrWhiteSpace(c.Xbox) ? c.Xbox : c.Steam ?? "?"));
                 int Rank(Contact c) => contactLive.TryGetValue(c, out var l) ? (!string.IsNullOrEmpty(l.Game) ? 0 : l.State == 1 ? 1 : l.State == 2 ? 2 : 3) : 3;
                 int on = cs.Count(c => Rank(c) < 3);
-                friendsPage.Children.Add(T(on + " en ligne sur " + cs.Count, 18, true, Brushes.White)); friendsPage.Children.Add(new Border { Height = 12 });
+                friendsPage.Children.Add(T(on + " en ligne sur " + cs.Count, 18, true, txtBr)); friendsPage.Children.Add(new Border { Height = 12 });
                 foreach (var c in cs.OrderBy(Rank).ThenBy(NameOf, StringComparer.CurrentCultureIgnoreCase))
                 {
                     int rk = Rank(c); contactLive.TryGetValue(c, out var lv);
-                    var dot = rk == 0 ? Br(cyan) : rk == 1 ? Br(green) : rk == 2 ? Br(Color.FromRgb(0xFF, 0xB8, 0x4D)) : Br(Colors.White, 0x40);
+                    var dot = rk == 0 ? Br(cyan) : rk == 1 ? Br(green) : rk == 2 ? Br(Color.FromRgb(0xFF, 0xB8, 0x4D)) : Br(tintC, 0x40);
                     var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 2) };
                     row.Children.Add(new TextBlock { Text = "●  ", FontSize = 14, Foreground = dot });
-                    row.Children.Add(new TextBlock { Text = NameOf(c), FontSize = 16, FontWeight = FontWeights.SemiBold, Foreground = rk < 3 ? Brushes.White : grey });
+                    row.Children.Add(new TextBlock { Text = NameOf(c), FontSize = 16, FontWeight = FontWeights.SemiBold, Foreground = rk < 3 ? txtBr : grey });
                     friendsPage.Children.Add(row);
                     var sub = rk == 0 ? "Joue à " + lv.Game : rk == 1 ? "En ligne" : rk == 2 ? "Absent" : "Hors ligne";
                     var st2 = T(sub, 12, false, rk == 0 ? Br(cyan) : grey); st2.Margin = new Thickness(22, 0, 0, 10); friendsPage.Children.Add(st2);
@@ -346,7 +359,7 @@ tb.Text = string.IsNullOrWhiteSpace(txt)
 
         // ── page « Système » : processeur, mémoire, disque, batterie
         var sysPage = new StackPanel();
-        var sysTb = T("", 16, false, Brushes.White); sysTb.FontFamily = new FontFamily("Consolas"); sysTb.LineHeight = 30;
+        var sysTb = T("", 16, false, txtBr); sysTb.FontFamily = new FontFamily("Consolas"); sysTb.LineHeight = 30;
         sysPage.Children.Add(T("SYSTÈME", 12, true, Br(cyan))); sysPage.Children.Add(new Border { Height = 10 }); sysPage.Children.Add(sysTb);
         void RefreshSys()
         {
@@ -398,17 +411,17 @@ tb.Text = string.IsNullOrWhiteSpace(txt)
             if (list.Count == 0)
             {
                 musicPage.Children.Add(T("Aucune musique. Copie tes fichiers (mp3, wav, wma, m4a, flac, ogg) dans ce dossier :", 15, false, grey));
-                musicPage.Children.Add(new Border { Height = 8 }); musicPage.Children.Add(T(MusicDir, 13, false, Brushes.White));
+                musicPage.Children.Add(new Border { Height = 8 }); musicPage.Children.Add(T(MusicDir, 13, false, txtBr));
                 return;
             }
             for (int i = 0; i < list.Count; i++)
             {
                 int k = i;
-                var bd = new Border { Child = T((i == MusicIndex ? "▶  " : "♪  ") + Path.GetFileNameWithoutExtension(list[i]), 15, false, Brushes.White), Padding = new Thickness(8, 6, 8, 6), Margin = new Thickness(0, 0, 0, 3), CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1), BorderBrush = Brushes.Transparent, Background = Brushes.Transparent };
+                var bd = new Border { Child = T((i == MusicIndex ? "▶  " : "♪  ") + Path.GetFileNameWithoutExtension(list[i]), 15, false, txtBr), Padding = new Thickness(8, 6, 8, 6), Margin = new Thickness(0, 0, 0, 3), CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1), BorderBrush = Brushes.Transparent, Background = Brushes.Transparent };
                 bd.MouseLeftButtonUp += (_, _) => { MusicPlay(k); RefreshMusic(); };
                 mRows.Add(bd); musicPage.Children.Add(bd);
             }
-            musicPage.Children.Add(new Border { Height = 10 }); musicPage.Children.Add(T("Dossier : " + MusicDir, 12, false, Br(Colors.White, 0x70)));
+            musicPage.Children.Add(new Border { Height = 10 }); musicPage.Children.Add(T("Dossier : " + MusicDir, 12, false, Br(tintC, 0x70)));
         }
 
         // ── menu latéral (façon Steam) : pages et actions
@@ -447,7 +460,7 @@ tb.Text = string.IsNullOrWhiteSpace(txt)
             for (int i = 0; i < rows.Count; i++)
             {
                 bool on = i == sel;
-                rows[i].Background = on ? Br(cyan, 0x40) : Br(Colors.White, 0x12);
+                rows[i].Background = on ? Br(cyan, 0x40) : Br(tintC, 0x12);
                 rows[i].BorderBrush = on ? Br(cyan) : Brushes.Transparent;
                 if (on) rows[i].BringIntoView();          // le menu défile avec la sélection
             }
@@ -468,7 +481,7 @@ tb.Text = string.IsNullOrWhiteSpace(txt)
         var clock = new TextBlock { FontSize = 40, FontWeight = FontWeights.Bold, Foreground = Br(cyan) };
         menu.Children.Add(clock);
         menu.Children.Add(new TextBlock { Text = g != null ? g.Name : "Aucun jeu détecté", FontSize = 15, Foreground = grey, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 0, 4) });
-        var liveTb = new TextBlock { FontSize = 18, FontWeight = FontWeights.SemiBold, Foreground = Brushes.White, FontFamily = new FontFamily("Consolas"), Margin = new Thickness(0, 0, 0, 10), Visibility = g != null ? Visibility.Visible : Visibility.Collapsed };
+        var liveTb = new TextBlock { FontSize = 18, FontWeight = FontWeights.SemiBold, Foreground = txtBr, FontFamily = new FontFamily("Consolas"), Margin = new Thickness(0, 0, 0, 10), Visibility = g != null ? Visibility.Visible : Visibility.Collapsed };
         menu.Children.Add(liveTb);
         // vignettes rangées par catégories : MON JEU, SON & MUSIQUE, ACTIONS (3 par ligne)
         int CatOf(int k) => entries[k].Page >= 0 ? 0 : "⏮⏯⏭🔉🔇🔊".Contains(entries[k].Icon) ? 1 : 2;
@@ -487,10 +500,10 @@ tb.Text = string.IsNullOrWhiteSpace(txt)
                 menu.Children.Add(tiles);
             }
             tRow[i] = gRow + cCount / 3; tCol[i] = cCount % 3; cCount++;
-            var ic = new TextBlock { Text = entries[i].Icon, FontSize = 30, HorizontalAlignment = HorizontalAlignment.Center, Foreground = Brushes.White };
-            var tx = new TextBlock { Text = entries[i].Label, FontSize = 12.5, Foreground = Brushes.White, TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 0) };
+            var ic = new TextBlock { Text = entries[i].Icon, FontSize = 30, HorizontalAlignment = HorizontalAlignment.Center, Foreground = txtBr };
+            var tx = new TextBlock { Text = entries[i].Label, FontSize = 12.5, Foreground = txtBr, TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 0) };
             var st = new StackPanel { VerticalAlignment = VerticalAlignment.Center }; st.Children.Add(ic); st.Children.Add(tx);
-            var b = new Border { Height = 92, Padding = new Thickness(6), Margin = new Thickness(4), CornerRadius = new CornerRadius(12), BorderThickness = new Thickness(1.5), Child = st };
+            var b = new Border { Height = 92, Padding = new Thickness(6), Margin = new Thickness(4), CornerRadius = new CornerRadius(wiiLook ? 22 : 12), BorderThickness = new Thickness(1.5), Child = st };
             b.MouseEnter += (_, _) => { if (padMode) return; sel = idx; UpdateSel(); };
             b.MouseLeftButtonUp += (_, _) => { if (!padMode) Run(idx); };
             rows.Add(b); rowTxt.Add(tx); tiles.Children.Add(b);
@@ -507,11 +520,12 @@ tb.Text = string.IsNullOrWhiteSpace(txt)
         var toastTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(4) };
         toastTimer.Tick += (_, _) => { toastTimer.Stop(); toastTb.Visibility = Visibility.Collapsed; };
         ovToast = msg => { toastTb.Text = msg; toastTb.Visibility = Visibility.Visible; toastTimer.Stop(); toastTimer.Start(); };
-        menu.Children.Add(new TextBlock { Text = "✚ : choisir    Ⓐ : valider\nⒷ / bouton Xbox ou NVIDIA : fermer\nstick droit, LB / RB : défiler\nSuccès : Ⓐ puis ✚ + Ⓐ = astuce du trophée", FontSize = 12, Foreground = Br(Colors.White, 0x80), Margin = new Thickness(0, 18, 0, 0) });
+        menu.Children.Add(new TextBlock { Text = "✚ : choisir    Ⓐ : valider\nⒷ / bouton Xbox ou NVIDIA : fermer\nstick droit, LB / RB : défiler\nSuccès : Ⓐ puis ✚ + Ⓐ = astuce du trophée", FontSize = 12, Foreground = Br(tintC, 0x80), Margin = new Thickness(0, 18, 0, 0) });
 
-        var left = new Border { Width = 440, Background = panelBg, BorderBrush = Br(Colors.White, 0x20), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(14), Padding = new Thickness(16), VerticalAlignment = VerticalAlignment.Stretch, Child = new ScrollViewer { Content = menu, VerticalScrollBarVisibility = ScrollBarVisibility.Hidden, Focusable = false } };
-        var right = new Border { Background = panelBg, BorderBrush = Br(Colors.White, 0x20), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(14), Padding = new Thickness(24), Margin = new Thickness(20, 0, 0, 0), Child = pageHost };
+        var left = new Border { Width = 440, Background = panelBg, BorderBrush = Br(tintC, 0x20), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(wiiLook ? 30 : 14), Padding = new Thickness(16), VerticalAlignment = VerticalAlignment.Stretch, Child = new ScrollViewer { Content = menu, VerticalScrollBarVisibility = ScrollBarVisibility.Hidden, Focusable = false } };
+        var right = new Border { Background = panelBg, BorderBrush = Br(tintC, 0x20), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(wiiLook ? 30 : 14), Padding = new Thickness(24), Margin = new Thickness(20, 0, 0, 0), Child = pageHost };
 
+        if (wiiLook) { foreach (var pnl in new[] { left, right }) pnl.Effect = new System.Windows.Media.Effects.DropShadowEffect { BlurRadius = 26, ShadowDepth = 4, Opacity = 0.35, Color = Color.FromRgb(0x20, 0x50, 0x80) }; }          // panneaux blancs arrondis avec ombre douce, comme le menu Wii
         var main = new Grid { Margin = new Thickness(60, 50, 60, 50), MaxWidth = 1300 };
         main.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         main.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
@@ -519,14 +533,14 @@ tb.Text = string.IsNullOrWhiteSpace(txt)
         double sc = Math.Max(0.6, Math.Min(2.2, SystemParameters.PrimaryScreenHeight / 1080.0));
         main.LayoutTransform = new ScaleTransform(sc, sc);
 
-        var root = new Grid { Background = Br(Colors.Black, 0x80) };         // voile léger : le jeu reste bien visible derrière
+        var root = new Grid { Background = wiiLook ? Br(Color.FromRgb(0xC8, 0xE0, 0xF2), 0x70) : Br(Colors.Black, 0x80) };         // voile léger : le jeu reste bien visible derrière
         root.Children.Add(main);
 
         var w = new Window
         {
             WindowStyle = WindowStyle.None, AllowsTransparency = true, ResizeMode = ResizeMode.NoResize, ShowInTaskbar = false, Topmost = true,
             Left = 0, Top = 0, Width = SystemParameters.PrimaryScreenWidth, Height = SystemParameters.PrimaryScreenHeight,
-            Background = Brushes.Transparent, Content = root, ShowActivated = false, FontFamily = new FontFamily("Segoe UI"), Foreground = Brushes.White,
+            Background = Brushes.Transparent, Content = root, ShowActivated = false, FontFamily = new FontFamily("Segoe UI"), Foreground = txtBr,
         };
         w.SourceInitialized += (_, _) => OvNoActivate(w);
 
