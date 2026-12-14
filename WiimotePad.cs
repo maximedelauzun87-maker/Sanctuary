@@ -33,13 +33,11 @@ public static class WiimotePad
         if (Environment.TickCount64 - Interlocked.Read(ref ovPadTick) > 300) mask &= ~0xF;          // plus aucun rapport depuis 0,3 s : la direction n'est plus tenue (évite une direction « bloquée »)
         return true;
     }
-    static volatile int ovSx = -1, ovSy = -1, ovCx = 128, ovCy = 128; static int ovDirKey, ovDirCnt;
+    static volatile int ovSx = -1, ovSy = -1, ovCx = 128, ovCy = 128; static int ovDirKey, ovDirCnt; static volatile bool ovNeedCal;
     /// <summary>À l'ouverture de l'overlay : le stick du Nunchuk au repos devient le centre (certains Nunchuks ne reposent pas sur 128, d'où un déplacement « tout seul »).</summary>
     public static void OverlayCalibrate()
     {
-        int x = ovSx, y = ovSy;
-        if (x >= 0 && y >= 0 && Math.Abs(x - 128) <= 90 && Math.Abs(y - 128) <= 90) { ovCx = x; ovCy = y; } else { ovCx = ovCy = 128; }
-        ovDirKey = 0; ovDirCnt = 0;
+        ovNeedCal = true; ovCx = ovCy = 128; ovDirKey = 0; ovDirCnt = 0;          // le centre est pris sur le tout premier rapport reçu après l'ouverture (la valeur mémorisée avant pouvait être périmée)
     }
     public static string OvCenter => "centre du stick " + ovCx + "," + ovCy;
     static void OverlayPadFeed(byte[] buf, int n)
@@ -55,6 +53,7 @@ public static class WiimotePad
             if (sx >= 10 && sx <= 245 && sy >= 10 && sy <= 245)          // Nunchuk branché (valeurs vraisemblables : 0 ou 255 = octets mal alignés ou extension absente, jamais une direction) : stick = croix, Z = A, C = B
             {
                 ovSx = sx; ovSy = sy;
+                if (ovNeedCal) { ovNeedCal = false; ovCx = sx; ovCy = sy; ovDirKey = 0; ovDirCnt = 0; }
                 int dm = 0;          // seuils proportionnels à la course restante de chaque côté du centre (un Nunchuk au repos vers 200,190 reste utilisable dans les 4 sens)
                 int tHx = Math.Max(18, (228 - ovCx) / 2), tLx = Math.Max(18, (ovCx - 28) / 2), tHy = Math.Max(18, (228 - ovCy) / 2), tLy = Math.Max(18, (ovCy - 28) / 2);
                 if (sx < ovCx - tLx) dm |= Left; else if (sx > ovCx + tHx) dm |= Right;
