@@ -173,6 +173,18 @@ public partial class MainWindow
                 nintLabel = pl.Contains("GameCube") ? "GameCube" : pl.Contains("Wii") ? "Wii" : pl.Contains("Super Nintendo") ? "Super Nintendo" : pl.Contains("Nintendo 64") ? "Nintendo 64" : null;
         }
         catch { }
+        if (nintLabel == null)          // plateforme de la fiche absente ou inexacte : on se fie à l'émulateur qui tourne
+        {
+            try
+            {
+                var run = Process.GetProcesses().Select(q => { try { return q.MainWindowHandle != IntPtr.Zero ? q.ProcessName.ToLowerInvariant() : ""; } catch { return ""; } }).ToList();
+                var plAll = string.Join(" ", g?.Platforms ?? new List<string>());
+                if (run.Any(pn => pn.Contains("dolphin"))) nintLabel = plAll.Contains("GameCube") ? "GameCube" : "Wii";
+                else if (run.Any(pn => pn.Contains("snes9x") || pn.Contains("bsnes") || pn.Contains("mesen"))) nintLabel = "Super Nintendo";
+                else if (run.Any(pn => pn.Contains("rmg"))) nintLabel = "Nintendo 64";
+            }
+            catch { }
+        }
         bool wiiLook = retroOverlay || nintLabel != null;          // jeu Dolphin (Wii / GameCube) : habillage clair façon menu Wii
         var cyan = wiiLook ? Color.FromRgb(0x00, 0x9A, 0xDA) : Color.FromRgb(0x00, 0xF0, 0xFF);
         var tintC = wiiLook ? Color.FromRgb(0x28, 0x50, 0x78) : Colors.White;
@@ -579,7 +591,7 @@ tb.Text = string.IsNullOrWhiteSpace(txt)
         {
             var banner = new Border { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 10, 0, 0), Padding = new Thickness(34, 4, 34, 6), CornerRadius = new CornerRadius(22), Background = panelBg, BorderBrush = Br(tintC, 0x30), BorderThickness = new Thickness(1) };
             banner.Effect = new System.Windows.Media.Effects.DropShadowEffect { BlurRadius = 18, ShadowDepth = 3, Opacity = 0.3, Color = Color.FromRgb(0x20, 0x50, 0x80) };
-            banner.Child = new TextBlock { Text = nintLabel, FontSize = 26, FontWeight = FontWeights.Bold, Foreground = Br(cyan) };
+            banner.Child = new TextBlock { Text = nintLabel.StartsWith("Nintendo") ? nintLabel : "Nintendo " + nintLabel, FontSize = 30, FontWeight = FontWeights.Bold, Foreground = Br(cyan) };
             root.Children.Add(banner);
         }
 
