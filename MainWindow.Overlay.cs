@@ -778,12 +778,31 @@ tb.Text = string.IsNullOrWhiteSpace(txt)
             overlayWin = null; OvResumeEmu();          // le jeu reprend
         };
         overlayWin = w;
-        if (wiiLook) OvPauseEmu();          // jeu Dolphin : en pause tant que l'overlay est ouvert
-        w.Opacity = 0; w.Show();
+        try { w.Opacity = 0; w.Show(); }
+        catch (Exception exShow) { LogAdd("Overlay : affichage impossible : " + exShow.Message); try { w.Close(); } catch { } overlayWin = null; OvResumeEmu(); return; }
         var fade = new System.Windows.Media.Animation.DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(180));          // apparition en fondu
         fade.Completed += (_, _) => { w.BeginAnimation(UIElement.OpacityProperty, null); w.Opacity = 1; };          // l'animation lâche l'opacité (la capture d'écran la modifie)
         w.BeginAnimation(UIElement.OpacityProperty, fade);
         Top();
+        if (wiiLook)          // jeu émulé : mis en pause une fois l'overlay affiché (un émulateur gelé avant l'affichage pouvait le garder caché)
+        {
+            var pauseDelay = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(600) };
+            pauseDelay.Tick += (_, _) =>
+            {
+                pauseDelay.Stop();
+                if (overlayWin != w) return;
+                try
+                {
+                    var hhv = new System.Windows.Interop.WindowInteropHelper(w).Handle;
+                    var tfv = PresentationSource.FromVisual(w)?.CompositionTarget?.TransformToDevice;
+                    var cpv = new OvPt { X = (int)((w.Left + w.ActualWidth / 2) * (tfv?.M11 ?? 1)), Y = (int)((w.Top + w.ActualHeight / 2) * (tfv?.M22 ?? 1)) };
+                    LogAdd("Overlay : fenêtre " + (w.IsVisible ? "visible" : "NON visible") + " · au premier plan au centre : " + (OvAncestor(OvFromPoint(cpv), 2) == hhv));
+                }
+                catch { }
+                OvPauseEmu();
+            };
+            pauseDelay.Start();
+        }
     }
 
     void OverlayCapture(Game g)
