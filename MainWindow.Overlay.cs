@@ -141,14 +141,14 @@ public partial class MainWindow
             if (down && !ovGuideWas)
             {
                 if (overlayWin != null) { overlayWin.Close(); eaten = true; }
-                else if ((bigWin == null || !bigWin.IsActive) && IsEmuProc(OvForegroundName()))          // émulateurs (PS1 à PS3, PSP, Wii, GameCube, SNES, N64) : pas d'overlay Sanctuary
+                else if ((bigWin == null || !bigWin.IsActive) && IsEmuMenuProc(OvForegroundName()))          // émulateurs (PS1 à PS3, PSP, Wii, GameCube, SNES, N64) : pas d'overlay Sanctuary
                 {
                     // émulateur au premier plan : ni overlay Sanctuary ni Big Picture ; RPCS3 lit lui-même le bouton Guide (menu Home), les autres reçoivent la touche de leur menu
                     var vk = EmuMenuKey(OvForegroundName());
                     if (vk != 0) { keybd_event(vk, 0, 0, UIntPtr.Zero); keybd_event(vk, 0, 2, UIntPtr.Zero); }
                     eaten = true;
                 }
-                else if ((bigWin == null || !bigWin.IsActive) && OvGameForeground()) { ShowOverlay(); eaten = true; }
+                else if ((bigWin == null || !bigWin.IsActive) && (OvGameForeground() || IsEmuProc(OvForegroundName()))) { ShowOverlay(); eaten = true; }          // Dolphin (Wii, GameCube), Snes9x, RMG : overlay Sanctuary même en fenêtre
             }
             ovGuideEaten = eaten;          // le bouton a servi à l'overlay : le Big Picture ne doit pas s'ouvrir en même temps
             ovGuideWas = down;

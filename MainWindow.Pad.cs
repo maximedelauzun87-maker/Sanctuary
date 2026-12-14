@@ -186,16 +186,16 @@ public partial class MainWindow
         return dolphinRun;
     }
 
-    /// <summary>Manette (Xbox, DualShock via DS4Windows…) pendant un jeu Dolphin : LB + RB + Start + Back maintenus 1,5 s ferment Dolphin, sans question.</summary>
+    /// <summary>Manette (Xbox, DualShock via DS4Windows…) pendant un jeu Dolphin : Menu (Start) + Back maintenus 1,5 s ferment Dolphin, sans question.</summary>
     void PollQuitCombo()
     {
         if (!DolphinRunning()) { quitSince = 0; return; }
         bool held = false;
-        try { for (uint u = 0; u < 4 && !held; u++) if (XInputState(u, out var xs) == 0 && (xs.Buttons & 0x330) == 0x330) held = true; } catch { }
+        try { for (uint u = 0; u < 4 && !held; u++) if (XInputState(u, out var xs) == 0 && (xs.Buttons & 0x30) == 0x30) held = true; } catch { }
         if (!held) { quitSince = 0; return; }
         long now = Environment.TickCount64;
         if (quitSince == 0) { quitSince = now; return; }
-        if (now - quitSince >= 1500) { quitSince = 0; QuitDolphin("Manette : LB + RB + Start + Back maintenus"); }
+        if (now - quitSince >= 1500) { quitSince = 0; QuitDolphin("Manette : Menu + Back maintenus"); }
     }
 
     void QuitDolphin(string by)
