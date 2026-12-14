@@ -52,7 +52,7 @@ public static class WiimotePad
         if (off >= 0 && n >= off + 6)
         {
             int sx = buf[off], sy = buf[off + 1], nb = buf[off + 5];
-            if ((sx != 0 || sy != 0) && !(sx == 255 && sy == 255))          // Nunchuk branché : stick = croix, Z = A, C = B
+            if (sx >= 10 && sx <= 245 && sy >= 10 && sy <= 245)          // Nunchuk branché (valeurs vraisemblables : 0 ou 255 = octets mal alignés ou extension absente, jamais une direction) : stick = croix, Z = A, C = B
             {
                 ovSx = sx; ovSy = sy;
                 int dm = 0, dx = sx - ovCx, dy = sy - ovCy;

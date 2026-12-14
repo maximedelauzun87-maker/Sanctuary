@@ -649,6 +649,7 @@ tb.Text = string.IsNullOrWhiteSpace(txt)
                     if (XInputState(u, out var st) != 0) continue;
                     found = true;
                     m = st.Buttons; ry = st.RY;
+                    if (wiiLook) wiiDiagTb.Text = "Manette Xbox n°" + u + " : LX " + st.LX + "  LY " + st.LY + "  boutons 0x" + st.Buttons.ToString("X");          // quelle manette pilote l'overlay
                     if ((m & 1) != 0 || st.LY > 16000) m |= 0x10000;        // haut
                     if ((m & 2) != 0 || st.LY < -16000) m |= 0x20000;       // bas
                     if ((m & 4) != 0 || st.LX < -16000) m |= 0x40000;       // gauche
