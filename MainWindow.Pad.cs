@@ -39,7 +39,8 @@ public partial class MainWindow
         shareTimer.Tick += (_, _) => PollShare();
         shareTimer.Start();
         WiimotePad.QuitCombo += () => Dispatcher.BeginInvoke(new Action(WiimoteQuitGame));
-        WiimotePad.OverlayBtn = "off";          // pas d'overlay Sanctuary pour les jeux rétro
+        WiimotePad.OverlayBtn = "1+2";          // 1 + 2 maintenus une demi-seconde pendant un jeu Wii / GameCube : succès du jeu en cours
+        WiimotePad.OverlayDown += () => Dispatcher.BeginInvoke(new Action(RetroAchToggle));
         WiimotePad.HomeDown += () => Dispatcher.BeginInvoke(new Action(() => { if (DolphinRunning()) return; long hnow = Environment.TickCount64; if (hnow - wiiHomeLast < 2000 || hnow - bpClosedAt < 2000) return; wiiHomeLast = hnow; if (bigWin != null && !bigWin.IsActive) { logs.Add("Wiimote : Accueil → retour au Big Picture"); try { bigWin.Show(); if (bigWin.WindowState == WindowState.Minimized) bigWin.WindowState = WindowState.Normal; bigWin.Activate(); SteamDialogPad.ForceForeground(new System.Windows.Interop.WindowInteropHelper(bigWin).Handle); } catch { } return; } logs.Add("Wiimote : Accueil → Big Picture"); ToggleBigPicture(); }));      // bouton Accueil de la Wiimote : ouvre / ferme le Big Picture
         try { PadWinCheck.IsChecked = cfg.PadWindows; } catch { }
         ShieldBridge.StartRaw();
@@ -147,6 +148,29 @@ public partial class MainWindow
     /// <summary>Combinaison active : celle de RPCS3 (différente de l'overlay de RPCS3) pendant qu'un jeu RPCS3 tourne.</summary>
     int ActivePadMask() => Rpcs3Running() ? (cfg.Ps3PadMask != 0 ? cfg.Ps3PadMask : 0x380) : cfg.PadMask;   // défaut : LB + RB + R3
 
+    bool retroOverlay; long achComboSince;
+    /// <summary>Succès du jeu Dolphin en cours : ouvre l'overlay (Dolphin est mis en pause) ou le referme. Wiimote : 1 + 2 maintenus ; manette Xbox : LB + RB + Y maintenus.</summary>
+    void RetroAchToggle()
+    {
+        try
+        {
+            if (overlayWin != null) { overlayWin.Close(); return; }
+            if (!DolphinRunning()) return;
+            logs.Add("Succès Wii : ouverture de l'overlay");
+            retroOverlay = true; try { ShowOverlay(); } finally { retroOverlay = false; }
+        }
+        catch { }
+    }
+    void PollAchCombo()
+    {
+        if (overlayWin != null || !DolphinRunning()) { achComboSince = 0; return; }
+        bool held = false;
+        try { for (uint u = 0; u < 4 && !held; u++) if (XInputState(u, out var xs) == 0 && (xs.Buttons & 0x8300) == 0x8300 && (xs.Buttons & 0x30) == 0) held = true; } catch { }          // LB + RB + Y (sans Start ni Back : la combinaison pour quitter)
+        if (!held) { achComboSince = 0; return; }
+        long now = Environment.TickCount64;
+        if (achComboSince == 0) { achComboSince = now; return; }
+        if (now - achComboSince >= 500) { achComboSince = 0; RetroAchToggle(); }
+    }
     /// <summary>+ et − maintenus 1,5 s sur la Wiimote pendant un jeu Wii : ferme Dolphin tout de suite, sans la question « arrêter l'émulation ? ».</summary>
     void WiimoteQuitGame() => QuitDolphin("Wiimote : + et − maintenus");
 
@@ -194,7 +218,7 @@ public partial class MainWindow
         if (WiimotePad.TryGet(out _, out var wiiHome)) { wiiHomeWas = wiiHome; } else wiiHomeWas = false;      // bouton Accueil de la Wiimote : ouvre / ferme le Big Picture
         // (ouverture du Big Picture par boutons enregistrés par manette : retirée)                  // boutons enregistrés par manette (Paramètres) ; coupés pendant RPCS3 (conflit avec son overlay)
         PollShieldOpen();
-        PollQuitCombo();                                     // quitter un jeu Dolphin / SNES / N64 à la manette
+        PollQuitCombo(); PollAchCombo();                                     // quitter un jeu Dolphin / SNES / N64 à la manette
         PollDisplayCombo();                                  // Menu + stick droit : changer d'écran
         PollOverlayGuide();                                  // bouton Xbox central pendant un jeu : overlay Sanctuary
         if (cfg.PadCombo == 2) return;                      // combinaison désactivée : Controller Companion ou le raccourci Ctrl + Alt + B s'en chargent
