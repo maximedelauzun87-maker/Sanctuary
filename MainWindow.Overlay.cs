@@ -210,6 +210,11 @@ public partial class MainWindow
         var achLoading = T("Chargement des succès…", 15, false, grey);
         achList.Children.Add(achLoading);
         var achScroll = new ScrollViewer { Content = achList, VerticalScrollBarVisibility = ScrollBarVisibility.Hidden, Focusable = false };
+        var achHead = new StackPanel();          // titre « x / y succès débloqués » + barre : fixe en haut, ne défile pas avec la liste
+        var achPage = new Grid();
+        achPage.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        achPage.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+        achPage.Children.Add(achHead); Grid.SetRow(achScroll, 1); achPage.Children.Add(achScroll);
         List<AchGame> hits = new();
         if (g != null) { try { hits = AchGamesFor(g).Where(a => a.Total > 0).ToList(); } catch { } }
         if (wiiLook && g != null)          // jeu Wii / GameCube : on affiche les trophées RetroAchievements (jeu même jamais joué sur le compte : cherché par son nom dans la liste de sa console)
@@ -282,20 +287,20 @@ tb.Text = string.IsNullOrWhiteSpace(txt)
         void RenderAch(List<AchItem> list)
         {
             bool wasIn = inList; int wasSel = aSel;          // le rechargement des succès (cache puis liste fraîche) ne doit pas sortir de la liste
-            achList.Children.Clear(); aRows.Clear(); aTrans.Clear(); inList = false;
+            achList.Children.Clear(); achHead.Children.Clear(); aRows.Clear(); aTrans.Clear(); inList = false;
             if (list == null || list.Count == 0) { achList.Children.Add(T("Liste des succès indisponible pour ce jeu.", 15, false, grey)); return; }
             Dispatcher.BeginInvoke(new Action(() => { if (wasIn && aRows.Count > 0) { inList = true; aSel = Math.Min(wasSel, aRows.Count - 1); HighlightA(); } }), System.Windows.Threading.DispatcherPriority.Background);
             if (hits.Count > 0)
             {
                 int e0 = wiiLook ? list.Count(x => x.Earned == true) : hits.Sum(a => a.Earned), t0 = wiiLook ? list.Count : hits.Sum(a => a.Total);
-                achList.Children.Add(T($"{e0} / {t0} succès débloqués  ·  {(t0 > 0 ? (int)Math.Round(100.0 * e0 / t0) : 0)} %", 20, true, Br(cyan)));
-                achList.Children.Add(new ProgressBar { Minimum = 0, Maximum = 100, Value = t0 > 0 ? 100.0 * e0 / t0 : 0, Height = 8, Margin = new Thickness(0, 8, 0, 0), BorderThickness = new Thickness(0), Foreground = Br(cyan), Background = Br(tintC, 0x22) });
-                achList.Children.Add(new Border { Height = 16 });
+                achHead.Children.Add(T($"{e0} / {t0} succès débloqués  ·  {(t0 > 0 ? (int)Math.Round(100.0 * e0 / t0) : 0)} %", 20, true, Br(cyan)));
+                achHead.Children.Add(new ProgressBar { Minimum = 0, Maximum = 100, Value = t0 > 0 ? 100.0 * e0 / t0 : 0, Height = 8, Margin = new Thickness(0, 8, 0, 0), BorderThickness = new Thickness(0), Foreground = Br(cyan), Background = Br(tintC, 0x22) });
+                achHead.Children.Add(new Border { Height = 16 });
             }
-            var got = list.Where(x => x.Earned == true).OrderByDescending(x => x.Date).Take(5).ToList();
-            var todo = list.Where(x => x.Earned != true).OrderByDescending(x => x.Rarity ?? -1).Take(30).ToList();
-            if (got.Count > 0) { achList.Children.Add(T("DÉBLOQUÉS RÉCEMMENT", 12, true, Br(cyan))); achList.Children.Add(new Border { Height = 8 }); foreach (var it in got) AchRow(it); }
+            var got = list.Where(x => x.Earned == true).OrderByDescending(x => x.Date).ToList();          // tous les succès débloqués restent dans la liste (plus seulement les 5 derniers)
+            var todo = list.Where(x => x.Earned != true).OrderByDescending(x => x.Rarity ?? -1).Take(150).ToList();
             if (todo.Count > 0) { achList.Children.Add(T("À DÉBLOQUER  ·  ✚ + Ⓐ : astuce  ·  Ⓧ : guide web", 12, true, grey)); achList.Children.Add(new Border { Height = 8 }); foreach (var it in todo) AchRow(it); }
+            if (got.Count > 0) { achList.Children.Add(T("DÉBLOQUÉS", 12, true, Br(cyan))); achList.Children.Add(new Border { Height = 8 }); foreach (var it in got) AchRow(it); }
             // astuce sous chaque trophée (version courte, la page PSTHC n'est lue qu'une fois) ; Ⓐ affiche l'astuce en entier
             if (aTrans.Count > 0)          // tous les succès en français, quel que soit le jeu (traduction mise en cache, comme la page Succès)
             {
@@ -515,7 +520,7 @@ tb.Text = string.IsNullOrWhiteSpace(txt)
         {
             pageHost.Children.Clear();
             if (p == 2) RefreshCaps(); else if (p == 3) RefreshFriends(); else if (p == 4) RefreshSys(); else if (p == 5) RefreshMusic();
-            pageHost.Children.Add(p == 0 ? (UIElement)achScroll : p == 2 ? capsScroll : p == 3 ? friendsScroll : p == 4 ? sysPage : p == 5 ? (UIElement)musicScroll : timePage);
+            pageHost.Children.Add(p == 0 ? (UIElement)achPage : p == 2 ? capsScroll : p == 3 ? friendsScroll : p == 4 ? sysPage : p == 5 ? (UIElement)musicScroll : timePage);
         }
         ScrollViewer CurScroll() => entries[sel].Page switch { 0 => achScroll, 2 => capsScroll, 3 => friendsScroll, 5 => musicScroll, _ => null };
         void UpdateSel()
@@ -548,8 +553,12 @@ tb.Text = string.IsNullOrWhiteSpace(txt)
             clockRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             clockRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             clockRow.Children.Add(clock);
-            var platTb = new TextBlock { Text = nintLabel, FontSize = 22, FontWeight = FontWeights.Bold, Foreground = Br(cyan), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, TextAlignment = TextAlignment.Center };          // centré entre l'heure et le bord du panneau
-            Grid.SetColumn(platTb, 1); clockRow.Children.Add(platTb);
+            var platTb = new TextBlock { Text = nintLabel == "GameCube" ? "Nintendo GameCube" : nintLabel, FontSize = 20, TextWrapping = TextWrapping.Wrap, FontWeight = FontWeights.Bold, Foreground = Br(cyan), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, TextAlignment = TextAlignment.Center };          // centré entre l'heure et le bord du panneau
+            FrameworkElement platLogo = null; try { platLogo = PlatformIcons.Create(nintLabel, 34, Br(cyan)); } catch { }          // logo de la console (les mêmes que dans tes collections)
+            var platBox = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+            if (platLogo != null) platBox.Children.Add(platLogo);
+            platBox.Children.Add(platTb);
+            Grid.SetColumn(platBox, 1); clockRow.Children.Add(platBox);
             menu.Children.Add(clockRow);
         }
         else menu.Children.Add(clock);
