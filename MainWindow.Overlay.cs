@@ -622,7 +622,8 @@ tb.Text = string.IsNullOrWhiteSpace(txt)
         root.Children.Add(main);
 
         bool opaqueWin = false;          // RMG (N64) : le journal montre l'overlay « visible au premier plan » mais l'écran reste sur le jeu : une fenêtre transparente (calque) n'est pas affichée par-dessus son plein écran → fenêtre opaque
-        try { opaqueWin = Process.GetProcessesByName("RMG").Any(q => { try { return q.MainWindowHandle != IntPtr.Zero; } catch { return false; } }); } catch { }
+        IntPtr rmgHwnd = IntPtr.Zero;
+        try { foreach (var qr in Process.GetProcessesByName("RMG")) { try { if (qr.MainWindowHandle != IntPtr.Zero) { rmgHwnd = qr.MainWindowHandle; opaqueWin = true; } } catch { } } } catch { }
         var w = new Window
         {
             WindowStyle = WindowStyle.None, AllowsTransparency = !opaqueWin, ResizeMode = ResizeMode.NoResize, ShowInTaskbar = false, Topmost = true,
@@ -778,6 +779,7 @@ tb.Text = string.IsNullOrWhiteSpace(txt)
             if (forcedFg && gameHwnd != IntPtr.Zero) OvForeground(gameHwnd);          // le jeu reprend le focus
             OvUnpin(); Mouse.OverrideCursor = null;
             overlayWin = null; OvResumeEmu();          // le jeu reprend
+            if (rmgHwnd != IntPtr.Zero) { try { ShowWindow(rmgHwnd, 9); OvForeground(rmgHwnd); } catch { } }          // RMG réduit pendant l'overlay : on le restaure
         };
         overlayWin = w;
         try { w.Opacity = 0; w.Show(); }
@@ -786,6 +788,10 @@ tb.Text = string.IsNullOrWhiteSpace(txt)
         fade.Completed += (_, _) => { w.BeginAnimation(UIElement.OpacityProperty, null); w.Opacity = 1; };          // l'animation lâche l'opacité (la capture d'écran la modifie)
         w.BeginAnimation(UIElement.OpacityProperty, fade);
         Top();
+        if (rmgHwnd != IntPtr.Zero)          // plein écran RMG : il reste devant l'overlay → on le réduit le temps de l'overlay (restauré à la fermeture)
+        {
+            try { ShowWindow(rmgHwnd, 6); LogAdd("Overlay : RMG réduit le temps de l'overlay"); var hw0 = new System.Windows.Interop.WindowInteropHelper(w).Handle; if (hw0 != IntPtr.Zero) OvForeground(hw0); } catch { }
+        }
         if (wiiLook)          // jeu émulé : mis en pause une fois l'overlay affiché (un émulateur gelé avant l'affichage pouvait le garder caché)
         {
             var pauseDelay = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(600) };
