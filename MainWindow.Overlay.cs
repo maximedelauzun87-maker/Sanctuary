@@ -182,7 +182,7 @@ public partial class MainWindow
         var achScroll = new ScrollViewer { Content = achList, VerticalScrollBarVisibility = ScrollBarVisibility.Hidden, Focusable = false };
         List<AchGame> hits = new();
         if (g != null) { try { hits = AchGamesFor(g).Where(a => a.Total > 0).ToList(); } catch { } }
-        if (retroOverlay && g != null)          // jeu Wii / GameCube : on affiche les trophées RetroAchievements (jeu même jamais joué sur le compte : cherché par son nom dans la liste de sa console)
+        if (wiiLook && g != null)          // jeu Wii / GameCube : on affiche les trophées RetroAchievements (jeu même jamais joué sur le compte : cherché par son nom dans la liste de sa console)
         {
             var raHits = hits.Where(a => a.Source == "ra" && !System.Text.RegularExpressions.Regex.IsMatch(a.Name ?? "", @"(?i)subset")).ToList();          // les sous-ensembles RetroAchievements (« [Subset - …] », 1 à quelques succès) ne sont pas le jeu
             if (raHits.Count > 0) hits = raHits;
@@ -257,7 +257,7 @@ tb.Text = string.IsNullOrWhiteSpace(txt)
             Dispatcher.BeginInvoke(new Action(() => { if (wasIn && aRows.Count > 0) { inList = true; aSel = Math.Min(wasSel, aRows.Count - 1); HighlightA(); } }), System.Windows.Threading.DispatcherPriority.Background);
             if (hits.Count > 0)
             {
-                int e0 = retroOverlay ? list.Count(x => x.Earned == true) : hits.Sum(a => a.Earned), t0 = retroOverlay ? list.Count : hits.Sum(a => a.Total);
+                int e0 = wiiLook ? list.Count(x => x.Earned == true) : hits.Sum(a => a.Earned), t0 = wiiLook ? list.Count : hits.Sum(a => a.Total);
                 achList.Children.Add(T($"{e0} / {t0} succès débloqués  ·  {(t0 > 0 ? (int)Math.Round(100.0 * e0 / t0) : 0)} %", 20, true, Br(cyan)));
                 achList.Children.Add(new ProgressBar { Minimum = 0, Maximum = 100, Value = t0 > 0 ? 100.0 * e0 / t0 : 0, Height = 8, Margin = new Thickness(0, 8, 0, 0), BorderThickness = new Thickness(0), Foreground = Br(cyan), Background = Br(tintC, 0x22) });
                 achList.Children.Add(new Border { Height = 16 });
@@ -267,7 +267,7 @@ tb.Text = string.IsNullOrWhiteSpace(txt)
             if (got.Count > 0) { achList.Children.Add(T("DÉBLOQUÉS RÉCEMMENT", 12, true, Br(cyan))); achList.Children.Add(new Border { Height = 8 }); foreach (var it in got) AchRow(it); }
             if (todo.Count > 0) { achList.Children.Add(T("À DÉBLOQUER  ·  ✚ + Ⓐ : astuce  ·  Ⓧ : guide web", 12, true, grey)); achList.Children.Add(new Border { Height = 8 }); foreach (var it in todo) AchRow(it); }
             // astuce sous chaque trophée (version courte, la page PSTHC n'est lue qu'une fois) ; Ⓐ affiche l'astuce en entier
-            if (retroOverlay)          // trophées RetroAchievements en français (traduction mise en cache, comme la page Succès)
+            if (wiiLook)          // trophées RetroAchievements en français (traduction mise en cache, comme la page Succès)
             {
                 var snapT = aTrans.ToList();
                 _ = Task.Run(async () =>
@@ -291,7 +291,7 @@ tb.Text = string.IsNullOrWhiteSpace(txt)
                     }));
                 });
             }
-            if (g == null || retroOverlay) return;          // les astuces PSTHC concernent les jeux PlayStation
+            if (g == null || wiiLook) return;          // les astuces PSTHC concernent les jeux PlayStation
             int gen = ++tipGen; var snap = aRows.ToList(); string gname0 = g.Name;
             _ = Task.Run(async () =>
             {
@@ -311,7 +311,7 @@ tb.Text = string.IsNullOrWhiteSpace(txt)
         }
         if (g != null && hits.Count > 0)
         {
-            var src = retroOverlay ? hits.OrderByDescending(a => a.Total).ThenByDescending(a => a.Earned).First() : hits.OrderByDescending(a => a.Earned).First();          // jeu Dolphin : l'ensemble le plus fourni (le jeu complet)
+            var src = wiiLook ? hits.OrderByDescending(a => a.Total).ThenByDescending(a => a.Earned).First() : hits.OrderByDescending(a => a.Earned).First();          // jeu Dolphin : l'ensemble le plus fourni (le jeu complet)
             _ = Task.Run(async () =>
             {
                 try
@@ -321,10 +321,10 @@ tb.Text = string.IsNullOrWhiteSpace(txt)
                     var fresh = await LoadAchItemsAsync(src);
                     await Dispatcher.InvokeAsync(() => RenderAch(fresh));
                 }
-                catch (Exception ex) { LogAdd("Overlay succès : " + ex.Message); await Dispatcher.InvokeAsync(() => { achLoading.Text = retroOverlay ? ex.Message : "Liste des succès indisponible."; }); }
+                catch (Exception ex) { LogAdd("Overlay succès : " + ex.Message); await Dispatcher.InvokeAsync(() => { achLoading.Text = wiiLook ? ex.Message : "Liste des succès indisponible."; }); }
             });
         }
-        else achLoading.Text = g == null ? "Aucun jeu détecté." : retroOverlay ? "Trophées RetroAchievements : renseigne ton pseudo et ta clé API RetroAchievements dans les Paramètres de Sanctuary." : "Aucune donnée de succès pour ce jeu.";
+        else achLoading.Text = g == null ? "Aucun jeu détecté." : wiiLook ? "Trophées RetroAchievements : renseigne ton pseudo et ta clé API RetroAchievements dans les Paramètres de Sanctuary." : "Aucune donnée de succès pour ce jeu.";
         try { LogAdd("Overlay : jeu = " + (g?.Name ?? "aucun") + " · fiches de succès trouvées = " + hits.Count + " · Wiimote : " + WiimotePad.OvDiag); } catch { }          // aide au diagnostic : jeu repéré, succès et dernier rapport de la Wiimote
 
         // ── page « Temps de jeu »
@@ -725,7 +725,7 @@ tb.Text = string.IsNullOrWhiteSpace(txt)
             overlayWin = null; OvResumeEmu();          // le jeu reprend
         };
         overlayWin = w;
-        if (retroOverlay) OvPauseEmu();          // jeu Dolphin : en pause tant que l'overlay est ouvert
+        if (wiiLook) OvPauseEmu();          // jeu Dolphin : en pause tant que l'overlay est ouvert
         w.Opacity = 0; w.Show();
         var fade = new System.Windows.Media.Animation.DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(180));          // apparition en fondu
         fade.Completed += (_, _) => { w.BeginAnimation(UIElement.OpacityProperty, null); w.Opacity = 1; };          // l'animation lâche l'opacité (la capture d'écran la modifie)

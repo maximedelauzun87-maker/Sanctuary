@@ -38,7 +38,7 @@ public static class WiimotePad
     public static void OverlayCalibrate()
     {
         int x = ovSx, y = ovSy;
-        if (x >= 0 && y >= 0 && Math.Abs(x - 128) <= 25 && Math.Abs(y - 128) <= 25) { ovCx = x; ovCy = y; } else { ovCx = ovCy = 128; }
+        if (x >= 0 && y >= 0 && Math.Abs(x - 128) <= 90 && Math.Abs(y - 128) <= 90) { ovCx = x; ovCy = y; } else { ovCx = ovCy = 128; }
         ovDirKey = 0; ovDirCnt = 0;
     }
     public static string OvCenter => "centre du stick " + ovCx + "," + ovCy;
@@ -55,9 +55,10 @@ public static class WiimotePad
             if (sx >= 10 && sx <= 245 && sy >= 10 && sy <= 245)          // Nunchuk branché (valeurs vraisemblables : 0 ou 255 = octets mal alignés ou extension absente, jamais une direction) : stick = croix, Z = A, C = B
             {
                 ovSx = sx; ovSy = sy;
-                int dm = 0, dx = sx - ovCx, dy = sy - ovCy;
-                if (dx < -50) dm |= Left; else if (dx > 50) dm |= Right;
-                if (dy > 50) dm |= Up; else if (dy < -50) dm |= Down;
+                int dm = 0;          // seuils proportionnels à la course restante de chaque côté du centre (un Nunchuk au repos vers 200,190 reste utilisable dans les 4 sens)
+                int tHx = Math.Max(18, (228 - ovCx) / 2), tLx = Math.Max(18, (ovCx - 28) / 2), tHy = Math.Max(18, (228 - ovCy) / 2), tLy = Math.Max(18, (ovCy - 28) / 2);
+                if (sx < ovCx - tLx) dm |= Left; else if (sx > ovCx + tHx) dm |= Right;
+                if (sy > ovCy + tHy) dm |= Up; else if (sy < ovCy - tLy) dm |= Down;
                 if (dm != 0 && dm == ovDirKey) ovDirCnt++; else { ovDirKey = dm; ovDirCnt = dm != 0 ? 1 : 0; }
                 if (ovDirCnt >= 3) m |= dm;          // direction confirmée sur 3 rapports de suite : un rapport isolé faux ne déplace rien
                 if ((nb & 0x01) == 0) m |= BtnA; if ((nb & 0x02) == 0) m |= BtnB;
