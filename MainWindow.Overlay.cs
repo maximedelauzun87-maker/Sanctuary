@@ -216,10 +216,10 @@ public partial class MainWindow
         {
             var raHits = hits.Where(a => a.Source == "ra" && !System.Text.RegularExpressions.Regex.IsMatch(a.Name ?? "", @"(?i)subset")).ToList();          // les sous-ensembles RetroAchievements (« [Subset - …] », 1 à quelques succès) ne sont pas le jeu
             if (raHits.Count > 0) hits = raHits;
-            else if (!string.IsNullOrWhiteSpace(cfg.RaUser) && !string.IsNullOrWhiteSpace(cfg.RaKey) && (nintLabel == "Wii" || nintLabel == "GameCube" || retroOverlay))
+            else if (!string.IsNullOrWhiteSpace(cfg.RaUser) && !string.IsNullOrWhiteSpace(cfg.RaKey) && (nintLabel != null || retroOverlay))
             {
                 string plat0 = string.Join(" ", g.Platforms ?? new List<string>()).ToLowerInvariant();
-                hits = new List<AchGame> { new AchGame { Source = "ra", Name = g.Name, Detail = "RetroAchievements · " + (plat0.Contains("gamecube") ? "GameCube" : "Wii"), Total = 1 } };
+                hits = new List<AchGame> { new AchGame { Source = "ra", Name = g.Name, Detail = "RetroAchievements · " + (nintLabel ?? (plat0.Contains("gamecube") ? "GameCube" : "Wii")), Total = 1 } };
             }
         }
         var aRows = new List<(AchItem It, Border Box, TextBlock Guide)>();
