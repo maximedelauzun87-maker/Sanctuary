@@ -299,7 +299,8 @@ tb.Text = string.IsNullOrWhiteSpace(txt)
             // astuce sous chaque trophée (version courte, la page PSTHC n'est lue qu'une fois) ; Ⓐ affiche l'astuce en entier
             if (aTrans.Count > 0)          // tous les succès en français, quel que soit le jeu (traduction mise en cache, comme la page Succès)
             {
-                var snapT = aTrans.ToList();
+                var snapT = aTrans.ToList(); int trOk = 0, trKo = 0; string trErr = null;
+                try { LogAdd("Overlay : traduction de " + snapT.Count(rt => rt.It.Lang != "fr") + " succès en français (sur " + snapT.Count + ", source " + (hits.Count > 0 ? hits[0].Source : "?") + ")"); } catch { }
                 _ = Task.Run(async () =>
                 {
                     var gateT = new SemaphoreSlim(3);
@@ -315,10 +316,12 @@ tb.Text = string.IsNullOrWhiteSpace(txt)
                             if (string.IsNullOrWhiteSpace(frT)) return;
                             var partsT = frT.Split(new[] { '\n' }, 2, StringSplitOptions.RemoveEmptyEntries);
                             await Dispatcher.InvokeAsync(() => { if (overlayWin == null) return; rt.Tt.Text = rt.Pre + partsT[0].Trim() + rt.Suf; if (partsT.Length > 1 && rt.Dt != null) rt.Dt.Text = partsT[1].Trim(); });
+                            Interlocked.Increment(ref trOk);
                         }
-                        catch { }
+                        catch (Exception exT) { Interlocked.Increment(ref trKo); trErr ??= exT.Message; }
                         finally { gateT.Release(); }
                     }));
+                    if (trKo > 0) { try { LogAdd("Overlay : traduction des succès : " + trOk + " faits, " + trKo + " échecs (" + trErr + ")"); } catch { } }
                 });
             }
             if (g == null || wiiLook) return;          // les astuces PSTHC concernent les jeux PlayStation
@@ -542,8 +545,11 @@ tb.Text = string.IsNullOrWhiteSpace(txt)
         if (nintLabel != null)          // nom de la console à droite de l'heure (lettres, pas le logo officiel)
         {
             var clockRow = new Grid();
+            clockRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            clockRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             clockRow.Children.Add(clock);
-            clockRow.Children.Add(new TextBlock { Text = nintLabel, FontSize = 22, FontWeight = FontWeights.Bold, Foreground = Br(cyan), HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center });
+            var platTb = new TextBlock { Text = nintLabel, FontSize = 22, FontWeight = FontWeights.Bold, Foreground = Br(cyan), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, TextAlignment = TextAlignment.Center };          // centré entre l'heure et le bord du panneau
+            Grid.SetColumn(platTb, 1); clockRow.Children.Add(platTb);
             menu.Children.Add(clockRow);
         }
         else menu.Children.Add(clock);
