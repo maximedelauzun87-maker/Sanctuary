@@ -184,7 +184,7 @@ public partial class MainWindow
         if (g != null) { try { hits = AchGamesFor(g).Where(a => a.Total > 0).ToList(); } catch { } }
         if (retroOverlay && g != null)          // jeu Wii / GameCube : on affiche les trophées RetroAchievements (jeu même jamais joué sur le compte : cherché par son nom dans la liste de sa console)
         {
-            var raHits = hits.Where(a => a.Source == "ra").ToList();
+            var raHits = hits.Where(a => a.Source == "ra" && !System.Text.RegularExpressions.Regex.IsMatch(a.Name ?? "", @"(?i)subset")).ToList();          // les sous-ensembles RetroAchievements (« [Subset - …] », 1 à quelques succès) ne sont pas le jeu
             if (raHits.Count > 0) hits = raHits;
             else if (!string.IsNullOrWhiteSpace(cfg.RaUser) && !string.IsNullOrWhiteSpace(cfg.RaKey))
             {
@@ -193,6 +193,7 @@ public partial class MainWindow
             }
         }
         var aRows = new List<(AchItem It, Border Box, TextBlock Guide)>();
+        var aTrans = new List<(AchItem It, TextBlock Tt, TextBlock Dt, string Pre, string Suf)>();          // titres et descriptions à traduire en français
         int aSel = 0; bool inList = false;
         string kindOf = hits.Count > 0 ? AchKind(hits[0].Detail) : "";          // plateforme du jeu : choisit le site de guide
         async void ShowGuide(AchItem it, TextBlock tb)
@@ -235,8 +236,13 @@ tb.Text = string.IsNullOrWhiteSpace(txt)
         {
             bool unlocked = it.Earned == true;
             var box = new StackPanel();
-            box.Children.Add(T((unlocked ? "✔  " : "🔒  ") + (string.IsNullOrWhiteSpace(it.Title) ? "Succès" : it.Title) + (unlocked && it.Date > 0 ? "   · " + DateTimeOffset.FromUnixTimeSeconds((long)it.Date).LocalDateTime.ToString("dd/MM/yyyy") : (it.Rarity != null ? "   · " + it.Rarity.Value.ToString("0.#") + " %" : "")), 16, true, unlocked ? Br(Color.FromRgb(0x8B, 0xD1, 0x5C)) : txtBr));
-            if (!string.IsNullOrWhiteSpace(it.Desc)) { var d = T(it.Desc, 13, false, grey); d.Margin = new Thickness(26, 2, 0, 0); box.Children.Add(d); }
+            string pre = unlocked ? "✔  " : "🔒  ";
+            string suf = unlocked && it.Date > 0 ? "   · " + DateTimeOffset.FromUnixTimeSeconds((long)it.Date).LocalDateTime.ToString("dd/MM/yyyy") : (it.Rarity != null ? "   · " + it.Rarity.Value.ToString("0.#") + " %" : "");
+            var ttb = T(pre + (string.IsNullOrWhiteSpace(it.Title) ? "Succès" : it.Title) + suf, 16, true, unlocked ? Br(wiiLook ? Color.FromRgb(0x2E, 0x9E, 0x3E) : Color.FromRgb(0x8B, 0xD1, 0x5C)) : txtBr);
+            box.Children.Add(ttb);
+            TextBlock dtb = null;
+            if (!string.IsNullOrWhiteSpace(it.Desc)) { dtb = T(it.Desc, 13, false, grey); dtb.Margin = new Thickness(26, 2, 0, 0); box.Children.Add(dtb); }
+            aTrans.Add((it, ttb, dtb, pre, suf));
             var gtb = T("", 13, false, Br(cyan)); gtb.Margin = new Thickness(26, 8, 0, 0); gtb.Visibility = Visibility.Collapsed; box.Children.Add(gtb);
             var bd = new Border { Child = box, Padding = new Thickness(8, 6, 8, 6), Margin = new Thickness(0, 0, 0, 6), CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1), BorderBrush = Brushes.Transparent, Background = Brushes.Transparent };
             bd.MouseLeftButtonUp += (_, _) => ShowGuide(it, gtb);          // à la souris (en mode manette, les clics sont bloqués)
@@ -246,7 +252,7 @@ tb.Text = string.IsNullOrWhiteSpace(txt)
         void RenderAch(List<AchItem> list)
         {
             bool wasIn = inList; int wasSel = aSel;          // le rechargement des succès (cache puis liste fraîche) ne doit pas sortir de la liste
-            achList.Children.Clear(); aRows.Clear(); inList = false;
+            achList.Children.Clear(); aRows.Clear(); aTrans.Clear(); inList = false;
             if (list == null || list.Count == 0) { achList.Children.Add(T("Liste des succès indisponible pour ce jeu.", 15, false, grey)); return; }
             Dispatcher.BeginInvoke(new Action(() => { if (wasIn && aRows.Count > 0) { inList = true; aSel = Math.Min(wasSel, aRows.Count - 1); HighlightA(); } }), System.Windows.Threading.DispatcherPriority.Background);
             if (hits.Count > 0)
@@ -261,6 +267,30 @@ tb.Text = string.IsNullOrWhiteSpace(txt)
             if (got.Count > 0) { achList.Children.Add(T("DÉBLOQUÉS RÉCEMMENT", 12, true, Br(cyan))); achList.Children.Add(new Border { Height = 8 }); foreach (var it in got) AchRow(it); }
             if (todo.Count > 0) { achList.Children.Add(T("À DÉBLOQUER  ·  ✚ + Ⓐ : astuce  ·  Ⓧ : guide web", 12, true, grey)); achList.Children.Add(new Border { Height = 8 }); foreach (var it in todo) AchRow(it); }
             // astuce sous chaque trophée (version courte, la page PSTHC n'est lue qu'une fois) ; Ⓐ affiche l'astuce en entier
+            if (retroOverlay)          // trophées RetroAchievements en français (traduction mise en cache, comme la page Succès)
+            {
+                var snapT = aTrans.ToList();
+                _ = Task.Run(async () =>
+                {
+                    var gateT = new SemaphoreSlim(3);
+                    await Task.WhenAll(snapT.Where(rt => rt.It.Lang != "fr").Select(async rt =>
+                    {
+                        await gateT.WaitAsync();
+                        try
+                        {
+                            if (overlayWin == null) return;
+                            var srcT = (rt.It.Title + "\n" + rt.It.Desc).Trim();
+                            int hT; unchecked { hT = 23; foreach (var chT in srcT) hT = hT * 31 + chT; if (hT == int.MinValue) hT = 0; }
+                            var frT = await translator.TranslateAsync(-Math.Abs(hT % 2000000000) - 1, srcT, CancellationToken.None);
+                            if (string.IsNullOrWhiteSpace(frT)) return;
+                            var partsT = frT.Split(new[] { '\n' }, 2, StringSplitOptions.RemoveEmptyEntries);
+                            await Dispatcher.InvokeAsync(() => { if (overlayWin == null) return; rt.Tt.Text = rt.Pre + partsT[0].Trim() + rt.Suf; if (partsT.Length > 1 && rt.Dt != null) rt.Dt.Text = partsT[1].Trim(); });
+                        }
+                        catch { }
+                        finally { gateT.Release(); }
+                    }));
+                });
+            }
             if (g == null || retroOverlay) return;          // les astuces PSTHC concernent les jeux PlayStation
             int gen = ++tipGen; var snap = aRows.ToList(); string gname0 = g.Name;
             _ = Task.Run(async () =>
@@ -281,7 +311,7 @@ tb.Text = string.IsNullOrWhiteSpace(txt)
         }
         if (g != null && hits.Count > 0)
         {
-            var src = hits.OrderByDescending(a => a.Earned).First();
+            var src = retroOverlay ? hits.OrderByDescending(a => a.Total).ThenByDescending(a => a.Earned).First() : hits.OrderByDescending(a => a.Earned).First();          // jeu Dolphin : l'ensemble le plus fourni (le jeu complet)
             _ = Task.Run(async () =>
             {
                 try
@@ -517,6 +547,8 @@ tb.Text = string.IsNullOrWhiteSpace(txt)
         UpdateSel();
         var toastTb = new TextBlock { FontSize = 13, Foreground = Br(cyan), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 12, 0, 0), Visibility = Visibility.Collapsed };
         menu.Children.Add(toastTb);
+        var wiiDiagTb = new TextBlock { FontSize = 11, Foreground = grey, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 10, 0, 0), Visibility = wiiLook ? Visibility.Visible : Visibility.Collapsed };          // lecture brute de la Wiimote (aide au réglage du Nunchuk)
+        menu.Children.Add(wiiDiagTb);
         var toastTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(4) };
         toastTimer.Tick += (_, _) => { toastTimer.Stop(); toastTb.Visibility = Visibility.Collapsed; };
         ovToast = msg => { toastTb.Text = msg; toastTb.Visibility = Visibility.Visible; toastTimer.Stop(); toastTimer.Start(); };
@@ -633,6 +665,7 @@ tb.Text = string.IsNullOrWhiteSpace(txt)
                 if (!found && WiimotePad.TryGetOverlay(out var wm0))          // Wiimote (croix, A, B) ou Nunchuk (stick, Z = A, C = B)
                 {
                     found = true; m = wm0; ry = 0;
+                    if (wiiLook) wiiDiagTb.Text = "Wiimote : " + WiimotePad.OvDiag + " · " + WiimotePad.OvCenter;
                     if ((m & 1) != 0) m |= 0x10000; if ((m & 2) != 0) m |= 0x20000; if ((m & 4) != 0) m |= 0x40000; if ((m & 8) != 0) m |= 0x80000;
                 }
                 if (!found) return;

@@ -490,7 +490,7 @@ public class AchSources
                 if (results == null || results.Count == 0) break;
                 var hit = results.Where(x => x != null).Select(x => (x, l: Loose(Str(x["Title"]))))
                     .Where(t => t.l == want || (t.l.Length >= 8 && want.Length >= 8 && (t.l.Length <= want.Length ? ContainsSameGame(t.l, want) : ContainsSameGame(want, t.l))))
-                    .OrderByDescending(t => t.l == want ? 1 : 0).FirstOrDefault();
+                    .OrderByDescending(t => t.l == want ? 1 : 0).ThenByDescending(t => Num(t.x["MaxPossible"])).FirstOrDefault();          // à titre égal, l'ensemble le plus fourni (pas un sous-ensemble de 1 succès)
                 if (hit.x != null) gameId = (int)Num(hit.x["GameID"]);
             }
         }

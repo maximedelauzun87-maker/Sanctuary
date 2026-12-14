@@ -29,14 +29,16 @@ public static class WiimotePad
         mask = 0;
         if (!dolphinUp) { if (!connected) return false; mask = buttons; return true; }
         if (Environment.TickCount64 - Interlocked.Read(ref ovPadTick) > 4000) return false;
-        mask = ovPadMask; return true;
+        mask = ovPadMask;
+        if (Environment.TickCount64 - Interlocked.Read(ref ovPadTick) > 300) mask &= ~0xF;          // plus aucun rapport depuis 0,3 s : la direction n'est plus tenue (évite une direction « bloquée »)
+        return true;
     }
     static volatile int ovSx = -1, ovSy = -1, ovCx = 128, ovCy = 128; static int ovDirKey, ovDirCnt;
     /// <summary>À l'ouverture de l'overlay : le stick du Nunchuk au repos devient le centre (certains Nunchuks ne reposent pas sur 128, d'où un déplacement « tout seul »).</summary>
     public static void OverlayCalibrate()
     {
         int x = ovSx, y = ovSy;
-        if (x >= 0 && y >= 0 && Math.Abs(x - 128) <= 40 && Math.Abs(y - 128) <= 40) { ovCx = x; ovCy = y; } else { ovCx = ovCy = 128; }
+        if (x >= 0 && y >= 0 && Math.Abs(x - 128) <= 25 && Math.Abs(y - 128) <= 25) { ovCx = x; ovCy = y; } else { ovCx = ovCy = 128; }
         ovDirKey = 0; ovDirCnt = 0;
     }
     public static string OvCenter => "centre du stick " + ovCx + "," + ovCy;

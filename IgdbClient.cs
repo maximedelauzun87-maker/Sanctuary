@@ -130,7 +130,8 @@ public class IgdbClient
         query = (query ?? "").Replace("\"", " ").Trim();
         var w = new List<string> { "version_parent = null" };
         if (!string.IsNullOrEmpty(genres) && Genre.TryGetValue(genres, out var gw)) w.Add(gw);
-        if (!string.IsNullOrEmpty(platforms) && Plat.TryGetValue(platforms, out var pw)) w.Add($"platforms = ({pw})");
+        if (!string.IsNullOrEmpty(platforms) && platforms.StartsWith("igdb:")) w.Add($"platforms = ({platforms.Substring(5)})");          // identifiant de plateforme IGDB direct (émulation : « igdb:5 » = Wii)
+        else if (!string.IsNullOrEmpty(platforms) && Plat.TryGetValue(platforms, out var pw)) w.Add($"platforms = ({pw})");
         bool co = !string.IsNullOrWhiteSpace(company);
         if (co)          // tous les jeux d'un développeur / éditeur
         {

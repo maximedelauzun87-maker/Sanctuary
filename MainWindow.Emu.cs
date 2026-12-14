@@ -306,6 +306,22 @@ public partial class MainWindow
     }
 
     /// <summary>Le jeu IGDB trouvé est-il le bon épisode ? « God of War II » ne doit pas devenir « God of War ».</summary>
+    /// <summary>Nom de projet de fan (version recompilée, « HD », « Online », portage…) : jamais choisi pour un jeu de console, sauf si le fichier porte le même mot.</summary>
+    static bool IgdbFanName(string s) => System.Text.RegularExpressions.Regex.IsMatch(s ?? "", @"(?i)online|recompiled|compiled|\bfps\b|\bhd\b|unreal engine|remake|demake|decomp|\bport\b|\bmod\b|remix");
+    /// <summary>La fiche IGDB existe bien sur la plateforme de la console émulée (une fiche sans plateforme connue est acceptée).</summary>
+    static bool EmuPlatOk(string console, Game g)
+    {
+        var ps = g?.Platforms; if (ps == null || ps.Count == 0) return true;
+        return console switch
+        {
+            "wii" => ps.Any(p => p is "Wii" or "GameCube" or "Nintendo GameCube"),
+            "n64" => ps.Any(p => p.Contains("Nintendo 64")),
+            "snes" => ps.Any(p => p.Contains("Super Nintendo") || p.Contains("Super Famicom")),
+            "ps2" => ps.Any(p => p.Contains("PlayStation 2")),
+            "ps1" => ps.Any(p => p == "PlayStation" || p.Contains("PlayStation 1")),
+            _ => true,
+        };
+    }
     static bool SameEpisode(string fileTitle, string igdbName)
     {
         var a = NumNorm(fileTitle); var b = NumNorm(igdbName);
@@ -349,7 +365,7 @@ public partial class MainWindow
             }
             foreach (var f in found) { var old = emuCache.Entries.FirstOrDefault(x => string.Equals(x.Path, f.Path, StringComparison.OrdinalIgnoreCase)); if (old != null && old.Searched) { f.Game = old.Game; f.Searched = true; } }
             foreach (var f2 in found.Where(x => x.Searched && x.Game != null).ToList())
-                if (!SameEpisode(f2.Title, f2.Game.Name)) { f2.Game = null; f2.Searched = false; }          // ancienne association erronée (autre épisode)
+                if (!SameEpisode(f2.Title, f2.Game.Name) || (IgdbFanName(f2.Game.Name) && !IgdbFanName(f2.Title)) || (!EmuPlatOk(f2.Console, f2.Game) && NormName(f2.Game.Name) != NormName(f2.Title))) { f2.Game = null; f2.Searched = false; }          // ancienne association erronée (autre épisode, projet de fan, autre plateforme)
             foreach (var grp in found.Where(x => x.Game != null).GroupBy(x => x.Console + "|" + x.Game.Id).Where(g => g.Count() > 1))
                 foreach (var dup in grp.Skip(1)) { dup.Game = null; dup.Searched = false; }          // deux fichiers sur la même fiche : le second est refait
             emuCache.Entries = found; emuCache.Save();
@@ -361,10 +377,16 @@ public partial class MainWindow
                 try
                 {
                     var def = Emulators.Of(entry.Console);
-                    var (res, _, _) = await igdb.SearchAsync(entry.Title, 1, "-added", "", def.IgdbPlatform);
-                    if (res.Count == 0) (res, _, _) = await igdb.SearchAsync(entry.Title, 1, "-added", "", "");
+                    var (res, _, _) = await igdb.SearchAsync(entry.Title, 1, "-added", "", "igdb:" + def.IgdbPlatform);          // plateforme IGDB directe (avant : « 4 » = PC, « 5 » = Mac, « 7 » = Switch, d'où les fiches de projets de fans)
                     var n = NormName(entry.Title);
-                    entry.Game = res.FirstOrDefault(g => NormName(g.Name) == n) ?? res.FirstOrDefault(g => SameEpisode(entry.Title, g.Name));
+                    var pick = res.FirstOrDefault(g => NormName(g.Name) == n);
+                    if (pick == null)
+                    {
+                        var (res2, _, _) = await igdb.SearchAsync(entry.Title, 1, "-added", "", "");
+                        pick = res2.FirstOrDefault(g => NormName(g.Name) == n && EmuPlatOk(entry.Console, g));
+                        res = res.Concat(res2.Where(r2 => res.All(x0 => x0.Id != r2.Id))).ToList();
+                    }
+                    entry.Game = pick ?? res.Where(g => SameEpisode(entry.Title, g.Name) && EmuPlatOk(entry.Console, g) && (!IgdbFanName(g.Name) || IgdbFanName(entry.Title))).OrderBy(g => Math.Abs(g.Name.Length - entry.Title.Length)).FirstOrDefault();
                     if (entry.Game != null && found.Any(o => !ReferenceEquals(o, entry) && o.Console == entry.Console && o.Game != null && o.Game.Id == entry.Game.Id)) entry.Game = null;          // déjà pris par un autre fichier
                     entry.Searched = true;
                 }
@@ -374,7 +396,7 @@ public partial class MainWindow
             emuCache.Save();
             await Dispatcher.InvokeAsync(SyncEmuCollections);
             LogAdd($"Émulation : {found.Count} jeu(x) trouvé(s) dans {root}");
-            foreach (var fe in found) LogAdd($"Émulation : {fe.Console.ToUpperInvariant()} « {System.IO.Path.GetFileName(fe.Path)} » → " + (fe.Game != null ? $"fiche « {fe.Game.Name} » (n° {fe.Game.Id})" : "aucune fiche IGDB (jeu local)"));
+            foreach (var fe in found) LogAdd($"Émulation : {fe.Console.ToUpperInvariant()} « {System.IO.Path.GetFileName(fe.Path)} » → " + (fe.Game != null ? $"fiche « {fe.Game.Name} » (n° {fe.Game.Id})" : "aucune fiche IGDB (jeu local)") + (fe.Console == "wii" ? (IsGameCubeFile(fe.Path) ? " [GameCube]" : " [Wii]") : ""));
             await EmuInstallMissingAsync();          // émulateurs manquants : téléchargés tout seuls
         }
         catch (Exception ex) { LogAdd("Émulation : " + ex.Message); }
