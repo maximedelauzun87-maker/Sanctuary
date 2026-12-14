@@ -621,11 +621,13 @@ tb.Text = string.IsNullOrWhiteSpace(txt)
         var root = new Grid { Background = wiiLook ? Br(Color.FromRgb(0xC8, 0xE0, 0xF2), 0x70) : Br(Colors.Black, 0x80) };         // voile léger : le jeu reste bien visible derrière
         root.Children.Add(main);
 
+        bool opaqueWin = false;          // RMG (N64) : le journal montre l'overlay « visible au premier plan » mais l'écran reste sur le jeu : une fenêtre transparente (calque) n'est pas affichée par-dessus son plein écran → fenêtre opaque
+        try { opaqueWin = Process.GetProcessesByName("RMG").Any(q => { try { return q.MainWindowHandle != IntPtr.Zero; } catch { return false; } }); } catch { }
         var w = new Window
         {
-            WindowStyle = WindowStyle.None, AllowsTransparency = true, ResizeMode = ResizeMode.NoResize, ShowInTaskbar = false, Topmost = true,
+            WindowStyle = WindowStyle.None, AllowsTransparency = !opaqueWin, ResizeMode = ResizeMode.NoResize, ShowInTaskbar = false, Topmost = true,
             Left = 0, Top = 0, Width = SystemParameters.PrimaryScreenWidth, Height = SystemParameters.PrimaryScreenHeight,
-            Background = Brushes.Transparent, Content = root, ShowActivated = false, FontFamily = new FontFamily("Segoe UI"), Foreground = txtBr,
+            Background = opaqueWin ? Br(Color.FromRgb(0x14, 0x1C, 0x2C)) : Brushes.Transparent, Content = root, ShowActivated = false, FontFamily = new FontFamily("Segoe UI"), Foreground = txtBr,
         };
         w.SourceInitialized += (_, _) => OvNoActivate(w);
 

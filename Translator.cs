@@ -18,6 +18,7 @@ public class Translator
     readonly string file = System.IO.Path.Combine(Paths.Data, "traductions.json");
     readonly Dictionary<string, string> cache;
     readonly object gate = new();
+    static readonly SemaphoreSlim netGate = new(1, 1); static long lastNet;
 
     public Translator(IgdbClient igdb, Config cfg, Action<string> log)
     {
@@ -54,7 +55,21 @@ public class Translator
             catch (OperationCanceledException) { throw; }
             catch (Exception ex) { log($"DeepL : {ex.Message} (repli sur Google Traduction)"); }
         }
-        parts ??= await GoogleAsync(chunks, ct);
+        if (parts == null)
+        {
+            await netGate.WaitAsync(ct);          // une seule requête Google à la fois, espacées : sinon HTTP 429 (trop de requêtes) et les succès restent en anglais
+            try
+            {
+                for (int essai = 0; ; essai++)
+                {
+                    var since = Environment.TickCount64 - lastNet; if (since < 350) await Task.Delay((int)(350 - since), ct);
+                    try { parts = await GoogleAsync(chunks, ct); lastNet = Environment.TickCount64; break; }
+                    catch (OperationCanceledException) { throw; }
+                    catch (Exception exG) when (exG.Message.Contains("429") && essai < 3) { lastNet = Environment.TickCount64; await Task.Delay(2500 * (essai + 1), ct); }          // limite atteinte : pause puis nouvel essai
+                }
+            }
+            finally { netGate.Release(); }
+        }
 
         var fr = string.Join("\n", parts);
         lock (gate)
