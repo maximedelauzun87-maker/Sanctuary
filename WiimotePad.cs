@@ -59,8 +59,8 @@ public static class WiimotePad
                 if (sx < ovCx - tLx) dm |= Left; else if (sx > ovCx + tHx) dm |= Right;
                 if (sy > ovCy + tHy) dm |= Up; else if (sy < ovCy - tLy) dm |= Down;
                 if (dm != 0 && dm == ovDirKey) ovDirCnt++; else { ovDirKey = dm; ovDirCnt = dm != 0 ? 1 : 0; }
-                if (ovDirCnt >= 3) m |= dm;          // direction confirmée sur 3 rapports de suite : un rapport isolé faux ne déplace rien
-                if ((nb & 0x01) == 0) m |= BtnA; if ((nb & 0x02) == 0) m |= BtnB;
+                // Pendant un jeu Dolphin, les octets du Nunchuk arrivent chiffrés (repos mesuré à 200,7 / 201,191 selon les sessions) : le stick et Z/C ne sont pas fiables.
+                // Ils restent lus pour la ligne de diagnostic seulement ; l'overlay se pilote avec la croix de la Wiimote, A et B.
             }
         }
         OvDiag = "rapport 0x" + buf[0].ToString("X2") + " · boutons " + b1.ToString("X2") + "/" + b2.ToString("X2") + (off >= 0 && n >= off + 6 ? " · extension " + buf[off] + "," + buf[off + 1] + " / " + buf[off + 5] : " · sans extension lisible");

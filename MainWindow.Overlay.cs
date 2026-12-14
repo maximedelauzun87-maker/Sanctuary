@@ -165,7 +165,15 @@ public partial class MainWindow
         try { LogAdd("Overlay : jeu = " + (g?.Name ?? "aucun") + (g != null ? " · fiches de succès : " + AchGamesFor(g).Count(a => a.Total > 0) : "")); } catch { }          // jeu émulé lancé depuis Sanctuary (Wii, GameCube, SNES, N64…) : repéré par le suivi de session
 
         if (cfg.OverlayPause) { try { OvPauseGame(g); } catch { } }          // jeu PC : gelé pendant l'overlay (la manette ne le fait plus bouger) ; repris à la fermeture
-        bool wiiLook = retroOverlay;          // jeu Dolphin (Wii / GameCube) : habillage clair façon menu Wii
+        string nintLabel = null;          // console Nintendo émulée (Wii, GameCube, SNES, N64) : même habillage clair, nom de la console en bandeau
+        try
+        {
+            var pl = g?.Platforms ?? new List<string>();
+            if (!pl.Any(p => (p ?? "").Contains("PC", StringComparison.OrdinalIgnoreCase)))
+                nintLabel = pl.Contains("GameCube") ? "GameCube" : pl.Contains("Wii") ? "Wii" : pl.Contains("Super Nintendo") ? "Super Nintendo" : pl.Contains("Nintendo 64") ? "Nintendo 64" : null;
+        }
+        catch { }
+        bool wiiLook = retroOverlay || nintLabel != null;          // jeu Dolphin (Wii / GameCube) : habillage clair façon menu Wii
         var cyan = wiiLook ? Color.FromRgb(0x00, 0x9A, 0xDA) : Color.FromRgb(0x00, 0xF0, 0xFF);
         var tintC = wiiLook ? Color.FromRgb(0x28, 0x50, 0x78) : Colors.White;
         SolidColorBrush Br(Color c, byte a = 255) { var b = new SolidColorBrush(Color.FromArgb(a, c.R, c.G, c.B)); b.Freeze(); return b; }
@@ -186,7 +194,7 @@ public partial class MainWindow
         {
             var raHits = hits.Where(a => a.Source == "ra" && !System.Text.RegularExpressions.Regex.IsMatch(a.Name ?? "", @"(?i)subset")).ToList();          // les sous-ensembles RetroAchievements (« [Subset - …] », 1 à quelques succès) ne sont pas le jeu
             if (raHits.Count > 0) hits = raHits;
-            else if (!string.IsNullOrWhiteSpace(cfg.RaUser) && !string.IsNullOrWhiteSpace(cfg.RaKey))
+            else if (!string.IsNullOrWhiteSpace(cfg.RaUser) && !string.IsNullOrWhiteSpace(cfg.RaKey) && (nintLabel == "Wii" || nintLabel == "GameCube" || retroOverlay))
             {
                 string plat0 = string.Join(" ", g.Platforms ?? new List<string>()).ToLowerInvariant();
                 hits = new List<AchGame> { new AchGame { Source = "ra", Name = g.Name, Detail = "RetroAchievements · " + (plat0.Contains("gamecube") ? "GameCube" : "Wii"), Total = 1 } };
@@ -547,7 +555,7 @@ tb.Text = string.IsNullOrWhiteSpace(txt)
         UpdateSel();
         var toastTb = new TextBlock { FontSize = 13, Foreground = Br(cyan), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 12, 0, 0), Visibility = Visibility.Collapsed };
         menu.Children.Add(toastTb);
-        var wiiDiagTb = new TextBlock { FontSize = 11, Foreground = grey, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 10, 0, 0), Visibility = wiiLook ? Visibility.Visible : Visibility.Collapsed };          // lecture brute de la Wiimote (aide au réglage du Nunchuk)
+        var wiiDiagTb = new TextBlock { FontSize = 11, Foreground = grey, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 10, 0, 0), Visibility = Visibility.Collapsed };          // lecture brute de la Wiimote (aide au réglage du Nunchuk)
         menu.Children.Add(wiiDiagTb);
         var toastTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(4) };
         toastTimer.Tick += (_, _) => { toastTimer.Stop(); toastTb.Visibility = Visibility.Collapsed; };
@@ -567,6 +575,13 @@ tb.Text = string.IsNullOrWhiteSpace(txt)
 
         var root = new Grid { Background = wiiLook ? Br(Color.FromRgb(0xC8, 0xE0, 0xF2), 0x70) : Br(Colors.Black, 0x80) };         // voile léger : le jeu reste bien visible derrière
         root.Children.Add(main);
+        if (nintLabel != null)          // bandeau en haut : nom de la console en lettres (pas le logo officiel)
+        {
+            var banner = new Border { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 10, 0, 0), Padding = new Thickness(34, 4, 34, 6), CornerRadius = new CornerRadius(22), Background = panelBg, BorderBrush = Br(tintC, 0x30), BorderThickness = new Thickness(1) };
+            banner.Effect = new System.Windows.Media.Effects.DropShadowEffect { BlurRadius = 18, ShadowDepth = 3, Opacity = 0.3, Color = Color.FromRgb(0x20, 0x50, 0x80) };
+            banner.Child = new TextBlock { Text = nintLabel, FontSize = 26, FontWeight = FontWeights.Bold, Foreground = Br(cyan) };
+            root.Children.Add(banner);
+        }
 
         var w = new Window
         {
