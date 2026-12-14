@@ -781,12 +781,22 @@ tb.Text = string.IsNullOrWhiteSpace(txt)
             overlayWin = null; OvResumeEmu();          // le jeu reprend
             if (rmgHwnd != IntPtr.Zero) { try { ShowWindow(rmgHwnd, 9); OvForeground(rmgHwnd); } catch { } }          // RMG réduit pendant l'overlay : on le restaure
         };
+        bool rmgClosing = false;
+        w.Closing += (_, e) =>          // RMG : il est restauré pendant que l'overlay reste affiché, puis l'overlay se ferme (pas de bureau visible entre les deux)
+        {
+            if (rmgHwnd == IntPtr.Zero || rmgClosing) return;
+            rmgClosing = true; e.Cancel = true;
+            try { OvResumeEmu(); ShowWindow(rmgHwnd, 9); OvForeground(rmgHwnd); } catch { }
+            var closeDelay = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(450) };
+            closeDelay.Tick += (_, _) => { closeDelay.Stop(); try { w.Close(); } catch { } };
+            closeDelay.Start();
+        };
         overlayWin = w;
-        try { w.Opacity = 0; w.Show(); }
+        try { w.Opacity = opaqueWin ? 1 : 0; w.Show(); }
         catch (Exception exShow) { LogAdd("Overlay : affichage impossible : " + exShow.Message); try { w.Close(); } catch { } overlayWin = null; OvResumeEmu(); return; }
         var fade = new System.Windows.Media.Animation.DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(180));          // apparition en fondu
         fade.Completed += (_, _) => { w.BeginAnimation(UIElement.OpacityProperty, null); w.Opacity = 1; };          // l'animation lâche l'opacité (la capture d'écran la modifie)
-        w.BeginAnimation(UIElement.OpacityProperty, fade);
+        if (!opaqueWin) w.BeginAnimation(UIElement.OpacityProperty, fade);          // fenêtre opaque (RMG) : affichée d'emblée, sans fondu (le bureau ne doit pas apparaître)
         Top();
         if (rmgHwnd != IntPtr.Zero)          // plein écran RMG : il reste devant l'overlay → on le réduit le temps de l'overlay (restauré à la fermeture)
         {
