@@ -156,7 +156,8 @@ public partial class MainWindow
         {
             if (overlayWin != null) { overlayWin.Close(); return; }
             if (!DolphinRunning()) return;
-            logs.Add("Succès Wii : ouverture de l'overlay");
+            try { WiimotePad.OverlayCalibrate(); } catch { }
+            logs.Add("Succès Wii : ouverture de l'overlay · " + WiimotePad.OvDiag + " · " + WiimotePad.OvCenter);
             retroOverlay = true; try { ShowOverlay(); } finally { retroOverlay = false; }
         }
         catch { }

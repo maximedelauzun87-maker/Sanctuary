@@ -31,6 +31,15 @@ public static class WiimotePad
         if (Environment.TickCount64 - Interlocked.Read(ref ovPadTick) > 4000) return false;
         mask = ovPadMask; return true;
     }
+    static volatile int ovSx = -1, ovSy = -1, ovCx = 128, ovCy = 128; static int ovDirKey, ovDirCnt;
+    /// <summary>À l'ouverture de l'overlay : le stick du Nunchuk au repos devient le centre (certains Nunchuks ne reposent pas sur 128, d'où un déplacement « tout seul »).</summary>
+    public static void OverlayCalibrate()
+    {
+        int x = ovSx, y = ovSy;
+        if (x >= 0 && y >= 0 && Math.Abs(x - 128) <= 40 && Math.Abs(y - 128) <= 40) { ovCx = x; ovCy = y; } else { ovCx = ovCy = 128; }
+        ovDirKey = 0; ovDirCnt = 0;
+    }
+    public static string OvCenter => "centre du stick " + ovCx + "," + ovCy;
     static void OverlayPadFeed(byte[] buf, int n)
     {
         byte b1 = buf[1], b2 = buf[2]; int m = 0;
@@ -41,10 +50,14 @@ public static class WiimotePad
         if (off >= 0 && n >= off + 6)
         {
             int sx = buf[off], sy = buf[off + 1], nb = buf[off + 5];
-            if (sx != 0 || sy != 0)          // Nunchuk branché : stick = croix, Z = A, C = B
+            if ((sx != 0 || sy != 0) && !(sx == 255 && sy == 255))          // Nunchuk branché : stick = croix, Z = A, C = B
             {
-                if (sx < 70) m |= Left; else if (sx > 186) m |= Right;
-                if (sy > 186) m |= Up; else if (sy < 70) m |= Down;
+                ovSx = sx; ovSy = sy;
+                int dm = 0, dx = sx - ovCx, dy = sy - ovCy;
+                if (dx < -50) dm |= Left; else if (dx > 50) dm |= Right;
+                if (dy > 50) dm |= Up; else if (dy < -50) dm |= Down;
+                if (dm != 0 && dm == ovDirKey) ovDirCnt++; else { ovDirKey = dm; ovDirCnt = dm != 0 ? 1 : 0; }
+                if (ovDirCnt >= 3) m |= dm;          // direction confirmée sur 3 rapports de suite : un rapport isolé faux ne déplace rien
                 if ((nb & 0x01) == 0) m |= BtnA; if ((nb & 0x02) == 0) m |= BtnB;
             }
         }
