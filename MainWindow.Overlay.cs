@@ -83,7 +83,7 @@ public partial class MainWindow
         return IsEmuProc(fgName);
     }
 
-    static readonly string[] EmuProcs = { "rpcs3", "duckstation", "pcsx2", "ppsspp", "dolphin", "snes9x", "rmg", "bsnes", "mesen" };          // seulement les émulateurs de la famille Émulation
+    static readonly string[] EmuProcs = { "rpcs3", "duckstation", "pcsx2", "ppsspp", "dolphin", "snes9x", "rmg", "bsnes", "mesen", "mupen64", "simple64", "project64" };          // seulement les émulateurs de la famille Émulation
     /// <summary>Touche qui ouvre le menu de l'émulateur : Échap (DuckStation, PCSX2…), aucune touche pour RPCS3 (Échap y quitte le plein écran : RPCS3 lit lui-même le bouton Guide, mappé sur « PS Button »).
     /// Modifiable dans config.json : "emu_menu_keys": { "rpcs3": "f1" } (esc, backspace, tab, enter, space, p, f1…f12).</summary>
     byte EmuMenuKey(string proc)
@@ -140,6 +140,7 @@ public partial class MainWindow
             bool eaten = false;
             if (down && !ovGuideWas)
             {
+                try { LogAdd("Bouton Guide : premier plan = « " + OvForegroundName() + " » · overlay " + (overlayWin != null ? "ouvert" : "fermé") + " · émulateur détecté : " + AnyEmulatorRunning()); } catch { }
                 if (overlayWin != null) { overlayWin.Close(); eaten = true; }
                 else if ((bigWin == null || !bigWin.IsActive) && IsEmuMenuProc(OvForegroundName()))          // émulateurs (PS1 à PS3, PSP, Wii, GameCube, SNES, N64) : pas d'overlay Sanctuary
                 {
@@ -148,7 +149,7 @@ public partial class MainWindow
                     if (vk != 0) { keybd_event(vk, 0, 0, UIntPtr.Zero); keybd_event(vk, 0, 2, UIntPtr.Zero); }
                     eaten = true;
                 }
-                else if ((bigWin == null || !bigWin.IsActive) && (OvGameForeground() || IsEmuProc(OvForegroundName()))) { ShowOverlay(); eaten = true; }          // Dolphin (Wii, GameCube), Snes9x, RMG : overlay Sanctuary même en fenêtre
+                else if ((bigWin == null || !bigWin.IsActive) && (OvGameForeground() || IsEmuProc(OvForegroundName()) || (OvForegroundName() == "" && AnyEmulatorRunning()))) { ShowOverlay(); eaten = true; }          // Dolphin (Wii, GameCube), Snes9x, RMG : overlay Sanctuary même en fenêtre
             }
             ovGuideEaten = eaten;          // le bouton a servi à l'overlay : le Big Picture ne doit pas s'ouvrir en même temps
             ovGuideWas = down;
