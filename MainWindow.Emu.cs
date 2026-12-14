@@ -148,10 +148,18 @@ public partial class MainWindow
     }
 
     /// <summary>Une collection « PlayStation 2 » / « PS1 »… ne compte comme émulation que si l'émulateur a vraiment trouvé des jeux chez cet utilisateur (ses jeux PS2 physiques ne sont pas de l'émulation).</summary>
+    /// <summary>Clé d'une collection d'émulation : « GameCube », « GameCube (Dolphin) » → gc ; « Wii », « Dolphin », « Wii (Dolphin) » → wii ; sinon le logo (PS1, PS2, SNES…).</summary>
+    internal static string EmuColKey(string name)
+    {
+        if (System.Text.RegularExpressions.Regex.IsMatch((name ?? "").ToLowerInvariant(), @"game\s?cube|\bgcn\b")) return "gc";
+        var k = PlatformIcons.KeyOf(name);
+        return k == "dolphin" ? "wii" : k;
+    }
+
     internal bool EmuColActive(CollectionData c)
     {
         if (string.Equals(Environment.UserName, "maxim", StringComparison.OrdinalIgnoreCase)) return true;
-        var k = PlatformIcons.KeyOf(c.Name);
+        var k = EmuColKey(c.Name);
         if (k == "rpcs3") return ps3Cache.Entries.Count > 0;
         k = k == "pcsx2" ? "ps2" : k == "duckstation" ? "ps1" : k == "dolphin" ? "wii" : k;
         if (k == "gc") return emuCache.Entries.Any(x => x.Console == "wii" && IsGameCubeFile(x.Path));
@@ -199,7 +207,7 @@ public partial class MainWindow
         if (Ps3EntryOf(g) != null) return "ps3";
         var n = NormName(g.Name);
         foreach (var c in colStore.Collections.Where(k => IsEmuName(k.Name) && EmuColActive(k)))
-            if (c.Games.Any(x => x.Id == g.Id || NormName(x.Name) == n)) { var k = PlatformIcons.KeyOf(c.Name); return k == "rpcs3" ? "ps3" : k; }
+            if (c.Games.Any(x => x.Id == g.Id || NormName(x.Name) == n)) { var k = EmuColKey(c.Name); return k == "rpcs3" ? "ps3" : k; }
         return null;
     }
 
@@ -431,7 +439,7 @@ public partial class MainWindow
             foreach (var d0 in Emulators.All.Where(d => EmuEnabled.Contains(d.Key)))
             {
                 emuPasses.Add((d0, d0.Key, d0.Collection, false));
-                if (d0.Key == "wii") emuPasses.Add((d0, "gc", "GameCube", true));
+                if (d0.Key == "wii") emuPasses.Add((d0, "gc", "GameCube (Dolphin)", true));
             }
             foreach (var (def, ckey, cname, gcMode) in emuPasses)
             {
@@ -451,7 +459,7 @@ public partial class MainWindow
                     foreach (var gx in games) FixGcPlatform(gx);
                     try { lock (lib.Lock) foreach (var gid in gcIds) if (lib.Games.TryGetValue(gid.ToString(), out var lgx)) FixGcPlatform(lgx); } catch { }
                 }
-                var c = colStore.Collections.FirstOrDefault(k => PlatformIcons.KeyOf(k.Name) == ckey);
+                var c = colStore.Collections.FirstOrDefault(k => EmuColKey(k.Name) == ckey);
                 if (c == null) { if (games.Count == 0) continue; c = NewCollection(cname); }
                 if (c != null)
                 {

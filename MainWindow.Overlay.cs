@@ -185,6 +185,16 @@ public partial class MainWindow
             }
             catch { }
         }
+        if (nintLabel == "Wii")          // une fiche GameCube peut porter « Wii » : le nom du jeu connu ou l'identifiant (G…) dans le titre de la fenêtre Dolphin tranche
+        {
+            try
+            {
+                bool gcTitle = g != null && GcTitles.IsMatch(g.Name ?? "");
+                if (!gcTitle) gcTitle = Process.GetProcesses().Any(q => { try { return q.ProcessName.ToLowerInvariant().Contains("dolphin") && System.Text.RegularExpressions.Regex.IsMatch(q.MainWindowTitle ?? "", @"\(G[A-Z0-9]{5}\)"); } catch { return false; } });
+                if (gcTitle) nintLabel = "GameCube";
+            }
+            catch { }
+        }
         bool wiiLook = retroOverlay || nintLabel != null;          // jeu Dolphin (Wii / GameCube) : habillage clair façon menu Wii
         var cyan = wiiLook ? Color.FromRgb(0x00, 0x9A, 0xDA) : Color.FromRgb(0x00, 0xF0, 0xFF);
         var tintC = wiiLook ? Color.FromRgb(0x28, 0x50, 0x78) : Colors.White;
@@ -287,7 +297,7 @@ tb.Text = string.IsNullOrWhiteSpace(txt)
             if (got.Count > 0) { achList.Children.Add(T("DÉBLOQUÉS RÉCEMMENT", 12, true, Br(cyan))); achList.Children.Add(new Border { Height = 8 }); foreach (var it in got) AchRow(it); }
             if (todo.Count > 0) { achList.Children.Add(T("À DÉBLOQUER  ·  ✚ + Ⓐ : astuce  ·  Ⓧ : guide web", 12, true, grey)); achList.Children.Add(new Border { Height = 8 }); foreach (var it in todo) AchRow(it); }
             // astuce sous chaque trophée (version courte, la page PSTHC n'est lue qu'une fois) ; Ⓐ affiche l'astuce en entier
-            if (wiiLook)          // trophées RetroAchievements en français (traduction mise en cache, comme la page Succès)
+            if (aTrans.Count > 0)          // tous les succès en français, quel que soit le jeu (traduction mise en cache, comme la page Succès)
             {
                 var snapT = aTrans.ToList();
                 _ = Task.Run(async () =>
@@ -529,7 +539,14 @@ tb.Text = string.IsNullOrWhiteSpace(txt)
         }
         var menu = new StackPanel();
         var clock = new TextBlock { FontSize = 40, FontWeight = FontWeights.Bold, Foreground = Br(cyan) };
-        menu.Children.Add(clock);
+        if (nintLabel != null)          // nom de la console à droite de l'heure (lettres, pas le logo officiel)
+        {
+            var clockRow = new Grid();
+            clockRow.Children.Add(clock);
+            clockRow.Children.Add(new TextBlock { Text = nintLabel, FontSize = 22, FontWeight = FontWeights.Bold, Foreground = Br(cyan), HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center });
+            menu.Children.Add(clockRow);
+        }
+        else menu.Children.Add(clock);
         menu.Children.Add(new TextBlock { Text = g != null ? g.Name : "Aucun jeu détecté", FontSize = 15, Foreground = grey, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 0, 4) });
         var liveTb = new TextBlock { FontSize = 18, FontWeight = FontWeights.SemiBold, Foreground = txtBr, FontFamily = new FontFamily("Consolas"), Margin = new Thickness(0, 0, 0, 10), Visibility = g != null ? Visibility.Visible : Visibility.Collapsed };
         menu.Children.Add(liveTb);
@@ -587,13 +604,6 @@ tb.Text = string.IsNullOrWhiteSpace(txt)
 
         var root = new Grid { Background = wiiLook ? Br(Color.FromRgb(0xC8, 0xE0, 0xF2), 0x70) : Br(Colors.Black, 0x80) };         // voile léger : le jeu reste bien visible derrière
         root.Children.Add(main);
-        if (nintLabel != null)          // bandeau en haut : nom de la console en lettres (pas le logo officiel)
-        {
-            var banner = new Border { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 10, 0, 0), Padding = new Thickness(34, 4, 34, 6), CornerRadius = new CornerRadius(22), Background = panelBg, BorderBrush = Br(tintC, 0x30), BorderThickness = new Thickness(1) };
-            banner.Effect = new System.Windows.Media.Effects.DropShadowEffect { BlurRadius = 18, ShadowDepth = 3, Opacity = 0.3, Color = Color.FromRgb(0x20, 0x50, 0x80) };
-            banner.Child = new TextBlock { Text = nintLabel.StartsWith("Nintendo") ? nintLabel : "Nintendo " + nintLabel, FontSize = 30, FontWeight = FontWeights.Bold, Foreground = Br(cyan) };
-            root.Children.Add(banner);
-        }
 
         var w = new Window
         {
