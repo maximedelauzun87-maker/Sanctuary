@@ -10,6 +10,9 @@ namespace RAWGame;
 public static class StartCard
 {
     public static bool Active;
+    public static long Since;          // heure (TickCount64) du dernier affichage du cadre : sert à détecter un cadre « bloqué »
+    /// <summary>Le cadre est affiché depuis moins de 8 s ; au-delà il est considéré comme bloqué et remis à zéro (le Big Picture ne doit jamais rester impossible à ouvrir).</summary>
+    public static bool Busy { get { if (Active && Environment.TickCount64 - Since > 8000) Active = false; return Active; } }
     static Action go;
     /// <summary>La fenêtre suivante est construite : le décompte d'affichage du cadre démarre.</summary>
     public static void Begin() { try { go?.Invoke(); } catch { } }
@@ -19,7 +22,7 @@ public static class StartCard
     {
         try
         {
-            Active = true; After = then;
+            Active = true; Since = Environment.TickCount64; After = then;
             var card = new Border
             {
                 Background = new SolidColorBrush(Color.FromRgb(10, 12, 20)),      // cadre plein, sans transparence ni ombre

@@ -41,7 +41,7 @@ public partial class MainWindow
         WiimotePad.QuitCombo += () => Dispatcher.BeginInvoke(new Action(WiimoteQuitGame));
         WiimotePad.OverlayBtn = "1+2";          // 1 + 2 maintenus une demi-seconde pendant un jeu Wii / GameCube : succès du jeu en cours
         WiimotePad.OverlayDown += () => Dispatcher.BeginInvoke(new Action(RetroAchToggle));
-        WiimotePad.HomeDown += () => Dispatcher.BeginInvoke(new Action(() => { if (DolphinRunning()) { logs.Add("Wiimote : Accueil ignoré (un émulateur tourne)"); return; } long hnow = Environment.TickCount64; if (hnow - wiiHomeLast < 1000 || hnow - bpClosedAt < 1000) { logs.Add("Wiimote : Accueil ignoré (anti-rebond)"); return; } wiiHomeLast = hnow; if (StartCard.Active) { logs.Add("Wiimote : Accueil ignoré (ouverture du Big Picture en cours)"); return; } if (bigWin != null && !bigWin.IsActive) { logs.Add("Wiimote : Accueil → retour au Big Picture"); try { bigWin.Show(); if (bigWin.WindowState == WindowState.Minimized) bigWin.WindowState = WindowState.Normal; bigWin.Activate(); SteamDialogPad.ForceForeground(new System.Windows.Interop.WindowInteropHelper(bigWin).Handle); } catch { } return; } logs.Add("Wiimote : Accueil → Big Picture"); ToggleBigPicture(); }));      // bouton Accueil de la Wiimote : ouvre / ferme le Big Picture
+        WiimotePad.HomeDown += () => Dispatcher.BeginInvoke(new Action(() => { if (DolphinRunning()) { logs.Add("Wiimote : Accueil ignoré (un émulateur tourne)"); return; } long hnow = Environment.TickCount64; if (hnow - wiiHomeLast < 1000 || hnow - bpClosedAt < 1000) { logs.Add("Wiimote : Accueil ignoré (anti-rebond)"); return; } wiiHomeLast = hnow; if (StartCard.Busy) { logs.Add("Wiimote : Accueil ignoré (ouverture du Big Picture en cours)"); return; } if (bigWin != null && !bigWin.IsActive) { logs.Add("Wiimote : Accueil → retour au Big Picture"); try { bigWin.Show(); if (bigWin.WindowState == WindowState.Minimized) bigWin.WindowState = WindowState.Normal; bigWin.Activate(); SteamDialogPad.ForceForeground(new System.Windows.Interop.WindowInteropHelper(bigWin).Handle); } catch { } return; } logs.Add("Wiimote : Accueil → Big Picture"); ToggleBigPicture(); }));      // bouton Accueil de la Wiimote : ouvre / ferme le Big Picture
         try { PadWinCheck.IsChecked = cfg.PadWindows; } catch { }
         ShieldBridge.StartRaw();
         _ = MusicDir;          // crée le dossier « Musique »                              // bouton NVIDIA (appareil HID secondaire de la SHIELD)
@@ -58,7 +58,7 @@ public partial class MainWindow
 
     internal void ToggleBigPicture()
     {
-        if (StartCard.Active) return;
+        if (StartCard.Busy) return;
         if (bigWin != null) { bigWin.Close(); return; }
         StopMusicPreview();
         StartCard.Run("B I G   P I C T U R E", OpenBigPicture, PrepareBigPicture);
