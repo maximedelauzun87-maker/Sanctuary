@@ -957,6 +957,9 @@ tb.Text = string.IsNullOrWhiteSpace(txt)
         foreach (var p in procs)
             try { if (!p.CloseMainWindow() || !p.WaitForExit(4000)) p.Kill(); } catch { }
         overlayWin?.Close();
+        var bpDelay = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(800) };          // jeu quitté : retour au Big Picture (et non au bureau Windows)
+        bpDelay.Tick += (_, _) => { bpDelay.Stop(); try { if (bigWin == null) ToggleBigPicture(); } catch { } };
+        bpDelay.Start();
     }
 
     /// <summary>Boutons actuellement pressés sur la première manette Xbox (réelle ou virtuelle), avec leurs noms Xbox.</summary>
