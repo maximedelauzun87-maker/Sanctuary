@@ -434,6 +434,55 @@ tb.Text = string.IsNullOrWhiteSpace(txt)
         var sysPage = new StackPanel();
         var sysTb = T("", 16, false, txtBr); sysTb.FontFamily = new FontFamily("Consolas"); sysTb.LineHeight = 30;
         sysPage.Children.Add(T("SYSTÈME", 12, true, Br(cyan))); sysPage.Children.Add(new Border { Height = 10 }); sysPage.Children.Add(sysTb);
+        var padPage = new StackPanel();          // page « Manettes » : manettes détectées + test des boutons en direct
+        var padTb = T("", 15, false, txtBr); padTb.FontFamily = new FontFamily("Consolas"); padTb.LineHeight = 26; padTb.TextWrapping = TextWrapping.Wrap;
+        padPage.Children.Add(T("MANETTES", 12, true, Br(cyan))); padPage.Children.Add(new Border { Height = 10 }); padPage.Children.Add(padTb);
+        void RefreshPads()
+        {
+            try
+            {
+                var sbp = new System.Text.StringBuilder();
+                int nPads = 0;
+                for (uint up = 0; up < 4; up++)
+                {
+                    XPadState xp = default; bool okp = false;
+                    try { okp = XInputState(up, out xp) == 0; } catch { }
+                    if (!okp) continue;
+                    nPads++;
+                    var nm = PadMaskName(PadMaskOf(xp)).Replace("aucune", "—");
+                    sbp.AppendLine("Xbox n°" + (up + 1) + "   connectée");
+                    sbp.AppendLine("   boutons : " + nm);
+                    sbp.AppendLine("   stick G " + xp.LX + "," + xp.LY + "   stick D " + xp.RX + "," + xp.RY + "   gâchettes " + xp.LT + "/" + xp.RT);
+                    sbp.AppendLine();
+                }
+                if (nPads == 0) { sbp.AppendLine("Aucune manette Xbox détectée."); sbp.AppendLine(); }
+                sbp.AppendLine("Wiimote   " + (WiimotePad.Connected ? "connectée" : "non connectée") + (WiimotePad.Connected && WiimotePad.Nunchuk ? " + Nunchuk" : ""));
+                if (WiimotePad.Connected) sbp.AppendLine("   dernier rapport : " + WiimotePad.OvDiag);
+                sbp.AppendLine();
+                for (uint jid = 0; jid < 16; jid++)          // autres manettes vues par Windows (PlayStation, Switch Pro, 8BitDo, génériques…) ; les Xbox sont déjà listées plus haut
+                {
+                    try
+                    {
+                        var jx = new JoyInfoEx { Size = (uint)System.Runtime.InteropServices.Marshal.SizeOf<JoyInfoEx>(), Flags = 0xFF };
+                        if (joyGetPosEx(jid, ref jx) != 0) continue;
+                        if (joyGetDevCapsW((UIntPtr)jid, out var jc, (uint)System.Runtime.InteropServices.Marshal.SizeOf<JoyCapsW>()) != 0) continue;
+                        if (jc.Mid == 0x045E || (jc.Mid == 0x057E && (jc.Pid == 0x0306 || jc.Pid == 0x0330)) || jc.Mid == 0x0955) continue;          // Xbox (XInput), Wiimote, SHIELD : lignes dédiées
+                        string fam = jc.Mid == 0x054C ? "PlayStation (DualShock / DualSense)" : jc.Mid == 0x057E ? "Nintendo (Switch Pro / Joy-Con)" : jc.Name;
+                        var pressedJ = new List<string>(); for (int bi = 0; bi < 24; bi++) if ((jx.Buttons & (1u << bi)) != 0) pressedJ.Add("B" + (bi + 1));
+                        string povJ = jx.POV == 0xFFFF || jx.POV == 0xFFFFFFFF ? "" : "   croix " + (jx.POV / 100) + "°";
+                        sbp.AppendLine(fam + "   connectée");
+                        sbp.AppendLine("   boutons : " + (pressedJ.Count == 0 ? "—" : string.Join(" + ", pressedJ)) + povJ);
+                        sbp.AppendLine();
+                    }
+                    catch { }
+                }
+                sbp.AppendLine("NVIDIA SHIELD   " + (ShieldBridge.Active ? "active (vue comme manette Xbox)" : "non détectée"));
+                sbp.AppendLine();
+                sbp.AppendLine("Appuie sur un bouton : il s'affiche ci-dessus. Les réglages des touches du jeu se font dans l'émulateur.");
+                padTb.Text = sbp.ToString();
+            }
+            catch (Exception exP) { padTb.Text = "Lecture impossible : " + exP.Message; }
+        }
         void RefreshSys()
         {
             try
@@ -504,6 +553,7 @@ tb.Text = string.IsNullOrWhiteSpace(txt)
         entries.Add(("👥", "Amis", 3, null));
         entries.Add(("⏱", "Temps de jeu", 1, null));
         entries.Add(("🖥", "Système", 4, null));
+        entries.Add(("🎮", "Manettes", 6, null));
         entries.Add(("📸", "Captures", 2, null));
         entries.Add(("🎵", "Musique", 5, null));
         entries.Add(("⏮", "Précédent", -1, () => { if (!MusicPrev()) Key(0xB1); }));
@@ -524,8 +574,8 @@ tb.Text = string.IsNullOrWhiteSpace(txt)
         void ShowPage(int p)
         {
             pageHost.Children.Clear();
-            if (p == 2) RefreshCaps(); else if (p == 3) RefreshFriends(); else if (p == 4) RefreshSys(); else if (p == 5) RefreshMusic();
-            pageHost.Children.Add(p == 0 ? (UIElement)achPage : p == 2 ? capsScroll : p == 3 ? friendsScroll : p == 4 ? sysPage : p == 5 ? (UIElement)musicScroll : timePage);
+            if (p == 2) RefreshCaps(); else if (p == 3) RefreshFriends(); else if (p == 4) RefreshSys(); else if (p == 5) RefreshMusic(); else if (p == 6) RefreshPads();
+            pageHost.Children.Add(p == 0 ? (UIElement)achPage : p == 2 ? capsScroll : p == 3 ? friendsScroll : p == 4 ? sysPage : p == 5 ? (UIElement)musicScroll : p == 6 ? padPage : timePage);
         }
         ScrollViewer CurScroll() => entries[sel].Page switch { 0 => achScroll, 2 => capsScroll, 3 => friendsScroll, 5 => musicScroll, _ => null };
         void UpdateSel()
@@ -669,6 +719,9 @@ tb.Text = string.IsNullOrWhiteSpace(txt)
             try { var hh = new System.Windows.Interop.WindowInteropHelper(w).Handle; if (hh != IntPtr.Zero) OvSetPos(hh, new IntPtr(-1), 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010 | 0x0040); } catch { }      // le jeu reprend parfois le premier plan : on remet l'overlay au-dessus (sans focus)
         };
         timer.Start();
+        var padTestTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(150) };          // test des boutons : rafraîchi 6 fois par seconde tant que la page Manettes est ouverte
+        padTestTimer.Tick += (_, _) => { try { if (entries[sel].Page == 6) RefreshPads(); } catch { } };
+        padTestTimer.Start();
         // le jeu reprend sans cesse le premier plan (surtout en plein écran sans bordure) : on remet l'overlay au-dessus toutes les 250 ms
         void Top() { try { var hh = new System.Windows.Interop.WindowInteropHelper(w).Handle; if (hh != IntPtr.Zero) OvSetPos(hh, new IntPtr(-1), 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010 | 0x0040); } catch { } }
         var topTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
@@ -779,7 +832,7 @@ tb.Text = string.IsNullOrWhiteSpace(txt)
 
         w.Closed += (_, _) =>
         {
-            timer.Stop(); topTimer.Stop(); visTimer.Stop(); padTimer.Stop(); toastTimer.Stop(); ovToast = null;
+            timer.Stop(); padTestTimer.Stop(); topTimer.Stop(); visTimer.Stop(); padTimer.Stop(); toastTimer.Stop(); ovToast = null;
             if (forcedFg && gameHwnd != IntPtr.Zero) OvForeground(gameHwnd);          // le jeu reprend le focus
             OvUnpin(); Mouse.OverrideCursor = null;
             overlayWin = null; OvResumeEmu();          // le jeu reprend
