@@ -572,6 +572,10 @@
                 </StackPanel>
                 <CheckBox x:Name="InstallAskCheck" Content="Demander le disque à chaque installation (Epic, Amazon, GOG)" Margin="0,0,0,8" Checked="InstallAsk_Changed" Unchecked="InstallAsk_Changed"/>
 
+                <TextBlock Text="Mes launchers" Style="{StaticResource SubTitle}" Margin="0,16,0,2"/>
+                <TextBlock Style="{StaticResource Hint}" Text="Clique sur une vignette pour régler le launcher ; reclique pour la refermer."/>
+                <WrapPanel x:Name="LauncherTiles" Margin="0,8,0,4" Loaded="LauncherTiles_Loaded"/>
+                <StackPanel x:Name="LP_steam" Visibility="Collapsed" Margin="0,4,0,0">
                 <TextBlock Text="Steam" Style="{StaticResource SubTitle}" Margin="0,12,0,2"/>
                 <TextBlock Style="{StaticResource Hint}" Text="Bibliothèque complète, même non installée. Profil et « Détails du jeu » publics, clé API gratuite sur steamcommunity.com/dev/apikey (sert aussi aux succès)."/>
                 <TextBlock Text="Clé API" Style="{StaticResource Hint}" Margin="0,6,0,2"/>
@@ -579,7 +583,9 @@
                 <TextBlock Text="Pseudo (ou SteamID 17 chiffres)" Style="{StaticResource Hint}" Margin="0,6,0,2"/>
                 <TextBox x:Name="SteamUserBox" Margin="0,0,0,8"/>
                 <Border Height="1" Background="{StaticResource LineBrush}" Margin="0,8,0,0"/>
+                </StackPanel>
 
+                <StackPanel x:Name="LP_epic" Visibility="Collapsed" Margin="0,4,0,0">
                 <TextBlock Text="Epic Games (Legendary)" Style="{StaticResource SubTitle}" Margin="0,12,0,2"/>
                 <TextBlock Style="{StaticResource Hint}" Text="Bibliothèque Epic complète, installation et lancement depuis Sanctuary. Connecte-toi une seule fois."/>
                 <WrapPanel Margin="0,4,0,4">
@@ -589,7 +595,9 @@
                   <TextBlock x:Name="LegendaryLabel" Text="legendary.exe : fourni avec Sanctuary" VerticalAlignment="Center" Foreground="{StaticResource MutedBrush}"/>
                 </WrapPanel>
                 <Border Height="1" Background="{StaticResource LineBrush}" Margin="0,4,0,0"/>
+                </StackPanel>
 
+                <StackPanel x:Name="LP_amazon" Visibility="Collapsed" Margin="0,4,0,0">
                 <TextBlock Text="Amazon Games (Nile)" Style="{StaticResource SubTitle}" Margin="0,12,0,2"/>
                 <TextBlock Style="{StaticResource Hint}" Text="Tous tes jeux Amazon, installés ou non, sans l'application Amazon Games. Connecte-toi une seule fois."/>
                 <WrapPanel Margin="0,4,0,4">
@@ -599,7 +607,9 @@
                   <TextBlock x:Name="NileLabel" Text="nile.exe : fourni avec Sanctuary" VerticalAlignment="Center" Foreground="{StaticResource MutedBrush}"/>
                 </WrapPanel>
                 <Border Height="1" Background="{StaticResource LineBrush}" Margin="0,4,0,0"/>
+                </StackPanel>
 
+                <StackPanel x:Name="LP_gog" Visibility="Collapsed" Margin="0,4,0,0">
                 <TextBlock Text="GOG (gogdl + Comet)" Style="{StaticResource SubTitle}" Margin="0,12,0,2"/>
                 <TextBlock Style="{StaticResource Hint}" Text="Bibliothèque GOG complète et installation sans GOG Galaxy. Connecte-toi une seule fois."/>
                 <WrapPanel Margin="0,4,0,4">
@@ -611,7 +621,9 @@
                 </WrapPanel>
                 <TextBlock Style="{StaticResource Hint}" Text="gogdl.exe est fourni avec Sanctuary (dossier « outils »). Comet fait marcher les succès et le temps de jeu GOG sans GOG Galaxy : Sanctuary le lance tout seul avant un jeu GOG."/>
                 <Border Height="1" Background="{StaticResource LineBrush}" Margin="0,4,0,0"/>
+                </StackPanel>
 
+                <StackPanel x:Name="LP_ea" Visibility="Collapsed" Margin="0,4,0,0">
                 <TextBlock Text="EA App" Style="{StaticResource SubTitle}" Margin="0,12,0,2"/>
                 <TextBlock Style="{StaticResource Hint}" Text="Jeux installés détectés automatiquement. Pour les autres, laisse Sanctuary lire ta bibliothèque dans l'app Xbox (seuls les jeux installables sur PC sont gardés)."/>
                 <WrapPanel Margin="0,4,0,4">
@@ -621,9 +633,11 @@
                   <TextBlock x:Name="EaLabel" Text="EA App : détection…" VerticalAlignment="Center" Foreground="{StaticResource MutedBrush}" Loaded="EaLabel_Loaded"/>
                 </WrapPanel>
                 <Border Height="1" Background="{StaticResource LineBrush}" Margin="0,4,0,0"/>
+                </StackPanel>
 
                 
 
+                <StackPanel x:Name="LP_ubisoft" Visibility="Collapsed" Margin="0,4,0,0">
                 <TextBlock Text="Ubisoft Connect" Style="{StaticResource SubTitle}" Margin="0,12,0,2"/>
                 <TextBlock Style="{StaticResource Hint}" Text="Jeux installés détectés automatiquement. Pour les autres, coche-les dans la liste, une seule fois."/>
                 <WrapPanel Margin="0,4,0,4">
@@ -633,7 +647,9 @@
                   <TextBlock x:Name="UbiLabel" Text="Ubisoft Connect : détection…" VerticalAlignment="Center" Foreground="{StaticResource MutedBrush}" Loaded="UbiLabel_Loaded"/>
                 </WrapPanel>
                 <Border Height="1" Background="{StaticResource LineBrush}" Margin="0,4,0,0"/>
+                </StackPanel>
 
+                <StackPanel x:Name="LP_indiegala" Visibility="Collapsed" Margin="0,4,0,0">
                 <TextBlock Text="IndieGala" Style="{StaticResource SubTitle}" Margin="0,12,0,2"/>
                 <TextBlock Style="{StaticResource Hint}" Text="Lit ta bibliothèque IndieGala (tu te connectes toi-même, une seule fois ; le mot de passe n'est jamais vu par Sanctuary)."/>
                 <WrapPanel Margin="0,4,0,4">
@@ -642,7 +658,9 @@
                   <TextBlock x:Name="IndieLabel" Text="" VerticalAlignment="Center" Foreground="{StaticResource MutedBrush}"/>
                 </WrapPanel>
                 <Border Height="1" Background="{StaticResource LineBrush}" Margin="0,4,0,0"/>
+                </StackPanel>
 
+                <StackPanel x:Name="LP_stove" Visibility="Collapsed" Margin="0,4,0,0">
                 <TextBlock Text="STOVE" Style="{StaticResource SubTitle}" Margin="0,12,0,2"/>
                 <TextBlock Style="{StaticResource Hint}" Text="Comme Playnite : jeux installés détectés automatiquement, bibliothèque de ton compte lue après une connexion unique, installation et lancement via le client STOVE."/>
                 <WrapPanel Margin="0,4,0,4">
@@ -652,7 +670,9 @@
                   <TextBlock x:Name="StoveLabel" Text="" VerticalAlignment="Center" Foreground="{StaticResource MutedBrush}"/>
                 </WrapPanel>
                 <Border Height="1" Background="{StaticResource LineBrush}" Margin="0,4,0,0"/>
+                </StackPanel>
 
+                <StackPanel x:Name="LP_rockstar" Visibility="Collapsed" Margin="0,4,0,0">
                 <TextBlock Text="Rockstar Games" Style="{StaticResource SubTitle}" Margin="0,12,0,2"/>
                 <TextBlock Style="{StaticResource Hint}" Text="Jeux installés détectés automatiquement. Pour les autres, coche-les dans la liste, une seule fois."/>
                 <WrapPanel Margin="0,4,0,4">
@@ -662,7 +682,9 @@
                 <TextBlock x:Name="RockLabel" Text="Rockstar Games Launcher : détection…" Foreground="{StaticResource MutedBrush}" Margin="0,2,0,6" Loaded="RockLabel_Loaded"/>
                 <WrapPanel x:Name="RockList" Visibility="Collapsed" Margin="0,0,0,6"/>
                 <Border Height="1" Background="{StaticResource LineBrush}" Margin="0,4,0,0"/>
+                </StackPanel>
 
+                <StackPanel x:Name="LP_recomp" Visibility="Collapsed" Margin="0,4,0,0">
                 <TextBlock Text="Recompilation" Style="{StaticResource SubTitle}" Margin="0,12,0,2"/>
                 <TextBlock Style="{StaticResource Hint}" Text="Portages PC faits par des fans : un sous-dossier par jeu, avec son .exe. Détectés au démarrage et rangés dans la plateforme « Recompilation » de la bibliothèque (filtre Recompilation)."/>
                 <TextBlock Text="Dossier de Recompilation" Margin="0,6,0,0"/>
@@ -671,7 +693,9 @@
                   <Button Content="🔍  Détecter mes jeux Recompilation (.exe)" Click="RecompScan_Click" Padding="14,7" Margin="0,0,8,0" ToolTip="Parcourt le dossier, trouve l'exécutable de chaque jeu et l'ajoute à la bibliothèque"/>
                 </WrapPanel>
                 <Border Height="1" Background="{StaticResource LineBrush}" Margin="0,4,0,0"/>
+                </StackPanel>
 
+                <StackPanel x:Name="LP_xbox" Visibility="Collapsed" Margin="0,4,0,0">
                 <TextBlock Text="Xbox PC" Style="{StaticResource SubTitle}" Margin="0,12,0,2"/>
                 <TextBlock Style="{StaticResource Hint}" Text="Jeux installés détectés automatiquement. Pour les autres, coche-les dans la liste, une seule fois."/>
                 <WrapPanel Margin="0,4,0,4">
@@ -682,6 +706,7 @@
                 <TextBlock x:Name="XboxOwnedLabel" Text="Xbox PC : détection…" Foreground="{StaticResource MutedBrush}" Margin="0,2,0,6" Loaded="XboxLabel_Loaded"/>
                 <WrapPanel x:Name="XboxList" Visibility="Collapsed" Margin="0,0,0,6"/>
                 <Border Height="1" Background="{StaticResource LineBrush}" Margin="0,4,0,0"/>
+                </StackPanel>
 
               </StackPanel>
             </Border>
