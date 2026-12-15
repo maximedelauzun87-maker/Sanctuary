@@ -1,0 +1,50 @@
+﻿using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
+
+namespace RAWGame;
+
+/// <summary>Paramètres Émulation : une vignette par console (PS3, dossier des ROM, PS1, PS2, PSP, SNES, N64, Wii) ; un clic ouvre ses réglages, un second clic les referme.</summary>
+public partial class MainWindow
+{
+    string emuSel;
+    readonly Dictionary<string, Border> emuTileBoxes = new();
+
+    void EmuTiles_Loaded(object sender, RoutedEventArgs e)
+    {
+        if (sender is not WrapPanel wp || wp.Children.Count > 0) return;
+        var tiles = new List<(string Key, string Name, string Plat)> { ("ps3", "PS3 (RPCS3)", "PS3"), ("roms", "Dossier des ROM", "") };
+        foreach (var d in Emulators.All.Where(x => EmuEnabled.Contains(x.Key))) tiles.Add((d.Key, d.Collection == "Wii" ? "Wii / GameCube" : d.Collection, d.Collection));
+        foreach (var (key, name, plat) in tiles)
+        {
+            var k = key;
+            FrameworkElement icon;
+            try { icon = plat.Length == 0 ? new TextBlock { Text = "📁", FontSize = 26, HorizontalAlignment = HorizontalAlignment.Center } : PlatformIcons.Create(plat, 34, (Brush)FindResource("TextBrush")); }
+            catch { icon = new TextBlock { Text = "🎮", FontSize = 26, HorizontalAlignment = HorizontalAlignment.Center }; }
+            icon.Margin = new Thickness(0); icon.HorizontalAlignment = HorizontalAlignment.Center;
+            var label = new TextBlock { Text = name, FontSize = 12, FontWeight = FontWeights.SemiBold, Foreground = (Brush)FindResource("TextBrush"), TextAlignment = TextAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 8, 0, 0) };
+            var panel = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+            panel.Children.Add(icon); panel.Children.Add(label);
+            var tile = new Border
+            {
+                Width = 132, Height = 92, Margin = new Thickness(0, 0, 10, 10), CornerRadius = new CornerRadius(12), Padding = new Thickness(8),
+                Background = (Brush)FindResource("CardBrush"), BorderBrush = (Brush)FindResource("LineBrush"), BorderThickness = new Thickness(1.5), Cursor = Cursors.Hand, Child = panel,
+            };
+            tile.MouseEnter += (_, _) => { if (emuSel != k) tile.BorderBrush = (Brush)FindResource("MutedBrush"); };
+            tile.MouseLeave += (_, _) => { if (emuSel != k) tile.BorderBrush = (Brush)FindResource("LineBrush"); };
+            tile.MouseLeftButtonUp += (_, _) => SelectEmu(emuSel == k ? null : k);
+            emuTileBoxes[k] = tile;
+            wp.Children.Add(tile);
+        }
+    }
+
+    void SelectEmu(string key)
+    {
+        emuSel = key;
+        LE_ps3.Visibility = key == "ps3" ? Visibility.Visible : Visibility.Collapsed;
+        LE_roms.Visibility = key == "roms" ? Visibility.Visible : Visibility.Collapsed;
+        foreach (var child in EmuPanel.Children.OfType<FrameworkElement>()) child.Visibility = child.Tag as string == key ? Visibility.Visible : Visibility.Collapsed;
+        foreach (var kv in emuTileBoxes) kv.Value.BorderBrush = kv.Key == key ? (Brush)FindResource("AccentBrush") : (Brush)FindResource("LineBrush");
+    }
+}

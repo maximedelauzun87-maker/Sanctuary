@@ -715,9 +715,13 @@
             <Border x:Name="ParC1" Style="{StaticResource Card}" Visibility="Collapsed">
               <StackPanel>
                 <TextBlock Text="🔑  Clés et services" Style="{StaticResource CardTitle}"/>
+                <TextBlock Text="Mes clés et services" Style="{StaticResource SubTitle}" Margin="0,16,0,2"/>
+                <TextBlock Style="{StaticResource Hint}" Text="Clique sur une vignette pour régler le service ; reclique pour la refermer."/>
+                <WrapPanel x:Name="KeyTiles" Margin="0,8,0,4" Loaded="KeyTiles_Loaded"/>
 
                 <StackPanel Visibility="Collapsed"><TextBox x:Name="ApiKeyBox"/></StackPanel>
 
+                <StackPanel x:Name="LK_igdb" Visibility="Collapsed" Margin="0,4,0,0">
                 <TextBlock Text="IGDB (Twitch) : recherche, fiches, sorties, jaquettes et métadonnées" Style="{StaticResource SubTitle}" Margin="0,12,0,2"/>
                 <TextBlock Style="{StaticResource Hint}" Text="Toutes les métadonnées : recherche, fiches des jeux, calendrier des sorties, captures, vidéos, jaquettes. Crée une application gratuite sur dev.twitch.tv/console/apps (catégorie « Application Integration », redirection http://localhost)."/>
                 <TextBlock Text="Client ID" Style="{StaticResource Hint}" Margin="0,6,0,2"/>
@@ -734,6 +738,8 @@
                 <TextBlock x:Name="IgdbResult" Style="{StaticResource Hint}" Margin="0,6,0,8"/>
                 <Border Height="1" Background="{StaticResource LineBrush}"/>
 
+                </StackPanel>
+                <StackPanel x:Name="LK_sgdb" Visibility="Collapsed" Margin="0,4,0,0">
                 <TextBlock Text="SteamGridDB : jaquettes" Style="{StaticResource SubTitle}" Margin="0,12,0,2"/>
                 <TextBlock Style="{StaticResource Hint}" Text="Les jaquettes viennent de Steam quand le jeu y est vendu. Pour les autres jeux, ajoute une clé gratuite : steamgriddb.com → Profil → Préférences → API."/>
                 <TextBox x:Name="SgdbBox" Margin="0,4,0,0"/>
@@ -745,10 +751,13 @@
                 <TextBlock x:Name="SgdbResult" Style="{StaticResource Hint}" Margin="0,6,0,8"/>
                 <Border Height="1" Background="{StaticResource LineBrush}"/>
 
+                </StackPanel>
+                <StackPanel x:Name="LK_trad" Visibility="Collapsed" Margin="0,4,0,0">
                 <TextBlock Text="Traduction des descriptions" Style="{StaticResource SubTitle}" Margin="0,12,0,2"/>
                 <TextBlock Style="{StaticResource Hint}" Text="Les descriptions en anglais sont traduites en français à l'ouverture d'un jeu. Par défaut via Google Traduction (sans clé) ; une clé DeepL gratuite améliore la qualité."/>
                 <TextBox x:Name="DeeplBox" Margin="0,4,0,0"/>
                 <CheckBox x:Name="TranslateCheck" Content="Traduire automatiquement les descriptions en français" Margin="0,8,0,10"/>
+                </StackPanel>
               </StackPanel>
             </Border>
 
@@ -757,7 +766,11 @@
               <StackPanel>
                 <TextBlock Text="🏆  Succès et trophées" Style="{StaticResource CardTitle}"/>
                 <TextBlock Style="{StaticResource Hint}" Text="Quand tu cliques sur un jeu dans Succès, Sanctuary lit la liste détaillée à la source : Steam (clé API ci-dessus), RetroAchievements, RPCS3. Toutes les autres plateformes passent par Exophase."/>
+                <TextBlock Text="Mes services de succès" Style="{StaticResource SubTitle}" Margin="0,16,0,2"/>
+                <TextBlock Style="{StaticResource Hint}" Text="Clique sur une vignette pour régler le service ; reclique pour la refermer."/>
+                <WrapPanel x:Name="AchTiles" Margin="0,8,0,4" Loaded="AchTiles_Loaded"/>
 
+                <StackPanel x:Name="LK_exo" Visibility="Collapsed" Margin="0,4,0,0">
                 <TextBlock Text="Exophase (toutes plateformes)" Style="{StaticResource SubTitle}" Margin="0,12,0,2"/>
                 <TextBlock Style="{StaticResource Hint}" Text="Exophase n'a pas d'API : Sanctuary lit le résumé de ton profil public (PlayStation, Xbox, Nintendo, Epic, Ubisoft, EA, GOG…). Saisis ton pseudo ou l'adresse de ton profil."/>
                 <TextBox x:Name="ExoBox" ToolTip="Pseudo Exophase" Margin="0,4,0,0"/>
@@ -765,7 +778,8 @@
                 <TextBlock x:Name="ExoResult" Style="{StaticResource Hint}" Margin="0,6,0,8"/>
                 <Border Height="1" Background="{StaticResource LineBrush}"/>
 
-                <StackPanel>
+                </StackPanel>
+                <StackPanel x:Name="LK_xbox" Visibility="Collapsed" Margin="0,4,0,0">
                 <TextBlock Text="Xbox (API : succès et amis)" Style="{StaticResource SubTitle}" Margin="0,12,0,2"/>
                 <TextBlock Style="{StaticResource Hint}" Text="Succès Xbox lus directement chez Xbox (état débloqué / verrouillé exact), sans passer par Exophase. Clé gratuite sur xbl.io : connecte-toi avec ton compte Microsoft, puis copie la clé API."/>
                 <TextBox x:Name="XblKeyBox" Margin="0,4,0,8"/>
@@ -773,12 +787,14 @@
 
                 </StackPanel>
 
+                <StackPanel x:Name="LK_ra" Visibility="Collapsed" Margin="0,4,0,0">
                 <TextBlock Text="RetroAchievements" Style="{StaticResource SubTitle}" Margin="0,12,0,2"/>
                 <TextBlock Style="{StaticResource Hint}" Text="Pseudo et clé API dans retroachievements.org → Paramètres."/>
                 <TextBlock Text="Pseudo" Style="{StaticResource Hint}" Margin="0,6,0,2"/>
                 <TextBox x:Name="RaUserBox"/>
                 <TextBlock Text="Clé API" Style="{StaticResource Hint}" Margin="0,6,0,2"/>
                 <TextBox x:Name="RaKeyBox" Margin="0,0,0,8"/>
+                </StackPanel>
 
               </StackPanel>
             </Border>
@@ -788,6 +804,10 @@
               <StackPanel>
                 <TextBlock Text="🕹  Émulation" Style="{StaticResource CardTitle}"/>
                 <TextBlock Style="{StaticResource Hint}" Text="Tes jeux d'émulateur vont dans la section « Émulation » de ta bibliothèque, se lancent depuis Sanctuary et affichent leurs trophées."/>
+                <TextBlock Text="Mes émulateurs" Style="{StaticResource SubTitle}" Margin="0,16,0,2"/>
+                <TextBlock Style="{StaticResource Hint}" Text="Clique sur une vignette pour régler l'émulateur de la console ; reclique pour la refermer."/>
+                <WrapPanel x:Name="EmuTiles" Margin="0,8,0,4" Loaded="EmuTiles_Loaded"/>
+                <StackPanel x:Name="LE_ps3" Visibility="Collapsed" Margin="0,4,0,0">
                 <TextBlock Text="RPCS3 (trophées PS3)" Style="{StaticResource SubTitle}" Margin="0,12,0,2"/>
                 <TextBlock Style="{StaticResource Hint}" Text="Indique le dossier de RPCS3 (celui qui contient « dev_hdd0 », par exemple C:\RPCS3) : Sanctuary y lit les trophées enregistrés par l'émulateur."/>
                 <TextBox x:Name="Rpcs3Box" ToolTip="Dossier de RPCS3 (contenant dev_hdd0)" Margin="0,4,0,0"/>
@@ -800,15 +820,18 @@
                   <Button Content="Retirer les jeux RPCS3 ajoutés" Margin="0,0,8,8" Click="CleanRpcs3_Click"/>
                 </WrapPanel>
                 <TextBlock x:Name="Rpcs3Result" Style="{StaticResource Hint}" Margin="0,0,0,8" TextWrapping="Wrap"/>
+                </StackPanel>
 
                 <StackPanel>          <!-- émulateurs des autres consoles (en plus de RPCS3) -->
-                <TextBlock Text="Émulateurs (PS1, PS2, PSP, SNES, Wii)" Style="{StaticResource SubTitle}" Margin="0,16,0,2"/>
+                <StackPanel x:Name="LE_roms" Visibility="Collapsed" Margin="0,4,0,0">
+                <TextBlock Text="Dossier des ROM" Style="{StaticResource SubTitle}" Margin="0,16,0,2"/>
                 <TextBlock Style="{StaticResource Hint}" TextWrapping="Wrap" Text="Dossier de tes ROM / ISO (vide = F:\). Sanctuary reconnaît la console d'après le nom du dossier (PS2, PSX, PSP, SNES, Wii…), installe les émulateurs dans C:\Users\toi\Emulateurs et lance les jeux avec."/>
                 <TextBox x:Name="RomBox" ToolTip="Dossier des ROM / ISO" Margin="0,4,0,0"/>
                 <WrapPanel Margin="0,8,0,0">
                   <Button Content="📂  Choisir le dossier…" Margin="0,0,8,8" Click="RomBrowse_Click"/>
                   <Button Content="⟳  Scanner les ROM" Margin="0,0,8,8" Click="RomScan_Click"/>
                 </WrapPanel>
+                </StackPanel>
                 <StackPanel x:Name="EmuPanel" Margin="0,4,0,8"/>
                 <TextBlock x:Name="EmuResult" Style="{StaticResource Hint}" Margin="0,0,0,8" TextWrapping="Wrap"/>
                 </StackPanel>

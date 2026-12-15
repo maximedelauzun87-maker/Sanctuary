@@ -273,7 +273,7 @@ public partial class MainWindow
             foreach (var def in Emulators.All.Where(d => EmuEnabled.Contains(d.Key)))
             {
                 var exe = cfg.EmuExes.TryGetValue(def.Key, out var p) && File.Exists(p) ? p : null;
-                var row = new DockPanel { Margin = new Thickness(0, 4, 0, 4), LastChildFill = true };
+                var row = new DockPanel { Margin = new Thickness(0, 4, 0, 4), LastChildFill = true, Tag = def.Key, Visibility = emuSel == def.Key ? Visibility.Visible : Visibility.Collapsed };
                 var btns = new StackPanel { Orientation = Orientation.Horizontal };
                 DockPanel.SetDock(btns, Dock.Right);
                 var inst = new Button { Content = exe == null ? "⬇  Installer" : "⟳  Réinstaller", Margin = new Thickness(8, 0, 0, 0), Padding = new Thickness(10, 4, 10, 4) };
