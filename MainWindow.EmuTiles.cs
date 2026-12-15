@@ -15,7 +15,7 @@ public partial class MainWindow
     {
         if (sender is not StackPanel host || host.Children.Count > 0) return;
         WrapPanel wp = null; string curBrand = null;
-        var tiles = new List<(string Key, string Name, string Plat)> { ("ps3", "PS3 (RPCS3)", "PS3") };
+        var tiles = new List<(string Key, string Name, string Plat)> { ("ps3", "PS3", "PS3") };
         foreach (var d in Emulators.All.Where(x => EmuEnabled.Contains(x.Key))) tiles.Add((d.Key, d.Collection == "Wii" ? "Wii / GameCube" : d.Collection, d.Collection));
         var recent = new[] { "wii", "n64", "snes", "ps3", "ps2", "ps1" };     // par marque (Nintendo, puis Sony), du plus récent au plus ancien
         tiles = tiles.OrderBy(t => { var i = Array.IndexOf(recent, t.Key); return i < 0 ? 99 : i; }).ToList();
@@ -26,9 +26,11 @@ public partial class MainWindow
             try { icon = plat.Length == 0 ? new TextBlock { Text = "📁", FontSize = 26, HorizontalAlignment = HorizontalAlignment.Center } : PlatformIcons.Create(plat, 34, (Brush)FindResource("TextBrush")); }
             catch { icon = new TextBlock { Text = "🎮", FontSize = 26, HorizontalAlignment = HorizontalAlignment.Center }; }
             icon.Margin = new Thickness(0); icon.HorizontalAlignment = HorizontalAlignment.Center;
-            var label = new TextBlock { Text = name, FontSize = 12, FontWeight = FontWeights.SemiBold, Foreground = (Brush)FindResource("TextBrush"), TextAlignment = TextAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 8, 0, 0) };
+            var label = new TextBlock { Text = name, FontSize = 12, FontWeight = FontWeights.SemiBold, Foreground = (Brush)FindResource("TextBrush"), TextAlignment = TextAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 6, 0, 0) };
             var panel = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+            var emuName = key switch { "wii" => "Dolphin", "n64" or "snes" => "RetroArch", "ps3" => "RPCS3", "ps2" => "PCSX2", "ps1" => "DuckStation", _ => "" };
             panel.Children.Add(icon); panel.Children.Add(label);
+            if (emuName.Length > 0) panel.Children.Add(new TextBlock { Text = emuName, FontSize = 10.5, Foreground = (Brush)FindResource("MutedBrush"), TextAlignment = TextAlignment.Center });
             var brandName = key is "wii" or "n64" or "snes" ? "Nintendo" : "Sony";
             if (brandName != curBrand)
             {

@@ -292,7 +292,7 @@ public partial class MainWindow
                     if (dlg.ShowDialog(this) != true) return;
                     cfg.EmuExes[key] = dlg.FileName; cfg.Save(); BuildEmuPanel();
                 };
-                var dirBtn = new Button { Content = "📁  Dossier des ROM…", ToolTip = "Choisir le dossier des ROM de cette console et le scanner", Margin = new Thickness(6, 0, 0, 0), Padding = new Thickness(10, 4, 10, 4) };
+                var dirBtn = new Button { Content = def.Key == "wii" ? "📁  Dossier Wii…" : "📁  Dossier des ROM…", ToolTip = "Choisir le dossier des ROM de cette console et le scanner", Margin = new Thickness(6, 0, 0, 0), Padding = new Thickness(10, 4, 10, 4) };
                 dirBtn.Click += async (_, _) =>
                 {
                     var dlg = new Microsoft.Win32.OpenFolderDialog { Title = "Dossier des ROM : " + def.Label };
@@ -303,11 +303,26 @@ public partial class MainWindow
                     EmuResult.Text = $"✔ {def.Collection} : {emuCache.Entries.Count(x => x.Console == key)} jeu(x) détecté(s).";
                     BuildEmuPanel();
                 };
+                if (def.Key == "wii")          // Dolphin sert aux deux consoles : un dossier de ROM pour la Wii, un autre pour la GameCube
+                {
+                    var gcBtn = new Button { Content = "📁  Dossier GameCube…", ToolTip = "Choisir le dossier des ROM GameCube et le scanner", Margin = new Thickness(6, 0, 0, 0), Padding = new Thickness(10, 4, 10, 4) };
+                    gcBtn.Click += async (_, _) =>
+                    {
+                        var dlg = new Microsoft.Win32.OpenFolderDialog { Title = "Dossier des ROM GameCube" };
+                        if (dlg.ShowDialog(this) != true) return;
+                        cfg.RomDirs["gc"] = dlg.FolderName; cfg.Save();
+                        EmuResult.Text = "Recherche des jeux dans " + dlg.FolderName + "…";
+                        await EmuScanAsync();
+                        EmuResult.Text = "✔ GameCube : " + emuCache.Entries.Count(x => x.Console == "wii" && IsGameCubeFile(x.Path)) + " jeu(x) détecté(s).";
+                        BuildEmuPanel();
+                    };
+                    btns.Children.Add(gcBtn);
+                }
                 btns.Children.Add(dirBtn); btns.Children.Add(inst); btns.Children.Add(pick);
                 row.Children.Add(btns);
                 var txt = new StackPanel();
                 txt.Children.Add(new TextBlock { Text = def.Label, FontWeight = FontWeights.SemiBold, Foreground = Res("TextBrush") });
-                txt.Children.Add(new TextBlock { Text = (exe != null ? "✔ " + exe : "Pas encore installé (téléchargé automatiquement au premier jeu).") + (cfg.RomDirs.TryGetValue(def.Key, out var rd) ? "   ·   ROM : " + rd : ""), FontSize = 11, Foreground = Res("MutedBrush"), TextTrimming = TextTrimming.CharacterEllipsis });
+                txt.Children.Add(new TextBlock { Text = (exe != null ? "✔ " + exe : "Pas encore installé (téléchargé automatiquement au premier jeu).") + (cfg.RomDirs.TryGetValue(def.Key, out var rd) ? "   ·   ROM : " + rd : "") + (def.Key == "wii" && cfg.RomDirs.TryGetValue("gc", out var rdg) ? "   ·   GameCube : " + rdg : ""), FontSize = 11, Foreground = Res("MutedBrush"), TextTrimming = TextTrimming.CharacterEllipsis });
                 row.Children.Add(txt);
                 EmuPanel.Children.Add(row);
             }
@@ -364,7 +379,7 @@ public partial class MainWindow
             var found = (await Task.Run(() => Emulators.Scan(root, ps3))).Where(x => EmuEnabled.Contains(x.Console)).ToList();
             foreach (var kv in cfg.RomDirs.ToList())          // dossiers choisis console par console (ex. un dossier PS2)
             {
-                var extra = await Task.Run(() => Emulators.ScanDir(kv.Value, kv.Key));
+                var extra = await Task.Run(() => Emulators.ScanDir(kv.Value, kv.Key == "gc" ? "wii" : kv.Key));
                 foreach (var x in extra) if (!found.Any(f => f.Console == x.Console && NormName(f.Title) == NormName(x.Title))) found.Add(x);
             }
             foreach (var ck in new[] { "ps1", "ps2" })          // jeux de la liste de l'émulateur lui-même (PCSX2 / DuckStation), où qu'ils soient rangés
