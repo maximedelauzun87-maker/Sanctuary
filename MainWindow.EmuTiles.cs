@@ -14,7 +14,7 @@ public partial class MainWindow
     void EmuTiles_Loaded(object sender, RoutedEventArgs e)
     {
         if (sender is not WrapPanel wp || wp.Children.Count > 0) return;
-        var tiles = new List<(string Key, string Name, string Plat)> { ("ps3", "PS3 (RPCS3)", "PS3"), ("roms", "Dossier des ROM", "") };
+        var tiles = new List<(string Key, string Name, string Plat)> { ("ps3", "PS3 (RPCS3)", "PS3") };
         foreach (var d in Emulators.All.Where(x => EmuEnabled.Contains(x.Key))) tiles.Add((d.Key, d.Collection == "Wii" ? "Wii / GameCube" : d.Collection, d.Collection));
         foreach (var (key, name, plat) in tiles)
         {
@@ -43,7 +43,6 @@ public partial class MainWindow
     {
         emuSel = key;
         LE_ps3.Visibility = key == "ps3" ? Visibility.Visible : Visibility.Collapsed;
-        LE_roms.Visibility = key == "roms" ? Visibility.Visible : Visibility.Collapsed;
         foreach (var child in EmuPanel.Children.OfType<FrameworkElement>()) child.Visibility = child.Tag as string == key ? Visibility.Visible : Visibility.Collapsed;
         foreach (var kv in emuTileBoxes) kv.Value.BorderBrush = kv.Key == key ? (Brush)FindResource("AccentBrush") : (Brush)FindResource("LineBrush");
     }

@@ -823,7 +823,7 @@
                 </StackPanel>
 
                 <StackPanel>          <!-- émulateurs des autres consoles (en plus de RPCS3) -->
-                <StackPanel x:Name="LE_roms" Visibility="Collapsed" Margin="0,4,0,0">
+                <StackPanel x:Name="LE_roms" Margin="0,4,0,0">
                 <TextBlock Text="Dossier des ROM" Style="{StaticResource SubTitle}" Margin="0,16,0,2"/>
                 <TextBlock Style="{StaticResource Hint}" TextWrapping="Wrap" Text="Dossier de tes ROM / ISO (vide = F:\). Sanctuary reconnaît la console d'après le nom du dossier (PS2, PSX, PSP, SNES, Wii…), installe les émulateurs dans C:\Users\toi\Emulateurs et lance les jeux avec."/>
                 <TextBox x:Name="RomBox" ToolTip="Dossier des ROM / ISO" Margin="0,4,0,0"/>
