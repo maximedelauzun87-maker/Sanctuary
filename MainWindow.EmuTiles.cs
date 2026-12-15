@@ -16,6 +16,8 @@ public partial class MainWindow
         if (sender is not WrapPanel wp || wp.Children.Count > 0) return;
         var tiles = new List<(string Key, string Name, string Plat)> { ("ps3", "PS3 (RPCS3)", "PS3") };
         foreach (var d in Emulators.All.Where(x => EmuEnabled.Contains(x.Key))) tiles.Add((d.Key, d.Collection == "Wii" ? "Wii / GameCube" : d.Collection, d.Collection));
+        var recent = new[] { "wii", "n64", "snes", "ps3", "ps2", "ps1" };     // par marque (Nintendo, puis Sony), du plus récent au plus ancien
+        tiles = tiles.OrderBy(t => { var i = Array.IndexOf(recent, t.Key); return i < 0 ? 99 : i; }).ToList();
         foreach (var (key, name, plat) in tiles)
         {
             var k = key;
