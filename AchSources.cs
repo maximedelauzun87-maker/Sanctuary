@@ -465,11 +465,19 @@ public class AchSources
         var want = Loose(g.Name);
         foreach (int c in cid == 19 ? new[] { 19, 16 } : new[] { cid })          // Dolphin : jeux Wii puis GameCube
         {
-            var j = Parse(await GetAsync($"https://retroachievements.org/API/API_GetGameList.php?z={u}&y={k}&i={c}&f=1"));
-            var arr = j as JsonArray ?? j?["Results"] as JsonArray; if (arr == null) continue;
+            var rawList = await GetAsync($"https://retroachievements.org/API/API_GetGameList.php?z={u}&y={k}&i={c}&f=1");
+            var j = Parse(rawList);
+            var arr = j as JsonArray ?? j?["Results"] as JsonArray;
+            if (arr == null) { log?.Invoke($"RetroAchievements : liste de la console {c} illisible : " + (rawList.Length > 160 ? rawList.Substring(0, 160) : rawList)); continue; }
             var hit = arr.Where(x => x != null).Select(x => (x, l: Loose(Str(x["Title"]))))
                 .Where(t => t.l == want || (t.l.Length >= 6 && want.Length >= 6 && (t.l.Length <= want.Length ? ContainsSameGame(t.l, want) : ContainsSameGame(want, t.l))))
                 .OrderByDescending(t => t.l == want ? 1 : 0).ThenByDescending(t => Num(t.x["NumAchievements"])).FirstOrDefault();
+            try
+            {
+                var near = arr.Where(x => x != null).Select(x => Str(x["Title"]) ?? "").Where(t => Loose(t).Contains(want.Length > 8 ? want.Substring(0, 8) : want)).Take(6).ToList();
+                log?.Invoke($"RetroAchievements : liste de la console {c} = {arr.Count} jeux ; « {g.Name} » (recherché « {want} ») → " + (hit.x != null ? "trouvé" : "introuvable") + " ; titres proches : " + string.Join(" | ", near));
+            }
+            catch { }
             if (hit.x != null) return (int)Num(hit.x["ID"]);
         }
         return 0;

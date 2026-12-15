@@ -167,22 +167,26 @@ public partial class MainWindow
 
         if (cfg.OverlayPause) { try { OvPauseGame(g); } catch { } }          // jeu PC : gelé pendant l'overlay (la manette ne le fait plus bouger) ; repris à la fermeture
         string nintLabel = null;          // console Nintendo émulée (Wii, GameCube, SNES, N64) : même habillage clair, nom de la console en bandeau
-        try
-        {
-            var pl = g?.Platforms ?? new List<string>();
-            if (!pl.Any(p => (p ?? "").Contains("PC", StringComparison.OrdinalIgnoreCase)))
-                nintLabel = pl.Contains("GameCube") ? "GameCube" : pl.Contains("Wii") ? "Wii" : pl.Contains("Super Nintendo") ? "Super Nintendo" : pl.Contains("Nintendo 64") ? "Nintendo 64" : null;
-        }
-        catch { }
-        if (nintLabel == null)          // plateforme de la fiche absente ou inexacte : on se fie à l'émulateur qui tourne
+        // l'émulateur qui tourne fait foi (Dolphin = Wii / GameCube, Snes9x = Super Nintendo, RMG = Nintendo 64)
         {
             try
             {
                 var run = Process.GetProcesses().Select(q => { try { return q.MainWindowHandle != IntPtr.Zero ? q.ProcessName.ToLowerInvariant() : ""; } catch { return ""; } }).ToList();
                 var plAll = string.Join(" ", g?.Platforms ?? new List<string>());
+                if ((g?.Platforms ?? new List<string>()).Any(pp => (pp ?? "").Contains("PC", StringComparison.OrdinalIgnoreCase))) run.Clear();          // jeu PC : un émulateur ouvert à côté ne change pas l'habillage
                 if (run.Any(pn => pn.Contains("dolphin"))) nintLabel = plAll.Contains("GameCube") ? "GameCube" : "Wii";
                 else if (run.Any(pn => pn.Contains("snes9x") || pn.Contains("bsnes") || pn.Contains("mesen"))) nintLabel = "Super Nintendo";
                 else if (run.Any(pn => pn.Contains("rmg"))) nintLabel = "Nintendo 64";
+            }
+            catch { }
+        }
+        if (nintLabel == null)          // pas d'émulateur reconnu : plateformes de la fiche (une fiche N64 peut aussi lister « Wii » : Virtual Console)
+        {
+            try
+            {
+                var pl = g?.Platforms ?? new List<string>();
+                if (!pl.Any(p => (p ?? "").Contains("PC", StringComparison.OrdinalIgnoreCase)))
+                    nintLabel = pl.Contains("GameCube") ? "GameCube" : pl.Contains("Wii") ? "Wii" : pl.Contains("Super Nintendo") ? "Super Nintendo" : pl.Contains("Nintendo 64") ? "Nintendo 64" : null;
             }
             catch { }
         }
