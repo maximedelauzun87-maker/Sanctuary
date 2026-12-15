@@ -15,9 +15,11 @@ public static class TrailerFinder
         try
         {
             // vidéos : Steam (fichier mp4 direct) ; captures : IGDB et Steam
-            int app = g.SteamLaunchId > 0 ? g.SteamLaunchId : g.SteamApp;
-            if (app <= 0 && g.Id > 0 && main.Igdb.HasIgdb) { try { app = await main.Igdb.SteamAppIdAsync(g.Id) ?? 0; } catch { } }
-            var steam = app > 0 ? await SteamMoviesAsync(app, ct) : new List<IgdbClient.MediaItem>();
+            int app = 0;
+            if (g.Id > 0 && main.Igdb.HasIgdb) { try { app = await main.Igdb.SteamAppIdAsync(g.Id) ?? 0; } catch { } }          // IGDB d'abord : un nom identique (« Alone in the Dark » 2008 / 2024) ne doit pas donner les images de l'autre jeu
+            if (app <= 0) app = g.SteamLaunchId > 0 ? g.SteamLaunchId : g.SteamApp;
+            int year = 0; if (!string.IsNullOrEmpty(g.Released) && g.Released.Length >= 4) int.TryParse(g.Released.Substring(0, 4), out year);
+            var steam = app > 0 ? await SteamMoviesAsync(app, year, ct) : new List<IgdbClient.MediaItem>();
 
             var ig = new List<IgdbClient.MediaItem>();
             if (g.Id > 0) ig = await main.Igdb.MediaAsync(g.Id, null);
@@ -38,7 +40,7 @@ public static class TrailerFinder
         return res;
     }
 
-    static async Task<List<IgdbClient.MediaItem>> SteamMoviesAsync(int app, CancellationToken ct)
+    static async Task<List<IgdbClient.MediaItem>> SteamMoviesAsync(int app, int year, CancellationToken ct)
     {
         var list = new List<IgdbClient.MediaItem>();
         try
@@ -47,6 +49,8 @@ public static class TrailerFinder
             http.DefaultRequestHeaders.UserAgent.ParseAdd("RAWGame/1.0");
             var j = JsonNode.Parse(await http.GetStringAsync($"https://store.steampowered.com/api/appdetails?appids={app}&l=french", ct));
             var data = j?[app.ToString()]?["data"];
+            var ym = System.Text.RegularExpressions.Regex.Match(data?["release_date"]?["date"]?.ToString() ?? "", @"(19|20)\d\d");
+            if (year > 0 && ym.Success && Math.Abs(int.Parse(ym.Value) - year) > 1) return list;          // autre jeu du même nom (année différente) : ses images ne sont pas utilisées
             if (data?["movies"] is JsonArray movies)
                 foreach (var m in movies)
                 {
