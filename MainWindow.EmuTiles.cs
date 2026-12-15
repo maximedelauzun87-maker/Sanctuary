@@ -13,7 +13,8 @@ public partial class MainWindow
 
     void EmuTiles_Loaded(object sender, RoutedEventArgs e)
     {
-        if (sender is not WrapPanel wp || wp.Children.Count > 0) return;
+        if (sender is not StackPanel host || host.Children.Count > 0) return;
+        WrapPanel wp = null; string curBrand = null;
         var tiles = new List<(string Key, string Name, string Plat)> { ("ps3", "PS3 (RPCS3)", "PS3") };
         foreach (var d in Emulators.All.Where(x => EmuEnabled.Contains(x.Key))) tiles.Add((d.Key, d.Collection == "Wii" ? "Wii / GameCube" : d.Collection, d.Collection));
         var recent = new[] { "wii", "n64", "snes", "ps3", "ps2", "ps1" };     // par marque (Nintendo, puis Sony), du plus récent au plus ancien
@@ -28,6 +29,14 @@ public partial class MainWindow
             var label = new TextBlock { Text = name, FontSize = 12, FontWeight = FontWeights.SemiBold, Foreground = (Brush)FindResource("TextBrush"), TextAlignment = TextAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 8, 0, 0) };
             var panel = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
             panel.Children.Add(icon); panel.Children.Add(label);
+            var brandName = key is "wii" or "n64" or "snes" ? "Nintendo" : "Sony";
+            if (brandName != curBrand)
+            {
+                curBrand = brandName;
+                host.Children.Add(new TextBlock { Text = brandName.ToUpperInvariant(), FontSize = 11, FontWeight = FontWeights.Bold, Foreground = (Brush)FindResource("MutedBrush"), Margin = new Thickness(2, host.Children.Count == 0 ? 0 : 8, 0, 6) });
+                wp = new WrapPanel();
+                host.Children.Add(wp);
+            }
             var tile = new Border
             {
                 Width = 132, Height = 92, Margin = new Thickness(0, 0, 10, 10), CornerRadius = new CornerRadius(12), Padding = new Thickness(8),

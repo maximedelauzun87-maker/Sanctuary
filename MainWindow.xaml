@@ -806,7 +806,7 @@
                 <TextBlock Style="{StaticResource Hint}" Text="Tes jeux d'émulateur vont dans la section « Émulation » de ta bibliothèque, se lancent depuis Sanctuary et affichent leurs trophées."/>
                 <TextBlock Text="Mes émulateurs" Style="{StaticResource SubTitle}" Margin="0,16,0,2"/>
                 <TextBlock Style="{StaticResource Hint}" Text="Clique sur une vignette pour régler l'émulateur de la console ; reclique pour la refermer."/>
-                <WrapPanel x:Name="EmuTiles" Margin="0,8,0,4" Loaded="EmuTiles_Loaded"/>
+                <StackPanel x:Name="EmuTiles" Margin="0,8,0,4" Loaded="EmuTiles_Loaded"/>
                 <StackPanel x:Name="LE_ps3" Visibility="Collapsed" Margin="0,4,0,0">
                 <TextBlock Text="RPCS3 (trophées PS3)" Style="{StaticResource SubTitle}" Margin="0,12,0,2"/>
                 <TextBlock Style="{StaticResource Hint}" Text="Indique le dossier de RPCS3 (celui qui contient « dev_hdd0 », par exemple C:\RPCS3) : Sanctuary y lit les trophées enregistrés par l'émulateur."/>
