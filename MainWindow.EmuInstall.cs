@@ -61,6 +61,7 @@ public partial class MainWindow
     {
         try
         {
+            await RetroTuneAsync(exe);
             var core = RetroCoreOf(console);
             var coresDir = Path.Combine(Path.GetDirectoryName(exe), "cores");
             var dll = Path.Combine(coresDir, core + "_libretro.dll");
