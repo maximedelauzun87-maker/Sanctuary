@@ -36,7 +36,7 @@ public partial class MainWindow
                     if (pid != 0 && pid != (uint)Environment.ProcessId)
                     {
                         var n = Process.GetProcessById((int)pid).ProcessName.ToLowerInvariant();
-                        want = n.StartsWith("rpcs3") || n.StartsWith("duckstation") || n.StartsWith("pcsx2") || n.StartsWith("ppsspp") || n.StartsWith("snes9x") || n.StartsWith("rmg") || n.StartsWith("xenia") || n.StartsWith("bsnes") || n.StartsWith("mesen") || n.StartsWith("dolphin");
+                        want = n.StartsWith("rpcs3") || n.StartsWith("duckstation") || n.StartsWith("pcsx2") || n.StartsWith("ppsspp") || n.StartsWith("snes9x") || n.StartsWith("rmg") || n.StartsWith("retroarch") || n.StartsWith("xenia") || n.StartsWith("bsnes") || n.StartsWith("mesen") || n.StartsWith("dolphin");
                         // seulement quand le jeu est en plein écran : dans une fenêtre normale (menus de l'émulateur) le pointeur reste visible
                         if (want) want = GetWindowRect(h, out var rc) && rc.Right - rc.Left >= GetSystemMetrics(0) - 2 && rc.Bottom - rc.Top >= GetSystemMetrics(1) - 2;
                     }
@@ -97,7 +97,7 @@ public partial class MainWindow
     internal string EmuExeFor(string console)
     {
         var def = Emulators.Of(console); if (def == null) return null;
-        if (cfg.EmuExes.TryGetValue(console, out var p) && File.Exists(p)) return p;
+        if (cfg.EmuExes.TryGetValue(console, out var p) && File.Exists(p) && def.Exes.Any(x => string.Equals(x, Path.GetFileName(p), StringComparison.OrdinalIgnoreCase))) return p;          // l'ancien Snes9x / RMG enregistré est ignoré : SNES et N64 passent par RetroArch
         var found = Emulators.FindExe(def, Emulators.RomRoot(cfg.RomRoot), cfg.Rpcs3Path);
         if (found != null) { cfg.EmuExes[console] = found; cfg.Save(); LogAdd($"Émulateur {def.Label} trouvé : {found}"); }
         return found;
@@ -128,6 +128,17 @@ public partial class MainWindow
                         if (dlg.ShowDialog(this) == true) { cfg.EmuExes[entry.Console] = dlg.FileName; cfg.Save(); var e3 = LaunchEmu(g); if (e3 != null) SetStatus("✖ " + e3); }
                     }
                 });
+            });
+            return null;
+        }
+        if (def.Exes.Length > 0 && def.Exes[0] == "retroarch.exe" && !File.Exists(Path.Combine(Path.GetDirectoryName(exe), "cores", RetroCoreOf(entry.Console) + "_libretro.dll")))
+        {
+            SetStatus("⬇ Cœur RetroArch : téléchargement avant le lancement…");          // RetroArch n'embarque aucun cœur : il est téléchargé une fois
+            var exeCore = exe; var consoleCore = entry.Console;
+            _ = Task.Run(async () =>
+            {
+                var errCore = await EnsureRetroCoreAsync(exeCore, consoleCore);
+                await Dispatcher.InvokeAsync(() => { if (errCore == null) { var eC = LaunchEmu(g); if (eC != null) SetStatus("✖ " + eC); } else SetStatus("✖ " + errCore); });
             });
             return null;
         }

@@ -35,10 +35,10 @@ public static class Emulators
             new[] { ".iso", ".chd", ".cso", ".gz", ".mdf", ".zso", ".img", ".bin" }, p => new[] { "-batch", "-fullscreen", "--", p }),
         new("psp", "PSP", "PSP (PPSSPP)", "38", new[] { "PPSSPPWindows64.exe", "PPSSPPWindows.exe", "PPSSPPSDL.exe" },
             new[] { ".iso", ".cso", ".pbp" }, p => new[] { p, "--fullscreen" }),
-        new("snes", "SNES", "Super Nintendo (Snes9x)", "19", new[] { "snes9x-x64.exe", "snes9x.exe", "bsnes.exe", "Mesen.exe", "higan.exe" },
-            new[] { ".sfc", ".smc", ".fig", ".swc", ".zip" }, p => new[] { "-fullscreen", p }),
-        new("n64", "N64", "Nintendo 64 (RMG)", "4", new[] { "RMG.exe" },
-            new[] { ".z64", ".n64", ".v64" }, p => new[] { "-q", "-f", p }),
+        new("snes", "SNES", "Super Nintendo (RetroArch)", "19", new[] { "retroarch.exe" },
+            new[] { ".sfc", ".smc", ".fig", ".swc", ".zip" }, p => new[] { "-L", @"cores\snes9x_libretro.dll", "-f", p }),
+        new("n64", "N64", "Nintendo 64 (RetroArch)", "4", new[] { "retroarch.exe" },
+            new[] { ".z64", ".n64", ".v64" }, p => new[] { "-L", @"cores\mupen64plus_next_libretro.dll", "-f", p }),
         new("wii", "Wii", "Wii (Dolphin)", "5", new[] { "Dolphin.exe" },
             new[] { ".wbfs", ".rvz", ".wad", ".wia", ".gcz", ".gcm", ".ciso", ".iso" }, p => MainWindow.IsGameCubeFile(p) ? new[] { "-b", "-C", "Dolphin.Display.Fullscreen=True", "-C", "GFX.Settings.AspectRatio=1", "-e", p } : new[] { "-b", "-C", "Dolphin.Display.Fullscreen=True", "-e", p }),      // -C : plein écran forcé pour cette partie (GameCube comme Wii)
     };

@@ -32,8 +32,8 @@ public partial class MainWindow
         {
             case "ps1": return await GitHubAssetAsync(http, "stenzek/duckstation", n => Zip(n) && n.Contains("windows", StringComparison.OrdinalIgnoreCase) && n.Contains("x64", StringComparison.OrdinalIgnoreCase) && !n.Contains("arm", StringComparison.OrdinalIgnoreCase) && !n.Contains("symbols", StringComparison.OrdinalIgnoreCase) && !n.Contains("debug", StringComparison.OrdinalIgnoreCase));
             case "ps2": return await GitHubAssetAsync(http, "PCSX2/pcsx2", n => (SevenZ(n) || Zip(n)) && n.Contains("windows-x64", StringComparison.OrdinalIgnoreCase) && n.Contains("Qt", StringComparison.OrdinalIgnoreCase) && !n.Contains("symbols", StringComparison.OrdinalIgnoreCase));
-            case "snes": return await GitHubAssetAsync(http, "snes9xgit/snes9x", n => Zip(n) && n.Contains("win32-x64", StringComparison.OrdinalIgnoreCase));
-            case "n64": return await GitHubAssetAsync(http, "Rosalie241/RMG", n => Zip(n) && n.Contains("Portable", StringComparison.OrdinalIgnoreCase) && n.Contains("Windows64", StringComparison.OrdinalIgnoreCase));
+            case "snes":
+            case "n64": return "https://buildbot.libretro.com/nightly/windows/x86_64/RetroArch.7z";          // RetroArch (gère RetroAchievements), cœurs téléchargés ensuite
             case "psp":
             {
                 var u = await GitHubAssetAsync(http, "hrydgard/ppsspp", n => Zip(n) && n.Contains("win", StringComparison.OrdinalIgnoreCase));
@@ -52,6 +52,28 @@ public partial class MainWindow
             }
         }
         return null;
+    }
+
+    static string RetroCoreOf(string console) => console == "n64" ? "mupen64plus_next" : "snes9x";
+
+    /// <summary>Télécharge le cœur RetroArch (Snes9x ou Mupen64Plus-Next) dans le dossier cores de RetroArch. Renvoie null si tout va bien.</summary>
+    internal async Task<string> EnsureRetroCoreAsync(string exe, string console)
+    {
+        try
+        {
+            var core = RetroCoreOf(console);
+            var coresDir = Path.Combine(Path.GetDirectoryName(exe), "cores");
+            var dll = Path.Combine(coresDir, core + "_libretro.dll");
+            if (File.Exists(dll)) return null;
+            Directory.CreateDirectory(coresDir);
+            using var http = EmuHttp();
+            var tmp = Path.Combine(Path.GetTempPath(), "sanctuary_core_" + core + ".zip");
+            await File.WriteAllBytesAsync(tmp, await http.GetByteArrayAsync("https://buildbot.libretro.com/nightly/windows/x86_64/latest/" + core + "_libretro.dll.zip"));
+            await Task.Run(() => ZipFile.ExtractToDirectory(tmp, coresDir, true));
+            try { File.Delete(tmp); } catch { }
+            return File.Exists(dll) ? null : "Cœur RetroArch " + core + " introuvable après téléchargement.";
+        }
+        catch (Exception ex) { return "Cœur RetroArch : " + ex.Message; }
     }
 
     async Task<string> Ensure7zrAsync(HttpClient http)
@@ -74,7 +96,7 @@ public partial class MainWindow
             using var http = EmuHttp();
             var url = await EmuDownloadUrlAsync(http, key);
             if (url == null) return $"Téléchargement de {def.Label} introuvable : installez-le à la main et indiquez son .exe au premier lancement.";
-            var dir = EmuDir(key);
+            var dir = EmuDir(key is "snes" or "n64" ? "retroarch" : key);          // SNES et N64 partagent le même RetroArch
             var tmp = Path.Combine(Path.GetTempPath(), "sanctuary_emu_" + key + Path.GetExtension(new Uri(url).AbsolutePath));
             await File.WriteAllBytesAsync(tmp, await http.GetByteArrayAsync(url));
             await Dispatcher.InvokeAsync(() => SetStatus($"Installation de {def.Label}…"));
@@ -96,6 +118,20 @@ public partial class MainWindow
             if (exe == null) return $"{def.Label} téléchargé, mais son programme est introuvable dans l'archive.";
             if (key is "ps1" or "ps2" or "wii") { try { File.WriteAllText(Path.Combine(Path.GetDirectoryName(exe), "portable.txt"), ""); } catch { } }
             if (key == "psp") { try { Directory.CreateDirectory(Path.Combine(Path.GetDirectoryName(exe), "memstick")); } catch { } }
+            if (key is "snes" or "n64")
+            {
+                try
+                {
+                    var rcfg = Path.Combine(Path.GetDirectoryName(exe), "retroarch.cfg");          // réglages de départ : succès activés (la connexion se fait une fois dans RetroArch), plein écran sans bordure
+                    if (!File.Exists(rcfg)) File.WriteAllText(rcfg, "cheevos_enable = \"true\"\r\ncheevos_username = \"" + (cfg.RaUser ?? "").Trim() + "\"\r\nvideo_windowed_fullscreen = \"true\"\r\nvideo_fullscreen = \"true\"\r\npause_nonactive = \"false\"\r\nconfig_save_on_exit = \"true\"\r\n");
+                }
+                catch { }
+                cfg.EmuExes["snes"] = exe; cfg.EmuExes["n64"] = exe; cfg.Save();
+                var errCore2 = await EnsureRetroCoreAsync(exe, key);
+                if (errCore2 != null) return errCore2;
+                await Dispatcher.InvokeAsync(() => SetStatus($"✔ {def.Label} installé."));
+                return null;
+            }
             cfg.EmuExes[key] = exe; cfg.Save();
             await Dispatcher.InvokeAsync(() => SetStatus($"✔ {def.Label} installé."));
             return null;
@@ -105,8 +141,26 @@ public partial class MainWindow
     }
 
     /// <summary>Installe en arrière-plan les émulateurs des consoles dont on a des ROM et qui n'en ont pas encore.</summary>
+    /// <summary>Supprime les anciens Snes9x et RMG installés par Sanctuary (dossiers Emulateurs\snes et Emulateurs\n64) une fois RetroArch en place.</summary>
+    void EmuRemoveOldAsync()
+    {
+        try
+        {
+            bool retroOk = cfg.EmuExes.TryGetValue("snes", out var rs) && File.Exists(rs) && Path.GetFileName(rs).Equals("retroarch.exe", StringComparison.OrdinalIgnoreCase)
+                        && cfg.EmuExes.TryGetValue("n64", out var rn) && File.Exists(rn) && Path.GetFileName(rn).Equals("retroarch.exe", StringComparison.OrdinalIgnoreCase);
+            if (!retroOk) return;
+            foreach (var k in new[] { "snes", "n64" })
+            {
+                var d = EmuDir(k);
+                if (Directory.Exists(d) && !d.Equals(EmuDir("retroarch"), StringComparison.OrdinalIgnoreCase)) { try { Directory.Delete(d, true); LogAdd("Émulateur : ancien dossier " + d + " supprimé (" + (k == "snes" ? "Snes9x" : "RMG") + ")"); } catch (Exception ex) { LogAdd("Émulateur : suppression de " + d + " impossible : " + ex.Message); } }
+            }
+        }
+        catch { }
+    }
+
     internal async Task EmuInstallMissingAsync()
     {
+        EmuRemoveOldAsync();
         foreach (var key in emuCache.Entries.Select(e => e.Console).Distinct().ToList())
         {
             try

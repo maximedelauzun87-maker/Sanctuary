@@ -83,7 +83,7 @@ public partial class MainWindow
         return IsEmuProc(fgName);
     }
 
-    static readonly string[] EmuProcs = { "rpcs3", "duckstation", "pcsx2", "ppsspp", "dolphin", "snes9x", "rmg", "bsnes", "mesen", "mupen64", "simple64", "project64" };          // seulement les émulateurs de la famille Émulation
+    static readonly string[] EmuProcs = { "rpcs3", "duckstation", "pcsx2", "ppsspp", "dolphin", "snes9x", "rmg", "retroarch", "bsnes", "mesen", "mupen64", "simple64", "project64" };          // seulement les émulateurs de la famille Émulation
     /// <summary>Touche qui ouvre le menu de l'émulateur : Échap (DuckStation, PCSX2…), aucune touche pour RPCS3 (Échap y quitte le plein écran : RPCS3 lit lui-même le bouton Guide, mappé sur « PS Button »).
     /// Modifiable dans config.json : "emu_menu_keys": { "rpcs3": "f1" } (esc, backspace, tab, enter, space, p, f1…f12).</summary>
     byte EmuMenuKey(string proc)
@@ -167,7 +167,14 @@ public partial class MainWindow
 
         if (cfg.OverlayPause) { try { OvPauseGame(g); } catch { } }          // jeu PC : gelé pendant l'overlay (la manette ne le fait plus bouger) ; repris à la fermeture
         string nintLabel = null;          // console Nintendo émulée (Wii, GameCube, SNES, N64) : même habillage clair, nom de la console en bandeau
-        // l'émulateur qui tourne fait foi (Dolphin = Wii / GameCube, Snes9x = Super Nintendo, RMG = Nintendo 64)
+        try          // jeu lancé depuis Sanctuary : la console de sa ROM fait foi (RetroArch sert à la fois pour la Super Nintendo et la N64)
+        {
+            var entG = g != null ? EmuEntryOf(g) : null;
+            if (entG != null) nintLabel = entG.Console switch { "snes" => "Super Nintendo", "n64" => "Nintendo 64", "wii" => IsGameCubeFile(entG.Path) ? "GameCube" : "Wii", _ => null };
+        }
+        catch { }
+        // sinon l'émulateur qui tourne fait foi (Dolphin = Wii / GameCube, Snes9x = Super Nintendo, RMG = Nintendo 64)
+        if (nintLabel == null)
         {
             try
             {

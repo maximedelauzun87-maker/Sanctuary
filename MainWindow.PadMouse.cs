@@ -56,7 +56,7 @@ public partial class MainWindow
             {
                 foreach (var p in Process.GetProcesses())
                 {
-                    try { var n = p.ProcessName.ToLowerInvariant(); if ((n.StartsWith("rpcs3") || n.StartsWith("duckstation") || n.StartsWith("pcsx2") || n.StartsWith("ppsspp") || n.StartsWith("snes9x") || n.StartsWith("rmg") || n.StartsWith("xenia") || n.StartsWith("bsnes") || n.StartsWith("mesen") || n.StartsWith("dolphin")) && p.MainWindowHandle != IntPtr.Zero) { emuRun = true; if (emuSeen != n) { emuSeen = n; LogAdd("Émulateur détecté : " + n + " (la manette lui est confiée, le Big Picture ne bouge plus)"); } } } catch { }          // un processus sans fenêtre (resté en arrière-plan) ne compte pas
+                    try { var n = p.ProcessName.ToLowerInvariant(); if ((n.StartsWith("rpcs3") || n.StartsWith("duckstation") || n.StartsWith("pcsx2") || n.StartsWith("ppsspp") || n.StartsWith("snes9x") || n.StartsWith("rmg") || n.StartsWith("retroarch") || n.StartsWith("xenia") || n.StartsWith("bsnes") || n.StartsWith("mesen") || n.StartsWith("dolphin")) && p.MainWindowHandle != IntPtr.Zero) { emuRun = true; if (emuSeen != n) { emuSeen = n; LogAdd("Émulateur détecté : " + n + " (la manette lui est confiée, le Big Picture ne bouge plus)"); } } } catch { }          // un processus sans fenêtre (resté en arrière-plan) ne compte pas
                     finally { p.Dispose(); }
                     if (emuRun) break;
                 }
