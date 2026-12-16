@@ -110,6 +110,7 @@ public partial class MainWindow
             if (EmuEntryOf(g) != null || EmuConsoleOf(g) is "wii" or "gc")          // jeu d'émulateur (Wii compris, même s'il n'est que dans la collection) : la plus grande valeur entre PCSX2, Sanctuary (depuis qu'il suit le jeu) et Exophase
             {
                 double own = cfg.PlayMin.TryGetValue(g.Id.ToString(), out var o2) ? o2 : 0;
+                if (EmuEntryOf(g)?.Console is "snes" or "n64") return Math.Max(exo, RetroMinutes(g)) + own;          // RetroArch : Exophase ne connaît pas ces parties, elles s'ajoutent au temps déjà lu chez Exophase
                 return Math.Max(Math.Max(Math.Max(EmuMinutes(g), own), exo), RetroMinutes(g));
             }
             return Math.Max(exo, mine);          // jeux sans plateforme (Recompilation, abandonware, exe seuls) : Exophase, sinon le temps mesuré par Sanctuary
@@ -240,13 +241,17 @@ public partial class MainWindow
         for (int i = 0; i < 36 && !running(); i++) await Task.Delay(5000);      // attend le démarrage (3 min au plus)
         if (!running()) return false;
         var key = g.Id.ToString();
+        var t0 = DateTime.Now; double counted = 0;
         while (running())
         {
             await Task.Delay(30000);
-            cfg.PlayMin ??= new(); cfg.PlayMin[key] = (cfg.PlayMin.TryGetValue(key, out var m) ? m : 0) + 0.5;
+            cfg.PlayMin ??= new(); cfg.PlayMin[key] = (cfg.PlayMin.TryGetValue(key, out var m) ? m : 0) + 0.5; counted += 0.5;
             lock (liveSince) liveSince[g.Id] = liveSince.GetValueOrDefault(g.Id) + 0.5; LiveTimeChanged?.Invoke(g.Id);
             if (++playSaveTick % 4 == 0) { try { cfg.Save(); } catch { } }
         }
+        double rest = Math.Max(0, (DateTime.Now - t0).TotalMinutes - counted);          // fin de partie : la minute entamée est comptée aussi
+        if (rest > 0.05) { cfg.PlayMin[key] = cfg.PlayMin.GetValueOrDefault(key) + rest; counted += rest; try { cfg.Save(); } catch { } LiveTimeChanged?.Invoke(g.Id); }
+        LogAdd($"Temps de jeu : « {g.Name} » +{counted:0.#} min (total mesuré par Sanctuary : {cfg.PlayMin.GetValueOrDefault(key):0.#} min).");
         return true;
     }
 
