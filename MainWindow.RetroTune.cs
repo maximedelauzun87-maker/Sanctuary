@@ -7,7 +7,7 @@ namespace RAWGame;
 /// <summary>RetroArch : réglages graphiques adaptés à la carte graphique et à la mémoire du PC, appliqués une seule fois.</summary>
 public partial class MainWindow
 {
-    const string RetroTuneVersion = "5";
+    const string RetroTuneVersion = "6";
 
     static void SetCfgLine(string path, string key, string value)
     {
@@ -58,6 +58,21 @@ public partial class MainWindow
             SetCfgLine(rcfg, "video_scale_integer", "false");
             SetCfgLine(rcfg, "input_joypad_driver", "xinput");          // manettes Xbox reconnues d'office ; la Wiimote et les appareils Bluetooth ne sont plus listés (fin des croix « non configuré »)
             foreach (var nk in new[] { "notification_show_autoconfig", "notification_show_autoconfig_fails", "notification_show_config_override_load", "notification_show_remap_load", "notification_show_set_initial_disk", "notification_show_refresh_rate" }) SetCfgLine(rcfg, nk, "false");          // plus de messages « manette non configurée » (croix rouges) à l'écran
+            // le bouton Guide de la manette ouvre l'overlay de Sanctuary : RetroArch ne doit plus ouvrir son propre menu avec la manette (le clavier F1 reste)
+            foreach (var mk in new[] { "input_menu_toggle_btn", "input_menu_toggle_axis", "input_menu_toggle_mbtn" }) SetCfgLine(rcfg, mk, "nul");
+            SetCfgLine(rcfg, "input_menu_toggle_gamepad_combo", "0");
+            try
+            {
+                var acDir = Path.Combine(dir, "autoconfig");          // les profils de manettes imposent leur propre bouton de menu : on le retire
+                if (Directory.Exists(acDir))
+                    foreach (var f in Directory.EnumerateFiles(acDir, "*.cfg", SearchOption.AllDirectories))
+                    {
+                        var txt = File.ReadAllText(f);
+                        var fixedTxt = Regex.Replace(txt, @"^(\s*input_menu_toggle_(btn|axis|mbtn)\s*=\s*).*$", "$1\"nul\"", RegexOptions.Multiline);
+                        if (fixedTxt != txt) File.WriteAllText(f, fixedTxt);
+                    }
+            }
+            catch { }
             var optDir = Path.Combine(dir, "config", "Mupen64Plus-Next");
             Directory.CreateDirectory(optDir);
             var opt = Path.Combine(optDir, "Mupen64Plus-Next.opt");
