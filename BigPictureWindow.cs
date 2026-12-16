@@ -86,6 +86,10 @@ public partial class BigPictureWindow : Window
         ["gc"] = ("GameCube", "GameCube"),
         ["n64"] = ("Nintendo 64", "Nintendo_64"),
         ["snes"] = ("Super Nintendo", "Super_Nintendo_Entertainment_System"),
+        ["md"] = ("Mega Drive", "Sega_Genesis"),
+        ["sms"] = ("Master System", "Master_System"),
+        ["saturn"] = ("Sega Saturn", "Sega_Saturn"),
+        ["dc"] = ("Dreamcast", "Dreamcast"),
     };
     static readonly System.Net.Http.HttpClient consoleHttp = CreateConsoleHttp();
     static System.Net.Http.HttpClient CreateConsoleHttp() { var h = new System.Net.Http.HttpClient { Timeout = TimeSpan.FromSeconds(15) }; h.DefaultRequestHeaders.UserAgent.ParseAdd("Sanctuary/1.0 (game library)"); return h; }
@@ -1083,7 +1087,7 @@ public partial class BigPictureWindow : Window
             return EmuGames().Where(g => lp.ContainsKey(g.Id.ToString())).OrderByDescending(g => lp[g.Id.ToString()]).Take(30).ToList();
         };
         tabs.Add(("Tous", emuAll)); tabs.Add(("Récents", emuRecent));      // espace émulation : ses propres « Tous » et « Récents »
-        foreach (var (cname, ckey) in new[] { ("PS1", "ps1"), ("PS2", "ps2"), ("PS3", "ps3"), ("Wii", "wii"), ("GameCube", "gc"), ("SNES", "snes"), ("N64", "n64") })
+        foreach (var (cname, ckey) in new[] { ("PS1", "ps1"), ("PS2", "ps2"), ("PS3", "ps3"), ("Wii", "wii"), ("GameCube", "gc"), ("SNES", "snes"), ("N64", "n64"), ("Dreamcast", "dc"), ("Saturn", "saturn"), ("Mega Drive", "md"), ("Master System", "sms") })
         {
             var k = ckey;
             tabs.Add((cname, () => Sorted(EmuGames().Where(g => main.EmuConsoleOf(g) == k))));

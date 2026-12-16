@@ -454,6 +454,10 @@ public class AchSources
         if (System.Text.RegularExpressions.Regex.IsMatch(t, @"snes|super nintendo|super famicom")) return 3;
         if (System.Text.RegularExpressions.Regex.IsMatch(t, @"nintendo 64|\bn64\b")) return 2;
         if (System.Text.RegularExpressions.Regex.IsMatch(t, @"gamecube")) return 16;
+        if (System.Text.RegularExpressions.Regex.IsMatch(t, @"mega drive|genesis")) return 1;
+        if (System.Text.RegularExpressions.Regex.IsMatch(t, @"master system")) return 11;
+        if (System.Text.RegularExpressions.Regex.IsMatch(t, @"saturn")) return 39;
+        if (System.Text.RegularExpressions.Regex.IsMatch(t, @"dreamcast")) return 40;
         if (System.Text.RegularExpressions.Regex.IsMatch(t, @"wii(?!\s?u)")) return 19;
         return 0;
     }

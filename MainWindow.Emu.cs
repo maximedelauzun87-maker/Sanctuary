@@ -77,7 +77,7 @@ public partial class MainWindow
     /// <summary>Seul RPCS3 gère de l'émulation dans Sanctuary : les ROM PS1 / PS2 / PSP / SNES / Wii ne sont plus lues.</summary>
     const bool OtherEmulators = true;
     /// <summary>Consoles dont l'émulateur est géré par Sanctuary (en plus de RPCS3).</summary>
-    internal static readonly HashSet<string> EmuEnabled = new() { "ps1", "ps2", "wii", "snes", "n64" };      // Wii / GameCube : Dolphin
+    internal static readonly HashSet<string> EmuEnabled = new() { "ps1", "ps2", "wii", "snes", "n64", "md", "sms", "saturn", "dc" };      // Wii / GameCube : Dolphin
 
     internal EmuEntry EmuEntryOf(Game g)
     {
@@ -175,7 +175,7 @@ public partial class MainWindow
         if (k == "rpcs3") return ps3Cache.Entries.Count > 0;
         k = k == "pcsx2" ? "ps2" : k == "duckstation" ? "ps1" : k == "dolphin" ? "wii" : k;
         if (k == "gc") return emuCache.Entries.Any(x => x.Console == "wii" && IsGameCubeFile(x.Path));
-        return (k == "ps1" || k == "ps2" || k == "wii" || k == "snes" || k == "n64") && emuCache.Entries.Any(x => x.Console == k);
+        return (k is "ps1" or "ps2" or "wii" or "snes" or "n64" or "md" or "sms" or "saturn" or "dc") && emuCache.Entries.Any(x => x.Console == k);
     }
 
     static readonly Dictionary<string, bool> gcCache = new();
@@ -241,7 +241,7 @@ public partial class MainWindow
         {
             if (e.Game != null) { Add(e.Game); continue; }
             var id = LocalId(e.Title + "|" + e.Console);
-            Add(new Game { Id = id, Name = e.Title, Slug = "loc-" + Math.Abs(id), Platforms = new List<string> { e.Console == "wii" && IsGameCubeFile(e.Path) ? "GameCube" : e.Console switch { "ps1" => "PlayStation", "ps2" => "PlayStation 2", "psp" => "PlayStation Portable", "snes" => "Super Nintendo", "n64" => "Nintendo 64", "x360" => "Xbox 360", _ => "Wii" } } });
+            Add(new Game { Id = id, Name = e.Title, Slug = "loc-" + Math.Abs(id), Platforms = new List<string> { e.Console == "wii" && IsGameCubeFile(e.Path) ? "GameCube" : e.Console switch { "ps1" => "PlayStation", "ps2" => "PlayStation 2", "psp" => "PlayStation Portable", "snes" => "Super Nintendo", "n64" => "Nintendo 64", "md" => "Mega Drive", "sms" => "Master System", "saturn" => "Sega Saturn", "dc" => "Dreamcast", "x360" => "Xbox 360", _ => "Wii" } } });
         }
         return res;
     }
@@ -352,6 +352,10 @@ public partial class MainWindow
             "wii" => ps.Any(p => p is "Wii" or "GameCube" or "Nintendo GameCube"),
             "n64" => ps.Any(p => p.Contains("Nintendo 64")),
             "snes" => ps.Any(p => p.Contains("Super Nintendo") || p.Contains("Super Famicom")),
+            "md" => ps.Any(p => p.Contains("Mega Drive") || p.Contains("Genesis")),
+            "sms" => ps.Any(p => p.Contains("Master System")),
+            "saturn" => ps.Any(p => p.Contains("Saturn")),
+            "dc" => ps.Any(p => p.Contains("Dreamcast")),
             "ps2" => ps.Any(p => p.Contains("PlayStation 2")),
             "ps1" => ps.Any(p => p == "PlayStation" || p.Contains("PlayStation 1")),
             _ => true,
@@ -475,7 +479,7 @@ public partial class MainWindow
                 {
                     if (e.Game != null) { games.Add(e.Game); continue; }
                     var id = LocalId(e.Title + "|" + def.Key);
-                    games.Add(new Game { Id = id, Name = e.Title, Slug = "loc-" + Math.Abs(id), Platforms = new List<string> { def.Key == "wii" && gcMode ? "GameCube" : def.Key switch { "ps1" => "PlayStation", "ps2" => "PlayStation 2", "psp" => "PlayStation Portable", "snes" => "Super Nintendo", "n64" => "Nintendo 64", "x360" => "Xbox 360", _ => "Wii" } } });
+                    games.Add(new Game { Id = id, Name = e.Title, Slug = "loc-" + Math.Abs(id), Platforms = new List<string> { def.Key == "wii" && gcMode ? "GameCube" : def.Key switch { "ps1" => "PlayStation", "ps2" => "PlayStation 2", "psp" => "PlayStation Portable", "snes" => "Super Nintendo", "n64" => "Nintendo 64", "md" => "Mega Drive", "sms" => "Master System", "saturn" => "Sega Saturn", "dc" => "Dreamcast", "x360" => "Xbox 360", _ => "Wii" } } });
                 }
                 // dossier de ROM introuvable (disque débranché…) : on ne touche à rien
                 bool scanned = Emulators.RomRoot(cfg.RomRoot).Length > 0 || (cfg.RomDirs.TryGetValue(def.Key, out var rdir) && Directory.Exists(rdir));

@@ -33,7 +33,11 @@ public partial class MainWindow
             case "ps1": return await GitHubAssetAsync(http, "stenzek/duckstation", n => Zip(n) && n.Contains("windows", StringComparison.OrdinalIgnoreCase) && n.Contains("x64", StringComparison.OrdinalIgnoreCase) && !n.Contains("arm", StringComparison.OrdinalIgnoreCase) && !n.Contains("symbols", StringComparison.OrdinalIgnoreCase) && !n.Contains("debug", StringComparison.OrdinalIgnoreCase));
             case "ps2": return await GitHubAssetAsync(http, "PCSX2/pcsx2", n => (SevenZ(n) || Zip(n)) && n.Contains("windows-x64", StringComparison.OrdinalIgnoreCase) && n.Contains("Qt", StringComparison.OrdinalIgnoreCase) && !n.Contains("symbols", StringComparison.OrdinalIgnoreCase));
             case "snes":
-            case "n64": return "https://buildbot.libretro.com/nightly/windows/x86_64/RetroArch.7z";          // RetroArch (gère RetroAchievements), cœurs téléchargés ensuite
+            case "n64":
+            case "md":
+            case "sms":
+            case "saturn":
+            case "dc": return "https://buildbot.libretro.com/nightly/windows/x86_64/RetroArch.7z";          // RetroArch (gère RetroAchievements), cœurs téléchargés ensuite
             case "psp":
             {
                 var u = await GitHubAssetAsync(http, "hrydgard/ppsspp", n => Zip(n) && n.Contains("win", StringComparison.OrdinalIgnoreCase));
@@ -54,7 +58,8 @@ public partial class MainWindow
         return null;
     }
 
-    static string RetroCoreOf(string console) => console == "n64" ? "mupen64plus_next" : "snes9x";
+    static readonly HashSet<string> RetroKeys = new() { "snes", "n64", "md", "sms", "saturn", "dc" };          // consoles émulées par RetroArch
+    static string RetroCoreOf(string console) => console switch { "n64" => "mupen64plus_next", "md" or "sms" => "genesis_plus_gx", "saturn" => "mednafen_saturn", "dc" => "flycast", _ => "snes9x" };
 
     /// <summary>Télécharge le cœur RetroArch (Snes9x ou Mupen64Plus-Next) dans le dossier cores de RetroArch. Renvoie null si tout va bien.</summary>
     internal async Task<string> EnsureRetroCoreAsync(string exe, string console)
@@ -97,7 +102,7 @@ public partial class MainWindow
             using var http = EmuHttp();
             var url = await EmuDownloadUrlAsync(http, key);
             if (url == null) return $"Téléchargement de {def.Label} introuvable : installez-le à la main et indiquez son .exe au premier lancement.";
-            var dir = EmuDir(key is "snes" or "n64" ? "retroarch" : key);          // SNES et N64 partagent le même RetroArch
+            var dir = EmuDir(RetroKeys.Contains(key) ? "retroarch" : key);          // SNES et N64 partagent le même RetroArch
             var tmp = Path.Combine(Path.GetTempPath(), "sanctuary_emu_" + key + Path.GetExtension(new Uri(url).AbsolutePath));
             await File.WriteAllBytesAsync(tmp, await http.GetByteArrayAsync(url));
             await Dispatcher.InvokeAsync(() => SetStatus($"Installation de {def.Label}…"));
@@ -119,7 +124,7 @@ public partial class MainWindow
             if (exe == null) return $"{def.Label} téléchargé, mais son programme est introuvable dans l'archive.";
             if (key is "ps1" or "ps2" or "wii") { try { File.WriteAllText(Path.Combine(Path.GetDirectoryName(exe), "portable.txt"), ""); } catch { } }
             if (key == "psp") { try { Directory.CreateDirectory(Path.Combine(Path.GetDirectoryName(exe), "memstick")); } catch { } }
-            if (key is "snes" or "n64")
+            if (RetroKeys.Contains(key))
             {
                 try
                 {
@@ -127,7 +132,8 @@ public partial class MainWindow
                     if (!File.Exists(rcfg)) File.WriteAllText(rcfg, "cheevos_enable = \"true\"\r\ncheevos_username = \"" + (cfg.RaUser ?? "").Trim() + "\"\r\nvideo_windowed_fullscreen = \"true\"\r\nvideo_fullscreen = \"true\"\r\npause_nonactive = \"false\"\r\nconfig_save_on_exit = \"true\"\r\n");
                 }
                 catch { }
-                cfg.EmuExes["snes"] = exe; cfg.EmuExes["n64"] = exe; cfg.Save();
+                foreach (var rk in RetroKeys) cfg.EmuExes[rk] = exe;
+                cfg.Save();
                 var errCore2 = await EnsureRetroCoreAsync(exe, key);
                 if (errCore2 != null) return errCore2;
                 await Dispatcher.InvokeAsync(() => SetStatus($"✔ {def.Label} installé."));

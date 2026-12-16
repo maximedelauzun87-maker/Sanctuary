@@ -110,7 +110,7 @@ public partial class MainWindow
             if (EmuEntryOf(g) != null || EmuConsoleOf(g) is "wii" or "gc")          // jeu d'émulateur (Wii compris, même s'il n'est que dans la collection) : la plus grande valeur entre PCSX2, Sanctuary (depuis qu'il suit le jeu) et Exophase
             {
                 double own = cfg.PlayMin.TryGetValue(g.Id.ToString(), out var o2) ? o2 : 0;
-                if (EmuEntryOf(g)?.Console is "snes" or "n64") return Math.Max(exo, RetroMinutes(g)) + own;          // RetroArch : Exophase ne connaît pas ces parties, elles s'ajoutent au temps déjà lu chez Exophase
+                if (EmuEntryOf(g)?.Console is "snes" or "n64" or "md" or "sms" or "saturn" or "dc") return Math.Max(exo, RetroMinutes(g)) + own;          // RetroArch : Exophase ne connaît pas ces parties, elles s'ajoutent au temps déjà lu chez Exophase
                 return Math.Max(Math.Max(Math.Max(EmuMinutes(g), own), exo), RetroMinutes(g));
             }
             return Math.Max(exo, mine);          // jeux sans plateforme (Recompilation, abandonware, exe seuls) : Exophase, sinon le temps mesuré par Sanctuary

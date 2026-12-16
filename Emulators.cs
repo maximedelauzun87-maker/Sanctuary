@@ -39,6 +39,14 @@ public static class Emulators
             new[] { ".sfc", ".smc", ".fig", ".swc", ".zip" }, p => new[] { "-L", @"cores\snes9x_libretro.dll", "-f", p }),
         new("n64", "N64", "Nintendo 64 (RetroArch)", "4", new[] { "retroarch.exe" },
             new[] { ".z64", ".n64", ".v64" }, p => new[] { "-L", @"cores\mupen64plus_next_libretro.dll", "-f", p }),
+        new("md", "Mega Drive", "Mega Drive (RetroArch)", "29", new[] { "retroarch.exe" },
+            new[] { ".md", ".gen", ".smd" }, p => new[] { "-L", @"cores\genesis_plus_gx_libretro.dll", "-f", p }),
+        new("sms", "Master System", "Master System (RetroArch)", "64", new[] { "retroarch.exe" },
+            new[] { ".sms" }, p => new[] { "-L", @"cores\genesis_plus_gx_libretro.dll", "-f", p }),
+        new("saturn", "Saturn", "Saturn (RetroArch)", "32", new[] { "retroarch.exe" },
+            new[] { ".cue", ".chd", ".iso", ".ccd", ".mds" }, p => new[] { "-L", @"cores\mednafen_saturn_libretro.dll", "-f", p }),
+        new("dc", "Dreamcast", "Dreamcast (RetroArch)", "23", new[] { "retroarch.exe" },
+            new[] { ".gdi", ".cdi", ".chd" }, p => new[] { "-L", @"cores\flycast_libretro.dll", "-f", p }),
         new("wii", "Wii", "Wii (Dolphin)", "5", new[] { "Dolphin.exe" },
             new[] { ".wbfs", ".rvz", ".wad", ".wia", ".gcz", ".gcm", ".ciso", ".iso" }, p => MainWindow.IsGameCubeFile(p) ? new[] { "-b", "-C", "Dolphin.Display.Fullscreen=True", "-C", "GFX.Settings.AspectRatio=1", "-e", p } : new[] { "-b", "-C", "Dolphin.Display.Fullscreen=True", "-e", p }),      // -C : plein écran forcé pour cette partie (GameCube comme Wii)
     };
@@ -55,11 +63,20 @@ public static class Emulators
         if (Ps3Hint.IsMatch(low)) return null;
         if (ext is ".sfc" or ".smc" or ".fig" or ".swc") return "snes";
         if (ext is ".z64" or ".n64" or ".v64") return "n64";
+        if (ext == ".sms") return "sms";
+        if (ext is ".gen" or ".smd") return "md";
+        if (ext is ".gdi" or ".cdi") return "dc";
+        if (ext == ".md" && IsDocFile(low)) return null;
         if (ext is ".wbfs" or ".rvz" or ".wad" or ".wia" or ".gcz" or ".gcm" or ".ciso") return "wii";
         if (ext == ".pbp" || ext == ".cso") return Regex.IsMatch(low, @"ps2|playstation ?2") ? "ps2" : (Regex.IsMatch(low, @"ps1|psx|psone|playstation ?1") ? "ps1" : "psp");
         var dirs = System.IO.Path.GetDirectoryName(low) ?? "";
         bool H(string rx) => Regex.IsMatch(dirs, rx);
         if (H(@"(^|[\\ _\-\.])(wii ?u|nes|gba|ds|3ds)([\\ _\-\.]|$)")) return null;
+        if (H(@"(^|[\\ _\-\.])(saturn|sega ?saturn)([\\ _\-\.]|$)")) return "saturn";
+        if (H(@"(^|[\\ _\-\.])(dreamcast|sega ?dreamcast|dc)([\\ _\-\.]|$)")) return "dc";
+        if (H(@"(^|[\\ _\-\.])(mega ?drive|megadrive|genesis|sega ?genesis|md)([\\ _\-\.]|$)")) return "md";
+        if (H(@"(^|[\\ _\-\.])(master ?system|mastersystem|sms)([\\ _\-\.]|$)")) return "sms";
+        if (ext == ".md") return null;
         if (H(@"(^|[\\ _\-\.])(psp|playstation ?portable)([\\ _\-\.]|$)")) return "psp";
         if (H(@"(^|[\\ _\-\.])(ps2|playstation ?2)([\\ _\-\.]|$)")) return "ps2";
         if (H(@"(^|[\\ _\-\.])(ps1|psx|psone|ps ?one|playstation ?1|playstation)([\\ _\-\.]|$)")) return "ps1";
@@ -68,6 +85,9 @@ public static class Emulators
         if (H(@"(^|[\\ _\-\.])(wii|gamecube|game ?cube|gc|dolphin)([\\ _\-\.]|$)")) return "wii";
         return null;
     }
+
+    /// <summary>Fichier de documentation (README.md…) : jamais pris pour une ROM Mega Drive.</summary>
+    static bool IsDocFile(string path) => Regex.IsMatch(System.IO.Path.GetFileNameWithoutExtension(path) ?? "", @"^(readme|read me|license|licence|changelog|notes?|todo|credits|contributing)\b", RegexOptions.IgnoreCase);
 
     public static string RomRoot(string configured)
     {
@@ -146,7 +166,7 @@ public static class Emulators
             var (dir, depth) = stack.Pop();
             try
             {
-                foreach (var f in Directory.EnumerateFiles(dir)) if (def.Exts.Contains(System.IO.Path.GetExtension(f).ToLowerInvariant())) files.Add(f);
+                foreach (var f in Directory.EnumerateFiles(dir)) if (def.Exts.Contains(System.IO.Path.GetExtension(f).ToLowerInvariant()) && !(System.IO.Path.GetExtension(f).Equals(".md", StringComparison.OrdinalIgnoreCase) && IsDocFile(f))) files.Add(f);
                 if (depth < 5) foreach (var d in Directory.EnumerateDirectories(dir)) if (!SkipDirs.Contains(System.IO.Path.GetFileName(d))) stack.Push((d, depth + 1));
             }
             catch { }
