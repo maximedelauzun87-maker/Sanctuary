@@ -128,6 +128,7 @@ public static class PlatformIcons
     {
         var key = KeyOf(platformName);
         if (key == "xboxpc") return Create("Xbox", size, fill);          // Xbox PC : le logo Xbox
+        { var own = CustomLogo(key, size); if (own != null) return own; }          // logo déposé dans le dossier « logos » des données (n64.png, dc.png, saturn.png, md.png, sms.png…)
         if (key == "ra") return RaLogo(size, fill);
         if (key == "rpcs3") return Rpcs3Logo(size, fill);
         if (key == "duckstation" || key == "dolphin" || key == "snes9x" || key == "rmg" || key == "gc")          // logo (canard / dauphin) embarqué dans l'application : plus de pastille « DS » hors ligne
@@ -163,6 +164,45 @@ public static class PlatformIcons
             return new Viewbox { Width = size, Height = size, Child = new Canvas { Width = w, Height = h, Children = { path } }, Margin = new Thickness(0, 0, 6, 0), VerticalAlignment = VerticalAlignment.Center };
         }
         catch { return new TextBlock { Text = "🎮", FontSize = size * 0.8, Margin = new Thickness(0, 0, 6, 0) }; }
+    }
+
+    static readonly Dictionary<string, System.Windows.Media.Imaging.BitmapImage> customLogos = new();
+    static readonly HashSet<string> BundledLogos = new() { "n64", "dc", "saturn", "md", "sms", "wii", "snes", "gc" };          // logos livrés dans l'application ; un fichier du même nom dans le dossier logos des données les remplace
+
+    /// <summary>Logo choisi par l'utilisateur pour une plateforme (PNG, JPG ou ICO nommé comme la clé), ou null. Les logos très larges sont réduits pour ne pas déborder.</summary>
+    static FrameworkElement CustomLogo(string key, double size)
+    {
+        try
+        {
+            System.Windows.Media.Imaging.BitmapImage bi;
+            lock (customLogos)
+            {
+                if (!customLogos.TryGetValue(key, out bi))
+                {
+                    bi = null;
+                    var dir = System.IO.Path.Combine(Paths.Data, "logos");
+                    foreach (var ext in new[] { ".png", ".jpg", ".jpeg", ".ico" })
+                    {
+                        var f = System.IO.Path.Combine(dir, key + ext);
+                        if (!System.IO.File.Exists(f)) continue;
+                        var img = new System.Windows.Media.Imaging.BitmapImage();
+                        img.BeginInit(); img.CacheOption = System.Windows.Media.Imaging.BitmapCacheOption.OnLoad; img.UriSource = new Uri(f); img.EndInit(); img.Freeze();
+                        bi = img; break;
+                    }
+                    if (bi == null && BundledLogos.Contains(key))          // logo fourni avec l'application (dossier logos du projet)
+                    {
+                        try { var bb = new System.Windows.Media.Imaging.BitmapImage(new Uri("pack://application:,,,/logos/" + key + ".png")); bb.Freeze(); bi = bb; } catch { bi = null; }
+                    }
+                    customLogos[key] = bi;
+                }
+            }
+            if (bi == null) return null;
+            double ar = (double)bi.PixelWidth / bi.PixelHeight, h = size, w = h * ar;
+            if (ar > 1.2) { h = size * 0.8; w = h * ar; }          // logo large : un peu moins haut que les icônes carrées
+            if (w > size * 3.4) { w = size * 3.4; h = w / ar; }
+            return new System.Windows.Controls.Image { Source = bi, Width = w, Height = h, Stretch = Stretch.Uniform, Margin = new Thickness(0, 0, 6, 0), VerticalAlignment = VerticalAlignment.Center };
+        }
+        catch { return null; }
     }
 
     static readonly HashSet<string> downloading = new();

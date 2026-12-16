@@ -23,9 +23,7 @@ public partial class MainWindow
         {
             var k = key;
             FrameworkElement icon;
-            var custom = CustomLogoFor(k);
-            if (custom != null) icon = new Image { Source = custom, Height = 34, Stretch = Stretch.Uniform };
-            else try { icon = plat.Length == 0 ? new TextBlock { Text = "📁", FontSize = 26, HorizontalAlignment = HorizontalAlignment.Center } : PlatformIcons.Create(plat, 34, (Brush)FindResource("TextBrush")); }
+            try { icon = plat.Length == 0 ? new TextBlock { Text = "📁", FontSize = 26, HorizontalAlignment = HorizontalAlignment.Center } : PlatformIcons.Create(plat, 34, (Brush)FindResource("TextBrush")); }
             catch { icon = new TextBlock { Text = "🎮", FontSize = 26, HorizontalAlignment = HorizontalAlignment.Center }; }
             icon.Margin = new Thickness(0); icon.HorizontalAlignment = HorizontalAlignment.Center;
             var label = new TextBlock { Text = name, FontSize = 12, FontWeight = FontWeights.SemiBold, Foreground = (Brush)FindResource("TextBrush"), TextAlignment = TextAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 6, 0, 0) };
@@ -71,6 +69,17 @@ public partial class MainWindow
         }
         catch { }
         return null;
+    }
+
+    void OpenLogos_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            var dir = System.IO.Path.Combine(Paths.Data, "logos");
+            System.IO.Directory.CreateDirectory(dir);
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(dir) { UseShellExecute = true });
+        }
+        catch (Exception ex) { LogAdd("Dossier des logos : " + ex.Message); }
     }
 
     void SelectEmu(string key)
