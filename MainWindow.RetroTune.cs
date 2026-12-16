@@ -7,7 +7,7 @@ namespace RAWGame;
 /// <summary>RetroArch : réglages graphiques adaptés à la carte graphique et à la mémoire du PC, appliqués une seule fois.</summary>
 public partial class MainWindow
 {
-    const string RetroTuneVersion = "4";
+    const string RetroTuneVersion = "5";
 
     static void SetCfgLine(string path, string key, string value)
     {
@@ -57,7 +57,7 @@ public partial class MainWindow
             SetCfgLine(rcfg, "aspect_ratio_index", "1");          // 16:9
             SetCfgLine(rcfg, "video_scale_integer", "false");
             SetCfgLine(rcfg, "input_joypad_driver", "xinput");          // manettes Xbox reconnues d'office ; la Wiimote et les appareils Bluetooth ne sont plus listés (fin des croix « non configuré »)
-            foreach (var nk in new[] { "notification_show_autoconfig", "notification_show_config_override_load", "notification_show_remap_load", "notification_show_set_initial_disk", "notification_show_refresh_rate" }) SetCfgLine(rcfg, nk, "false");          // plus de messages « manette non configurée » (croix rouges) à l'écran
+            foreach (var nk in new[] { "notification_show_autoconfig", "notification_show_autoconfig_fails", "notification_show_config_override_load", "notification_show_remap_load", "notification_show_set_initial_disk", "notification_show_refresh_rate" }) SetCfgLine(rcfg, nk, "false");          // plus de messages « manette non configurée » (croix rouges) à l'écran
             var optDir = Path.Combine(dir, "config", "Mupen64Plus-Next");
             Directory.CreateDirectory(optDir);
             var opt = Path.Combine(optDir, "Mupen64Plus-Next.opt");
