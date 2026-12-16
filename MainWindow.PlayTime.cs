@@ -237,9 +237,10 @@ public partial class MainWindow
     async Task<bool> TrackSessionAsync(Game g)
     {
         var running = RunningProbe(g);
-        if (running == null) return false;
+        if (running == null) { LogAdd($"Temps de jeu : « {g.Name} » : aucun moyen de savoir si le jeu tourne, seul le lancement est compté."); return false; }
         for (int i = 0; i < 36 && !running(); i++) await Task.Delay(5000);      // attend le démarrage (3 min au plus)
-        if (!running()) return false;
+        if (!running()) { LogAdd($"Temps de jeu : « {g.Name} » : le jeu n'a pas été détecté en cours d'exécution après 3 min, temps non compté."); return false; }
+        LogAdd($"Temps de jeu : suivi de « {g.Name} » démarré.");
         var key = g.Id.ToString();
         var t0 = DateTime.Now; double counted = 0;
         while (running())
