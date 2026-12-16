@@ -23,7 +23,9 @@ public partial class MainWindow
         {
             var k = key;
             FrameworkElement icon;
-            try { icon = plat.Length == 0 ? new TextBlock { Text = "📁", FontSize = 26, HorizontalAlignment = HorizontalAlignment.Center } : PlatformIcons.Create(plat, 34, (Brush)FindResource("TextBrush")); }
+            var custom = CustomLogoFor(k);
+            if (custom != null) icon = new Image { Source = custom, Height = 34, Stretch = Stretch.Uniform };
+            else try { icon = plat.Length == 0 ? new TextBlock { Text = "📁", FontSize = 26, HorizontalAlignment = HorizontalAlignment.Center } : PlatformIcons.Create(plat, 34, (Brush)FindResource("TextBrush")); }
             catch { icon = new TextBlock { Text = "🎮", FontSize = 26, HorizontalAlignment = HorizontalAlignment.Center }; }
             icon.Margin = new Thickness(0); icon.HorizontalAlignment = HorizontalAlignment.Center;
             var label = new TextBlock { Text = name, FontSize = 12, FontWeight = FontWeights.SemiBold, Foreground = (Brush)FindResource("TextBrush"), TextAlignment = TextAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 6, 0, 0) };
@@ -50,6 +52,25 @@ public partial class MainWindow
             emuTileBoxes[k] = tile;
             wp.Children.Add(tile);
         }
+    }
+
+    /// <summary>Logo choisi par toi : un fichier PNG, JPG ou ICO nommé comme la console (n64.png, dc.png, saturn.png, md.png, sms.png…) dans le dossier « logos » des données de Sanctuary.</summary>
+    static System.Windows.Media.Imaging.BitmapImage CustomLogoFor(string key)
+    {
+        try
+        {
+            var dir = System.IO.Path.Combine(Paths.Data, "logos");
+            foreach (var ext in new[] { ".png", ".jpg", ".jpeg", ".ico" })
+            {
+                var f = System.IO.Path.Combine(dir, key + ext);
+                if (!System.IO.File.Exists(f)) continue;
+                var bi = new System.Windows.Media.Imaging.BitmapImage();
+                bi.BeginInit(); bi.CacheOption = System.Windows.Media.Imaging.BitmapCacheOption.OnLoad; bi.UriSource = new Uri(f); bi.EndInit(); bi.Freeze();
+                return bi;
+            }
+        }
+        catch { }
+        return null;
     }
 
     void SelectEmu(string key)
