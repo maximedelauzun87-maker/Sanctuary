@@ -140,6 +140,21 @@ public partial class MainWindow
         catch { return 0; }
     }
 
+    /// <summary>Fin de partie (tous les jeux) : relit le temps des plateformes (Steam…), met à jour les fiches ouvertes et affiche le temps total dans la barre d'état.</summary>
+    async Task ReportTotalAfterGameAsync(Game g)
+    {
+        try
+        {
+            if (g.SteamLaunchId > 0) await Task.Delay(4000);          // Steam enregistre le temps quelques secondes après la fermeture
+            steamPlayAt = DateTime.MinValue; try { await RefreshSteamPlayAsync(); } catch { }
+            LiveTimeChanged?.Invoke(g.Id);
+            var tot = PlayFmt(PlayMinutesTotal(g));
+            LogAdd($"Temps de jeu : « {g.Name} » : temps total {tot}.");
+            await Dispatcher.InvokeAsync(() => SetStatus($"⏱ « {g.Name} » : temps total {tot}"));
+        }
+        catch { }
+    }
+
     void StartPlayTracking(Game g)
     {
         if (g == null) return;
@@ -152,6 +167,7 @@ public partial class MainWindow
             catch { }
             finally { lock (playTracking) playTracking.Remove(g.Id); try { cfg.Save(); } catch { } steamPlayAt = DateTime.MinValue; _ = RefreshSteamPlayAsync(); }
             if (played) _ = Dispatcher.BeginInvoke(new Action(RefocusBigPicture));      // jeu réellement lancé puis fermé : le Big Picture reprend la main
+            if (played) await ReportTotalAfterGameAsync(g);          // jeu fermé : le temps total est recalculé et affiché
             if (played && cfg.BackupAuto && !string.IsNullOrWhiteSpace(cfg.BackupDir))
             {
                 var res = await RunBackupAsync("backup", new[] { g.Name }, _ => { });
@@ -253,6 +269,7 @@ public partial class MainWindow
         double rest = Math.Max(0, (DateTime.Now - t0).TotalMinutes - counted);          // fin de partie : la minute entamée est comptée aussi
         if (rest > 0.05) { cfg.PlayMin[key] = cfg.PlayMin.GetValueOrDefault(key) + rest; counted += rest; try { cfg.Save(); } catch { } LiveTimeChanged?.Invoke(g.Id); }
         LogAdd($"Temps de jeu : « {g.Name} » +{counted:0.#} min (total mesuré par Sanctuary : {cfg.PlayMin.GetValueOrDefault(key):0.#} min).");
+        try { LiveTimeChanged?.Invoke(g.Id); } catch { }
         return true;
     }
 

@@ -107,6 +107,8 @@ public partial class DetailWindow : Window
         RefreshPlay();
         var playTimer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(20) };
         playTimer.Tick += (_, _) => RefreshPlay(); playTimer.Start(); Closed += (_, _) => playTimer.Stop();
+        Action<int> liveHook = id => { if (id == game.Id) Dispatcher.BeginInvoke(new Action(() => { try { RefreshPlay(); var t2 = main.PlayTimeText(game); if (t2 != null) { var mt = MetaText.Text; var ix = mt.IndexOf("   ·   ⏱ Temps de jeu : "); MetaText.Text = (ix >= 0 ? mt.Substring(0, ix) : mt) + "   ·   ⏱ Temps de jeu : " + t2; } } catch { } })); };
+        MainWindow.LiveTimeChanged += liveHook; Closed += (_, _) => MainWindow.LiveTimeChanged -= liveHook;          // le temps total se met à jour dès qu'une partie se termine (ou toutes les 30 s pendant la partie)
         InfoRows.Children.Insert(0, ptBox);
         InfoRows.Children.Add(devHost);          // Développeur / Éditeur (cliquables) : remplis par RefreshDevRows
         RefreshDevRows();

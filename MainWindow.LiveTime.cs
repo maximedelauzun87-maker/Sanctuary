@@ -68,6 +68,14 @@ public partial class MainWindow
             if (!tracked) { try { cfg.PlayMin ??= new(); var key = g.Id.ToString(); cfg.PlayMin[key] = (cfg.PlayMin.TryGetValue(key, out var m) ? m : 0) + 0.5; } catch { } }
             LiveTimeChanged?.Invoke(g.Id);
         }
+        var stopped = livePlaying.Where(id => !nowRunning.Contains(id)).ToList();          // jeux fermés depuis le dernier passage (lancés hors de Sanctuary) : le total est recalculé
+        foreach (var sid in stopped)
+        {
+            bool tr; lock (playTracking) tr = playTracking.Contains(sid);
+            if (tr) continue;
+            Game sg; lock (lib.Lock) sg = lib.Games.Values.FirstOrDefault(x => x.Id == sid);
+            if (sg != null) _ = ReportTotalAfterGameAsync(sg);
+        }
         livePlaying.RemoveWhere(id => !nowRunning.Contains(id));
         if (nowRunning.Count > 0 && ++liveTick % 4 == 0) { try { cfg.Save(); } catch { } }
     }
