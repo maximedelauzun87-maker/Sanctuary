@@ -238,6 +238,11 @@
                      TextChanged="LibSearch_TextChanged"/>
             <Button x:Name="AzBtn" Content="A → Z" Margin="6,0,0,0" ToolTip="Inverser l'ordre alphabétique" Click="AzToggle_Click"/>
             <Button x:Name="FiltBtn" Content="⚙  Filtres" Margin="8,0,0,0" Click="FilterToggle_Click"/>
+            <StackPanel Orientation="Horizontal" Margin="12,0,0,0" VerticalAlignment="Center" ToolTip="Zoom : glisse la barre pour agrandir ou réduire les jaquettes">
+              <TextBlock Text="🔍" FontSize="14" VerticalAlignment="Center" Margin="0,0,6,0"/>
+              <Slider x:Name="LibZoom" Width="150" Minimum="0" Maximum="12" TickFrequency="1" IsSnapToTickEnabled="True" VerticalAlignment="Center" ValueChanged="LibZoom_Changed"/>
+              <TextBlock x:Name="LibZoomTxt" Foreground="{StaticResource MutedBrush}" FontSize="12" Width="70" Margin="8,0,0,0" VerticalAlignment="Center"/>
+            </StackPanel>
             <Button Content="➕  Ajouter un jeu" Margin="8,0,0,0" Style="{StaticResource AccentButton}" Click="AddGame_Click"/>
           </StackPanel>
           <StackPanel Grid.Row="2">
@@ -289,7 +294,7 @@
               <ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel x:Name="FilterSide" Margin="0,0,8,0"/></ScrollViewer>
             </DockPanel>
           </Border>
-          <ScrollViewer Grid.Column="0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" ScrollChanged="Bib_Scroll">
+          <ScrollViewer x:Name="BibScroll" Grid.Column="0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" ScrollChanged="Bib_Scroll" SizeChanged="BibScroll_SizeChanged">
             <ItemsControl x:Name="BibItems" ItemTemplate="{StaticResource GameCard}">
               <ItemsControl.ItemsPanel>
                 <ItemsPanelTemplate>

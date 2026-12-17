@@ -130,6 +130,7 @@ public partial class MainWindow : Window
         BuildSavedChips();
         DecItems.ItemsSource = decGames;
         BibItems.ItemsSource = bibGames;
+        SyncLibZoom();
 
         Game.IsEmulated = g => Ps3EntryOf(g) != null || EmuEntryOf(g) != null;
         navButtons["dec"] = NavDec; navButtons["bib"] = NavBib;
@@ -1043,6 +1044,45 @@ public partial class MainWindow : Window
             LetterBar.Children.Add(chip);
         }
     }
+
+    bool zoomSync;
+    /// <summary>Place la barre de zoom : 14 jeux par ligne à gauche, 2 à droite ; sans choix enregistré, la position de la taille normale.</summary>
+    void SyncLibZoom()
+    {
+        try
+        {
+            int n = cfg.LibCols;
+            if (n <= 0) { double avail = BibScroll.ActualWidth - SystemParameters.VerticalScrollBarWidth - 6; n = avail > 200 ? (int)Math.Round(avail / 196.0) : 6; }
+            n = Math.Clamp(n, 2, 14);
+            zoomSync = true; LibZoom.Value = 14 - n; zoomSync = false;
+            LibZoomTxt.Text = n + " / ligne";
+        }
+        catch { zoomSync = false; }
+    }
+    /// <summary>Jeux par ligne : la liste est agrandie / réduite pour que le nombre choisi tienne exactement dans la largeur (chaque jaquette fait 196 px avec ses marges).</summary>
+    void ApplyLibCols()
+    {
+        try
+        {
+            int n = cfg.LibCols;
+            if (n <= 0) { BibItems.LayoutTransform = Transform.Identity; return; }
+            double avail = BibScroll.ActualWidth - SystemParameters.VerticalScrollBarWidth - 6;
+            if (avail < 200) return;
+            double sc = Math.Clamp(avail / (n * 196.0), 0.3, 2.5);
+            BibItems.LayoutTransform = new ScaleTransform(sc, sc);
+        }
+        catch { }
+    }
+
+    void LibZoom_Changed(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (zoomSync || !IsLoaded) return;
+        int n = 14 - (int)Math.Round(LibZoom.Value);
+        cfg.LibCols = n; cfg.Save(); LibZoomTxt.Text = n + " / ligne";
+        ApplyLibCols();
+    }
+
+    void BibScroll_SizeChanged(object sender, SizeChangedEventArgs e) { if (e.WidthChanged) { ApplyLibCols(); if (cfg.LibCols <= 0) SyncLibZoom(); } }
 
     void AzToggle_Click(object sender, RoutedEventArgs e)
     {

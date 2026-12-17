@@ -315,6 +315,8 @@ public class Config
     [JsonPropertyName("exophase_user")] public string ExophaseUser { get; set; } = "";
     [JsonPropertyName("fullscreen")] public bool Fullscreen { get; set; } = true;
     [JsonPropertyName("hide_owned")] public bool HideOwned { get; set; } = true;
+    /// <summary>Jeux par ligne dans Ma bibliothèque : 0 = taille normale.</summary>
+    [JsonPropertyName("lib_cols")] public int LibCols { get; set; }
     [JsonPropertyName("indie_client")] public bool IndieClient { get; set; } = true;          // INSTALLER IndieGala ouvre IGClient (faux = fenêtre Sanctuary, session conservée)
     [JsonPropertyName("auto_sync")] public bool AutoSync { get; set; } = true;
     [JsonPropertyName("deepl_key")] public string DeeplKey { get; set; } = "";
