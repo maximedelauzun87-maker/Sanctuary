@@ -508,6 +508,7 @@ public class AchSources
         }
         if (gameId == 0) gameId = await RaFindInConsoleAsync(g, u, k);          // jeu jamais joué sur ton compte RA : cherché dans la liste de sa console
         if (gameId == 0) throw new Exception("RetroAchievements : jeu introuvable (ni dans tes jeux joués, ni dans la liste de sa console)");
+        try { g.AppId = gameId; } catch { }          // identifiant retenu : les actualisations suivantes n'ont plus à rechercher le jeu
 
         var info = Parse(await GetAsync($"https://retroachievements.org/API/API_GetGameInfoAndUserProgress.php?z={u}&y={k}&u={u}&g={gameId}"));
         var ach = info?["Achievements"] as JsonObject;

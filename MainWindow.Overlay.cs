@@ -384,20 +384,22 @@ tb.Text = string.IsNullOrWhiteSpace(txt)
                 {
                     var ckey = NormName(src.Name) + "|" + NormName(src.Detail ?? "");
                     try { var cache = Json.Read<Dictionary<string, List<AchItem>>>(Path.Combine(Paths.Data, "ach_items.json")); if (cache != null && cache.TryGetValue(ckey, out var cached) && cached.Count > 0) { await Dispatcher.InvokeAsync(() => RenderAch(cached)); return; } } catch { }
-                    var fresh = await LoadAchItemsAsync(src);
-                    await Dispatcher.InvokeAsync(() => RenderAch(fresh));
-                    string lastSig = string.Join("|", (fresh ?? new List<AchItem>()).Where(x => x.Earned == true).Select(x => x.Title));
+                    List<AchItem> fresh = null;
+                    try { fresh = await LoadAchItemsAsync(src); await Dispatcher.InvokeAsync(() => RenderAch(fresh)); }
+                    catch (Exception ex0) { LogAdd("Overlay succès : première lecture impossible (" + ex0.Message + ") : nouvel essai dans 15 s"); }          // une erreur au premier chargement n'arrête plus la mise à jour automatique
+                    string lastSig = fresh == null ? null : string.Join("|", fresh.Where(x => x.Earned == true).Select(x => x.Title));
+                    string lastErr = null;
                     while (overlayWin != null)          // overlay ouvert : la liste se met à jour toute seule dès qu'un succès est débloqué
                     {
-                        await Task.Delay(15000);
+                        await Task.Delay(src.Source == "ra" && src.AppId > 0 ? 7000 : 15000);          // RetroAchievements (SNES, N64…) : une seule requête légère, donc plus souvent
                         if (overlayWin == null) break;
                         try
                         {
                             var again = await LoadAchItemsAsync(src);
                             string sig = string.Join("|", (again ?? new List<AchItem>()).Where(x => x.Earned == true).Select(x => x.Title));
-                            if (sig != lastSig && again != null && again.Count > 0) { lastSig = sig; await Dispatcher.InvokeAsync(() => RenderAch(again)); }
+                            if (sig != lastSig && again != null && again.Count > 0) { lastSig = sig; lastErr = null; LogAdd("Overlay succès : mise à jour (" + again.Count(x => x.Earned == true) + " / " + again.Count + " débloqués, source : " + (achSources?.LastSource ?? "?") + ")"); await Dispatcher.InvokeAsync(() => RenderAch(again)); }
                         }
-                        catch { }
+                        catch (Exception exL) { if (exL.Message != lastErr) { lastErr = exL.Message; LogAdd("Overlay succès : actualisation impossible (" + exL.Message + ")"); } }
                     }
                 }
                 catch (Exception ex) { LogAdd("Overlay succès : " + ex.Message); await Dispatcher.InvokeAsync(() => { achLoading.Text = wiiLook ? ex.Message : "Liste des succès indisponible."; }); }
