@@ -452,10 +452,26 @@ public class IgdbClient
     }
 
     /// <summary>Modes de jeu de plusieurs jeux d'un coup (numéros IGDB) : un entier par jeu, un bit par numéro de mode.</summary>
-    public async Task<Dictionary<int, (int Bits, int Max)>> ModesOfAsync(IEnumerable<int> ids)
+    /// <summary>Numéros IGDB de jeux Sanctuary (direct pour un identifiant IGDB, sinon par le nom exact) : numéro IGDB -> identifiants Sanctuary.</summary>
+    async Task<Dictionary<int, List<int>>> MapToIgdbAsync(IEnumerable<int> ids)
+    {
+        var map = new Dictionary<int, List<int>>();
+        foreach (var id in ids.Distinct())
+        {
+            int? ig = null; try { ig = await IgdbIdAsync(id); } catch { }
+            if (ig == null) continue;
+            if (!map.TryGetValue(ig.Value, out var l)) map[ig.Value] = l = new List<int>();
+            l.Add(id);
+        }
+        return map;
+    }
+
+    /// <summary>Modes de jeu et nombre maximum de joueurs de plusieurs jeux d'un coup (identifiants Sanctuary, y compris les anciens identifiants et les jeux locaux, retrouvés par leur nom).</summary>
+    public async Task<Dictionary<int, (int Bits, int Max)>> ModesOfAsync(IEnumerable<int> sanctuaryIds)
     {
         var res = new Dictionary<int, (int, int)>();
-        var list = ids.Distinct().ToList(); if (list.Count == 0) return res;
+        var map = await MapToIgdbAsync(sanctuaryIds);
+        var list = map.Keys.ToList(); if (list.Count == 0) return res;
         var js = await Q("games", $"fields id,game_modes,multiplayer_modes.offlinemax,multiplayer_modes.offlinecoopmax,multiplayer_modes.onlinemax,multiplayer_modes.onlinecoopmax; where id = ({string.Join(",", list)}); limit 100;");
         if (js is JsonArray arr)
             foreach (var x in arr)
@@ -467,16 +483,17 @@ public class IgdbClient
                 foreach (var mm in x["multiplayer_modes"] as JsonArray ?? new JsonArray())
                     foreach (var key in new[] { "offlinemax", "offlinecoopmax", "onlinemax", "onlinecoopmax" }) mx = Math.Max(mx, mm == null ? 0 : I(mm[key]));
                 if (mx == 0 && (bits & 2) != 0 && (bits & 124) == 0) mx = 1;          // solo seul
-                res[I(x["id"])] = (bits, Math.Min(mx, 99));
+                if (map.TryGetValue(I(x["id"]), out var sids)) foreach (var sid in sids) res[sid] = (bits, Math.Min(mx, 99));
             }
         return res;
     }
 
     /// <summary>Développeurs et éditeurs de plusieurs jeux d'un coup (numéros IGDB).</summary>
-    public async Task<Dictionary<int, (string Dev, string Pub)>> CompaniesOfAsync(IEnumerable<int> ids)
+    public async Task<Dictionary<int, (string Dev, string Pub)>> CompaniesOfAsync(IEnumerable<int> sanctuaryIds)
     {
         var res = new Dictionary<int, (string, string)>();
-        var list = ids.Distinct().ToList(); if (list.Count == 0) return res;
+        var map = await MapToIgdbAsync(sanctuaryIds);
+        var list = map.Keys.ToList(); if (list.Count == 0) return res;
         var js = await Q("games", $"fields id,involved_companies.developer,involved_companies.publisher,involved_companies.company.name; where id = ({string.Join(",", list)}); limit 100;");
         if (js is JsonArray arr)
             foreach (var x in arr)
@@ -484,7 +501,7 @@ public class IgdbClient
                 if (x == null) continue;
                 var ic = x["involved_companies"] as JsonArray ?? new JsonArray();
                 string Join(string role) => string.Join(", ", ic.Where(c => c?[role]?.GetValue<bool>() == true).Select(c => S(c["company"]?["name"])).Where(n => !string.IsNullOrEmpty(n)).Distinct());
-                res[I(x["id"])] = (Join("developer"), Join("publisher"));
+                if (map.TryGetValue(I(x["id"]), out var sids)) foreach (var sid in sids) res[sid] = (Join("developer"), Join("publisher"));
             }
         return res;
     }

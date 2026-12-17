@@ -97,6 +97,12 @@ public partial class MainWindow
         catch (Exception ex) { LogAdd("Amazon Games (Nile) : " + ex.Message); }
     }
 
+    /// <summary>Boutons « Télécharger » des outils Legendary, Nile, Comet et gogdl : ouvrent leur page de téléchargement officielle dans le navigateur.</summary>
+    void DlLink_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement fe && fe.Tag is string url) OpenUrl(url);
+    }
+
     void NileChoose_Click(object sender, RoutedEventArgs e)
     {
         var dlg = new Microsoft.Win32.OpenFileDialog { Title = "Choisir nile.exe", Filter = "nile|nile*.exe|Programmes|*.exe" };

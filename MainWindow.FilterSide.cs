@@ -25,6 +25,7 @@ public partial class MainWindow
     List<FGroup> fGroups;
     List<Game> fLastAll = new();
     bool fSideBuilt, fTimeBusy;
+    TextBlock fNote;
     DateTime fTimeAt = DateTime.MinValue;
     Dictionary<int, int> fTimeBucket = new();
     readonly Dictionary<int, List<string>> fPlatMap = new();
@@ -44,14 +45,12 @@ public partial class MainWindow
         int YearOfG(Game g) => (g.Released ?? "").Length >= 4 && int.TryParse(g.Released.Substring(0, 4), out var y) ? y : 0;
         return new List<FGroup>
         {
-            new FGroup { Id = "status", Title = "Statut", Open = true, Values = g => new[] { g.Status ?? "" }, Fixed = Statuts.All.Where(s => s.Key != "toplay").Select(s => (s.Key, s.Label)).ToList() },
             new FGroup { Id = "genre", Title = "Genres", Open = true, Search = true, Values = g => g.Genres, Label = v => Fr.Genre(v) },
-            new FGroup { Id = "mode", Title = "Modes de jeu", Open = true, Values = g => FilterModeDefs.Where(d => (g.ModesBits & d.Bit) != 0).Select(d => d.Bit.ToString()), Fixed = FilterModeDefs.Select(d => (d.Bit.ToString(), d.Label)).ToList() },
-            new FGroup { Id = "players", Title = "Nombre de joueurs", Open = true, Values = g => { int b = FilterSpec.BucketOf(g); return b == 0 ? new string[0] : new[] { b.ToString() }; },
-                Fixed = new List<(string, string)> { ("1", "1 joueur"), ("2", "2 joueurs"), ("4", "3 à 4 joueurs"), ("8", "Plus de 4 joueurs") } },
+            new FGroup { Id = "mode", Title = "Modes de jeu", Open = true, Values = g => g.ModesBits == 0 ? new[] { "none" } : FilterModeDefs.Where(d => (g.ModesBits & d.Bit) != 0).Select(d => d.Bit.ToString()), Fixed = FilterModeDefs.Select(d => (d.Bit.ToString(), d.Label)).Append(("none", "Non renseigné")).ToList() },
+            new FGroup { Id = "players", Title = "Nombre de joueurs", Open = true, Values = g => { return new[] { FilterSpec.BucketOf(g).ToString() }; },
+                Fixed = new List<(string, string)> { ("1", "1 joueur"), ("2", "2 joueurs"), ("4", "3 à 4 joueurs"), ("8", "Plus de 4 joueurs"), ("0", "Non renseigné") } },
             new FGroup { Id = "install", Title = "Installation", Open = true, Values = g => FilterSpec.IsInstalled(g) ? new[] { "1" } : g.NotInstalled ? new[] { "2" } : new string[0],
                 Fixed = new List<(string, string)> { ("1", "Installés"), ("2", "Non installés") } },
-            new FGroup { Id = "platform", Title = "Plateformes", Open = false, Values = g => fPlatMap.TryGetValue(g.Id, out var l) ? l : new List<string>() },
             new FGroup { Id = "time", Title = "Temps de jeu", Open = false, Values = g => fTimeBucket.TryGetValue(g.Id, out var b) ? new[] { b.ToString() } : new string[0],
                 Fixed = new List<(string, string)> { ("0", "Jamais joué"), ("1", "Moins d'1 heure"), ("2", "1 à 10 heures"), ("3", "10 à 50 heures"), ("4", "Plus de 50 heures") } },
             new FGroup { Id = "decade", Title = "Décennie de sortie", Open = false, Top = 12, ByValueDesc = true, Values = g => { int y = YearOfG(g); return y > 0 ? new[] { (y / 10 * 10).ToString() } : new string[0]; }, Label = v => "Années " + v },
@@ -106,6 +105,8 @@ public partial class MainWindow
         fGroups = MakeFilterGroups();
         FilterSpec.ValuesOf = (id, g) => { var gr = fGroups.FirstOrDefault(x => x.Id == id); return gr == null ? new string[0] : gr.Values(g); };
         FilterSide.Children.Clear();
+        fNote = new TextBlock { FontSize = 12, Foreground = Res("MutedBrush"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 6), Visibility = Visibility.Collapsed };
+        FilterSide.Children.Add(fNote);
         foreach (var gr in fGroups)
         {
             var group = gr;
@@ -168,6 +169,9 @@ public partial class MainWindow
         EnsureFilterSide();
         fLastAll = all;
         foreach (var gr in fGroups) UpdateFilterGroup(gr, all);
+        int ok = all.Count(g => g.ModesChecked && g.PlayersChecked);          // avancement de la récupération des modes de jeu (IGDB, en tâche de fond)
+        fNote.Visibility = ok < all.Count && all.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        fNote.Text = $"Modes de jeu et nombre de joueurs : {ok} / {all.Count} jeux analysés sur IGDB (récupération en cours, quelques minutes).";
         if (FilterPanel.Visibility == Visibility.Visible || SelOf("time").Count > 0) RefreshFilterTimes();
     }
 

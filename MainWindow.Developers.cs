@@ -48,18 +48,18 @@ public partial class MainWindow
         try
         {
             List<Game> todo;
-            lock (lib.Lock) todo = lib.Games.Values.Where(g => !g.PubChecked && g.Id >= IgdbClient.IgdbBase).ToList();
+            lock (lib.Lock) todo = lib.Games.Values.Where(g => !g.PubChecked && g.Id > 0 && !(g.Slug ?? "").StartsWith("loc-")).ToList();
             int done = 0, fails = 0;
             for (int i = 0; i < todo.Count; i += 100)
             {
                 var batch = todo.Skip(i).Take(100).ToList();
                 try
                 {
-                    var js = await igdb.CompaniesOfAsync(batch.Select(g => g.Id - IgdbClient.IgdbBase));
+                    var js = await igdb.CompaniesOfAsync(batch.Select(g => g.Id));
                     foreach (var g in batch)
                     {
                         g.PubChecked = true;
-                        if (js.TryGetValue(g.Id - IgdbClient.IgdbBase, out var t))
+                        if (js.TryGetValue(g.Id, out var t))
                         {
                             if (!string.IsNullOrEmpty(t.Pub)) { g.Publishers = t.Pub; done++; }
                             if (string.IsNullOrEmpty(g.Developers) && !string.IsNullOrEmpty(t.Dev)) g.Developers = t.Dev;
@@ -101,7 +101,6 @@ public partial class MainWindow
             if (done > 0) lib.Save();
             LogAdd($"Développeurs : {done} jeu(x) renseigné(s) pour la recherche.");
             await BackfillPublishersAsync();
-            await BackfillModesAsync();
         }
         catch (Exception ex) { LogAdd("Développeurs : " + ex.Message); }
     }

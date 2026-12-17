@@ -585,6 +585,7 @@
                   <Button Content="🔑  Connexion Epic" Click="LegendaryLogin_Click" Padding="14,7" Margin="0,0,8,8"/>
                   <Button Content="🔄  Synchroniser" Click="LegendarySync_Click" Padding="14,7" Margin="0,0,8,8"/>
                   <Button Content="📂  Choisir legendary.exe" Click="LegendaryChoose_Click" Padding="14,7" Margin="0,0,8,8"/>
+                  <Button Content="⬇  Télécharger Legendary" Tag="https://github.com/derrod/legendary/releases/latest" Click="DlLink_Click" Padding="14,7" Margin="0,0,8,8" ToolTip="Ouvre la page de téléchargement officielle (https://github.com/derrod/legendary/releases/latest)"/>
                   <TextBlock x:Name="LegendaryLabel" Text="legendary.exe : fourni avec Sanctuary" VerticalAlignment="Center" Foreground="{StaticResource MutedBrush}"/>
                 </WrapPanel>
                 <Border Height="1" Background="{StaticResource LineBrush}" Margin="0,4,0,0"/>
@@ -597,6 +598,7 @@
                   <Button Content="🔑  Connexion Amazon" Click="NileLogin_Click" Padding="14,7" Margin="0,0,8,8"/>
                   <Button Content="🔄  Synchroniser" Click="NileSync_Click" Padding="14,7" Margin="0,0,8,8"/>
                   <Button Content="📂  Choisir nile.exe" Click="NileChoose_Click" Padding="14,7" Margin="0,0,8,8"/>
+                  <Button Content="⬇  Télécharger Nile" Tag="https://github.com/imLinguin/nile/releases/latest" Click="DlLink_Click" Padding="14,7" Margin="0,0,8,8" ToolTip="Ouvre la page de téléchargement officielle (https://github.com/imLinguin/nile/releases/latest)"/>
                   <TextBlock x:Name="NileLabel" Text="nile.exe : fourni avec Sanctuary" VerticalAlignment="Center" Foreground="{StaticResource MutedBrush}"/>
                 </WrapPanel>
                 <Border Height="1" Background="{StaticResource LineBrush}" Margin="0,4,0,0"/>
@@ -609,6 +611,8 @@
                   <Button Content="🔑  Connexion GOG" Click="GogLogin_Click" Padding="14,7" Margin="0,0,8,8"/>
                   <Button Content="🔄  Synchroniser" Click="GogSync_Click" Padding="14,7" Margin="0,0,8,8"/>
                   <Button Content="📂  Choisir comet.exe" Click="CometChoose_Click" Padding="14,7" Margin="0,0,8,8"/>
+                  <Button Content="⬇  Télécharger Comet" Tag="https://github.com/imLinguin/comet/releases/latest" Click="DlLink_Click" Padding="14,7" Margin="0,0,8,8" ToolTip="Ouvre la page de téléchargement officielle (https://github.com/imLinguin/comet/releases/latest)"/>
+                  <Button Content="⬇  Télécharger gogdl" Tag="https://github.com/Heroic-Games-Launcher/heroic-gogdl/releases/latest" Click="DlLink_Click" Padding="14,7" Margin="0,0,8,8" ToolTip="Ouvre la page de téléchargement officielle (https://github.com/Heroic-Games-Launcher/heroic-gogdl/releases/latest)"/>
                   <TextBlock x:Name="CometLabel" Text="comet.exe : à placer dans le dossier « outils »" VerticalAlignment="Center" Foreground="{StaticResource MutedBrush}"/>
                   <TextBlock x:Name="GogLabel" Text="" Visibility="Collapsed"/>
                 </WrapPanel>
