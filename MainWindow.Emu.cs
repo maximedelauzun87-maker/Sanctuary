@@ -169,6 +169,20 @@ public partial class MainWindow
         return k == "dolphin" ? "wii" : k;
     }
 
+    /// <summary>Ordre des consoles d'émulation : Nintendo (SNES, N64, GameCube, Wii), Sony (PS1, PS2, PS3, PSP), Sega (Master System, Mega Drive, Saturn, Dreamcast), puis le reste.</summary>
+    internal static int EmuRank(string name)
+    {
+        var n = (name ?? "").ToLowerInvariant();
+        string[][] order = {
+            new[] { "snes", "super nintendo", "super nes", "snes9x" }, new[] { "n64", "nintendo 64", "rmg" }, new[] { "gamecube", "game cube", "gcn" }, new[] { "wii", "dolphin" },
+            new[] { "ps1", "playstation 1", "duckstation" }, new[] { "ps2", "playstation 2", "pcsx2" }, new[] { "ps3", "playstation 3", "rpcs3" }, new[] { "psp", "portable" },
+            new[] { "master system", "sms" }, new[] { "mega drive", "genesis" }, new[] { "saturn" }, new[] { "dreamcast" } };
+        if (System.Text.RegularExpressions.Regex.IsMatch(n, @"game\s?cube|\bgcn\b")) return 2;
+        if (n.Trim() == "playstation") return 4;
+        for (int i = 0; i < order.Length; i++) foreach (var w in order[i]) if (w.Length <= 3 ? System.Text.RegularExpressions.Regex.IsMatch(n, @"\b" + w + @"\b") : n.Contains(w)) return i;
+        return 99;
+    }
+
     internal bool EmuColActive(CollectionData c)
     {
         if (string.Equals(Environment.UserName, "maxim", StringComparison.OrdinalIgnoreCase)) return true;

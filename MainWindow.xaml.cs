@@ -1340,7 +1340,7 @@ public partial class MainWindow : Window
         var curPlatName = FPlat.SelectedIndex > 0 ? FPlat.SelectedItem as string : null;
         foreach (var c in colStore.Collections.Where(c => PlatformIcons.KeyOf(c.Name) != "pad")
                      .Where(c => { var f = FamilyOf(c.Name); return libGroup == "any" || (libGroup == "pc" ? f == "PC" : libGroup == "sub" ? f == "Abonnement" : libGroup == "emu" ? f == "Émulation" : libGroup == "recomp" ? f == "Recompilation" : f != "PC" && f != "Abonnement" && f != "Émulation" && f != "Recompilation"); })
-                     .OrderBy(c => FamilyOrder(FamilyOf(c.Name))).ThenBy(c => PcStoreRank(c.Name)).ThenBy(c => c.Name, StringComparer.CurrentCultureIgnoreCase))
+                     .OrderBy(c => FamilyOrder(FamilyOf(c.Name))).ThenBy(c => PcStoreRank(c.Name)).ThenBy(c => FamilyOf(c.Name) == "Émulation" ? EmuRank(c.Name) : 0).ThenBy(c => c.Name, StringComparer.CurrentCultureIgnoreCase))
         {
             var shown = c.Shown; bool on = curPlatName == shown;
             var t = PlatformTile.Make(c.Name, shown, c.Games.Count, on, Res);

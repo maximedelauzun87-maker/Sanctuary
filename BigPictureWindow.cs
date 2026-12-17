@@ -1135,7 +1135,7 @@ public partial class BigPictureWindow : Window
             return EmuGames().Where(g => lp.ContainsKey(g.Id.ToString())).OrderByDescending(g => lp[g.Id.ToString()]).GroupBy(g => MainWindow.NormName(Emulators.CleanName(g.Name))).Select(gp => gp.First()).Take(30).ToList();
         };
         tabs.Add(("Tous", emuAll)); tabs.Add(("Récents", emuRecent));      // espace émulation : ses propres « Tous » et « Récents »
-        foreach (var (cname, ckey) in new[] { ("PS1", "ps1"), ("PS2", "ps2"), ("PS3", "ps3"), ("Wii", "wii"), ("GameCube", "gc"), ("SNES", "snes"), ("N64", "n64"), ("Dreamcast", "dc"), ("Saturn", "saturn"), ("Mega Drive", "md"), ("Master System", "sms") })
+        foreach (var (cname, ckey) in new[] { ("SNES", "snes"), ("N64", "n64"), ("GameCube", "gc"), ("Wii", "wii"), ("PS1", "ps1"), ("PS2", "ps2"), ("PS3", "ps3"), ("Master System", "sms"), ("Mega Drive", "md"), ("Saturn", "saturn"), ("Dreamcast", "dc") })
         {
             var k = ckey;
             tabs.Add((cname, () => Sorted(EmuGames().Where(g => main.EmuConsoleOf(g) == k))));
