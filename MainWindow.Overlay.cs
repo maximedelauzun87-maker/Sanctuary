@@ -1,4 +1,4 @@
-using System.Diagnostics;
+﻿using System.Diagnostics;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
@@ -285,7 +285,7 @@ tb.Text = string.IsNullOrWhiteSpace(txt)
         {
             bool unlocked = it.Earned == true;
             var box = new StackPanel();
-            string pre = unlocked ? "✔  " : "🔒  ";
+            string pre = unlocked ? (it.Date > 0 && Fr.Now - it.Date < 10800 ? "🆕  " : "✔  ") : "🔒  ";
             string suf = unlocked && it.Date > 0 ? "   · " + DateTimeOffset.FromUnixTimeSeconds((long)it.Date).LocalDateTime.ToString("dd/MM/yyyy") : (it.Rarity != null ? "   · " + it.Rarity.Value.ToString("0.#") + " %" : "");
             var ttb = T(pre + (string.IsNullOrWhiteSpace(it.Title) ? "Succès" : it.Title) + suf, 16, true, unlocked ? Br(wiiLook ? Color.FromRgb(0x2E, 0x9E, 0x3E) : Color.FromRgb(0x8B, 0xD1, 0x5C)) : txtBr);
             box.Children.Add(ttb);
@@ -306,13 +306,17 @@ tb.Text = string.IsNullOrWhiteSpace(txt)
             Dispatcher.BeginInvoke(new Action(() => { if (wasIn && aRows.Count > 0) { inList = true; aSel = Math.Min(wasSel, aRows.Count - 1); HighlightA(); } }), System.Windows.Threading.DispatcherPriority.Background);
             if (hits.Count > 0)
             {
-                int e0 = wiiLook ? list.Count(x => x.Earned == true) : hits.Sum(a => a.Earned), t0 = wiiLook ? list.Count : hits.Sum(a => a.Total);
+                bool liveCount = list.Any(x => x.Earned.HasValue) && (wiiLook || hits.Count == 1);          // compte tiré de la liste fraîche : un succès débloqué à l'instant s'ajoute tout de suite (les fiches Exophase ne bougent qu'à la synchronisation)
+                int e0 = liveCount ? list.Count(x => x.Earned == true) : hits.Sum(a => a.Earned), t0 = liveCount ? list.Count : hits.Sum(a => a.Total);
                 achHead.Children.Add(T($"{e0} / {t0} succès débloqués  ·  {(t0 > 0 ? (int)Math.Round(100.0 * e0 / t0) : 0)} %", 20, true, Br(cyan)));
                 achHead.Children.Add(new ProgressBar { Minimum = 0, Maximum = 100, Value = t0 > 0 ? 100.0 * e0 / t0 : 0, Height = 8, Margin = new Thickness(0, 8, 0, 0), BorderThickness = new Thickness(0), Foreground = Br(cyan), Background = Br(tintC, 0x22) });
                 achHead.Children.Add(new Border { Height = 16 });
             }
-            var got = list.Where(x => x.Earned == true).OrderByDescending(x => x.Date).ToList();          // tous les succès débloqués restent dans la liste (plus seulement les 5 derniers)
+            var gotAll = list.Where(x => x.Earned == true).OrderByDescending(x => x.Date).ToList();
+            var fresh3 = gotAll.Where(x => x.Date > 0 && Fr.Now - x.Date < 10800).ToList();          // débloqués dans les 3 dernières heures : tout en haut
+            var got = gotAll.Except(fresh3).ToList();          // tous les succès débloqués restent dans la liste (plus seulement les 5 derniers)
             var todo = list.Where(x => x.Earned != true).OrderByDescending(x => x.Rarity ?? -1).Take(150).ToList();
+            if (fresh3.Count > 0) { achList.Children.Add(T("🆕 DÉBLOQUÉS À L'INSTANT", 12, true, Br(cyan))); achList.Children.Add(new Border { Height = 8 }); foreach (var it in fresh3) AchRow(it); achList.Children.Add(new Border { Height = 10 }); }
             if (todo.Count > 0) { achList.Children.Add(T("À DÉBLOQUER  ·  ✚ + Ⓐ : astuce  ·  Ⓧ : guide web", 12, true, grey)); achList.Children.Add(new Border { Height = 8 }); foreach (var it in todo) AchRow(it); }
             if (got.Count > 0) { achList.Children.Add(T("DÉBLOQUÉS", 12, true, Br(cyan))); achList.Children.Add(new Border { Height = 8 }); foreach (var it in got) AchRow(it); }
             // astuce sous chaque trophée (version courte, la page PSTHC n'est lue qu'une fois) ; Ⓐ affiche l'astuce en entier
@@ -372,6 +376,19 @@ tb.Text = string.IsNullOrWhiteSpace(txt)
                     try { var cache = Json.Read<Dictionary<string, List<AchItem>>>(Path.Combine(Paths.Data, "ach_items.json")); if (cache != null && cache.TryGetValue(ckey, out var cached) && cached.Count > 0) { await Dispatcher.InvokeAsync(() => RenderAch(cached)); return; } } catch { }
                     var fresh = await LoadAchItemsAsync(src);
                     await Dispatcher.InvokeAsync(() => RenderAch(fresh));
+                    string lastSig = string.Join("|", (fresh ?? new List<AchItem>()).Where(x => x.Earned == true).Select(x => x.Title));
+                    while (overlayWin != null)          // overlay ouvert : la liste se met à jour toute seule dès qu'un succès est débloqué
+                    {
+                        await Task.Delay(15000);
+                        if (overlayWin == null) break;
+                        try
+                        {
+                            var again = await LoadAchItemsAsync(src);
+                            string sig = string.Join("|", (again ?? new List<AchItem>()).Where(x => x.Earned == true).Select(x => x.Title));
+                            if (sig != lastSig && again != null && again.Count > 0) { lastSig = sig; await Dispatcher.InvokeAsync(() => RenderAch(again)); }
+                        }
+                        catch { }
+                    }
                 }
                 catch (Exception ex) { LogAdd("Overlay succès : " + ex.Message); await Dispatcher.InvokeAsync(() => { achLoading.Text = wiiLook ? ex.Message : "Liste des succès indisponible."; }); }
             });
