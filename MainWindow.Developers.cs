@@ -101,6 +101,7 @@ public partial class MainWindow
             if (done > 0) lib.Save();
             LogAdd($"Développeurs : {done} jeu(x) renseigné(s) pour la recherche.");
             await BackfillPublishersAsync();
+            await BackfillModesAsync();
         }
         catch (Exception ex) { LogAdd("Développeurs : " + ex.Message); }
     }

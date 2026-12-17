@@ -166,10 +166,12 @@ public partial class MainWindow
         try { LogAdd("Overlay : jeu = " + (g?.Name ?? "aucun") + (g != null ? " · fiches de succès : " + AchGamesFor(g).Count(a => a.Total > 0) : "")); } catch { }          // jeu émulé lancé depuis Sanctuary (Wii, GameCube, SNES, N64…) : repéré par le suivi de session
 
         if (cfg.OverlayPause) { try { OvPauseGame(g); } catch { } }          // jeu PC : gelé pendant l'overlay (la manette ne le fait plus bouger) ; repris à la fermeture
+        string logoOnly = null;          // autre console émulée (Sega, PlayStation…) : son logo seul s'affiche à côté de l'heure, sans changer l'habillage
         string nintLabel = null;          // console Nintendo émulée (Wii, GameCube, SNES, N64) : même habillage clair, nom de la console en bandeau
         try          // jeu lancé depuis Sanctuary : la console de sa ROM fait foi (RetroArch sert à la fois pour la Super Nintendo et la N64)
         {
             var entG = g != null ? EmuEntryOf(g) : null;
+            if (entG != null) logoOnly = entG.Console switch { "md" => "Mega Drive", "sms" => "Master System", "saturn" => "Saturn", "dc" => "Dreamcast", "ps1" => "PS1", "ps2" => "PS2", _ => null };
             if (entG != null) nintLabel = entG.Console switch { "snes" => "Super Nintendo", "n64" => "Nintendo 64", "wii" => IsGameCubeFile(entG.Path) ? "GameCube" : "Wii", _ => null };
         }
         catch { }
@@ -609,17 +611,17 @@ tb.Text = string.IsNullOrWhiteSpace(txt)
         }
         var menu = new StackPanel();
         var clock = new TextBlock { FontSize = 40, FontWeight = FontWeights.Bold, Foreground = Br(cyan) };
-        if (nintLabel != null)          // nom de la console à droite de l'heure (lettres, pas le logo officiel)
+        if (nintLabel != null || logoOnly != null)          // logo de la console à droite de l'heure (sans texte)
         {
             var clockRow = new Grid();
             clockRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             clockRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             clockRow.Children.Add(clock);
-            var platTb = new TextBlock { Text = nintLabel == "GameCube" ? "Nintendo GameCube" : nintLabel, FontSize = 20, TextWrapping = TextWrapping.Wrap, FontWeight = FontWeights.Bold, Foreground = Br(cyan), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, TextAlignment = TextAlignment.Center };          // centré entre l'heure et le bord du panneau
-            FrameworkElement platLogo = null; try { platLogo = PlatformIcons.Create(nintLabel, 34, Br(cyan)); } catch { }          // logo de la console (les mêmes que dans tes collections)
+            var platName = nintLabel ?? logoOnly;
+            FrameworkElement platLogo = null; try { platLogo = PlatformIcons.Create(platName, 56, Br(cyan)); } catch { }          // logo de la console (les mêmes que dans tes collections), sans texte
             var platBox = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
             if (platLogo != null) platBox.Children.Add(platLogo);
-            platBox.Children.Add(platTb);
+            else platBox.Children.Add(new TextBlock { Text = platName == "GameCube" ? "Nintendo GameCube" : platName, FontSize = 20, FontWeight = FontWeights.Bold, Foreground = Br(cyan), VerticalAlignment = VerticalAlignment.Center });          // sans logo disponible : le nom en lettres
             Grid.SetColumn(platBox, 1); clockRow.Children.Add(platBox);
             menu.Children.Add(clockRow);
         }

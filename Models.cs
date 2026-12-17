@@ -74,6 +74,8 @@ public class Game : INotifyPropertyChanged
     [JsonPropertyName("dirty")] public bool Dirty { get; set; }
     [JsonPropertyName("dev_checked")] public bool DevChecked { get; set; }     // développeur déjà cherché (évite de redemander à IGDB)
     [JsonPropertyName("pub_checked")] public bool PubChecked { get; set; }     // éditeur déjà cherché
+    [JsonPropertyName("modes_bits")] public int ModesBits { get; set; }          // modes de jeu IGDB : un bit par numéro (1 solo, 2 multijoueur, 3 coopération, 4 écran partagé, 5 MMO, 6 battle royale)
+    [JsonPropertyName("modes_checked")] public bool ModesChecked { get; set; }   // modes de jeu déjà cherchés
     [JsonPropertyName("publishers")] public string Publishers { get; set; }     // éditeur(s), séparés par des virgules
     [JsonPropertyName("developers")] public string Developers { get; set; }     // développeur(s), séparés par des virgules : permet de chercher un jeu par studio
 
@@ -362,6 +364,8 @@ public class FilterSpec
     [JsonPropertyName("year_to")] public int? YearTo { get; set; }
     [JsonPropertyName("min_rawg")] public double MinRawg { get; set; }
     [JsonPropertyName("min_mine")] public int MinMine { get; set; }
+    [JsonPropertyName("multi")] public int Multi { get; set; }           // 0 = tous, 1 = jouables à plusieurs, 2 = solo uniquement
+    [JsonPropertyName("install")] public int Install { get; set; }       // 0 = tous, 1 = installés, 2 = non installés
     [JsonPropertyName("rank_by")] public int RankBy { get; set; }     // 0 = aucun, 1 = ma note, 2 = note IGDB
     [JsonPropertyName("top_n")] public int TopN { get; set; }         // 0 = tous
 
@@ -390,6 +394,10 @@ public class FilterSpec
         if (YearTo.HasValue && (year == 0 || year > YearTo.Value)) return false;
         if (MinRawg > 0 && g.Rating.GetValueOrDefault() < MinRawg) return false;
         if (MinMine > 0 && g.MyRating < MinMine) return false;
+        if (Multi == 1 && (g.ModesBits & 124) == 0) return false;          // 124 = bits 2 à 6 : multijoueur, coop, écran partagé, MMO, battle royale
+        if (Multi == 2 && !(g.ModesChecked && g.ModesBits != 0 && (g.ModesBits & 124) == 0)) return false;
+        if (Install == 1 && g.LaunchVisibility != Visibility.Visible) return false;
+        if (Install == 2 && !g.NotInstalled) return false;
         return true;
     }
 }

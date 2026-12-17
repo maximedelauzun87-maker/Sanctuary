@@ -117,6 +117,8 @@ public partial class MainWindow : Window
         Fill(FPlat, new[] { "Toutes plateformes" });
         Fill(FRankBy, new[] { "Aucun", "Selon ma note", "Selon la note publique" });
         Fill(FTop, TopLabels);
+        Fill(LibInstall, new[] { "Installés ou non", "Installés", "Non installés" });
+        Fill(LibMulti, new[] { "Solo ou à plusieurs", "Jouable à plusieurs", "Solo uniquement" });
         Fill(FMine, new[] { "Toutes", "★ 1 et +", "★ 2 et +", "★ 3 et +", "★ 4 et +", "★ 5" });
         Fill(FRawg, new[] { "Toutes", "3,0 et +", "3,5 et +", "4,0 et +", "4,5 et +" });
         BuildSavedChips();
@@ -1042,6 +1044,8 @@ public partial class MainWindow : Window
         if (int.TryParse(FYearFrom.Text.Trim(), out var y1)) f.YearFrom = y1;
         if (int.TryParse(FYearTo.Text.Trim(), out var y2)) f.YearTo = y2;
         f.MinMine = Math.Max(0, FMine.SelectedIndex);
+        f.Install = Math.Max(0, LibInstall.SelectedIndex);
+        f.Multi = Math.Max(0, LibMulti.SelectedIndex);
         f.RankBy = Math.Max(0, FRankBy.SelectedIndex);
         f.TopN = TopSteps[Math.Clamp(FTop.SelectedIndex, 0, TopSteps.Length - 1)];
         f.MinRawg = RawgSteps[Math.Clamp(FRawg.SelectedIndex, 0, RawgSteps.Length - 1)];
@@ -1108,7 +1112,7 @@ public partial class MainWindow : Window
         {
             libFilter = "col";
             FGenre.SelectedIndex = 0; FPlat.SelectedIndex = 0; libBrand = ""; libKind = ""; libStore = ""; libGroup = "any";
-            FMine.SelectedIndex = 0; FRawg.SelectedIndex = 0;
+            FMine.SelectedIndex = 0; FRawg.SelectedIndex = 0; LibInstall.SelectedIndex = 0; LibMulti.SelectedIndex = 0;
             FRankBy.SelectedIndex = 0; FTop.SelectedIndex = 0;
             FYearFrom.Text = ""; FYearTo.Text = "";
         }
@@ -1169,6 +1173,8 @@ public partial class MainWindow : Window
             FYearFrom.Text = s.YearFrom?.ToString() ?? "";
             FYearTo.Text = s.YearTo?.ToString() ?? "";
             FMine.SelectedIndex = Math.Clamp(s.MinMine, 0, 5);
+            LibInstall.SelectedIndex = Math.Clamp(s.Install, 0, 2);
+            LibMulti.SelectedIndex = Math.Clamp(s.Multi, 0, 2);
             FRankBy.SelectedIndex = Math.Clamp(s.RankBy, 0, 2);
             FTop.SelectedIndex = Math.Max(0, Array.IndexOf(TopSteps, s.TopN));
             FRawg.SelectedIndex = Math.Max(0, Array.IndexOf(RawgSteps, s.MinRawg));

@@ -451,6 +451,23 @@ public class IgdbClient
         return list;
     }
 
+    /// <summary>Modes de jeu de plusieurs jeux d'un coup (numéros IGDB) : un entier par jeu, un bit par numéro de mode.</summary>
+    public async Task<Dictionary<int, int>> ModesOfAsync(IEnumerable<int> ids)
+    {
+        var res = new Dictionary<int, int>();
+        var list = ids.Distinct().ToList(); if (list.Count == 0) return res;
+        var js = await Q("games", $"fields id,game_modes; where id = ({string.Join(",", list)}); limit 100;");
+        if (js is JsonArray arr)
+            foreach (var x in arr)
+            {
+                if (x == null) continue;
+                int bits = 0;
+                foreach (var m in x["game_modes"] as JsonArray ?? new JsonArray()) { var n = I(m); if (n > 0 && n < 30) bits |= 1 << n; }
+                res[I(x["id"])] = bits;
+            }
+        return res;
+    }
+
     /// <summary>Développeurs et éditeurs de plusieurs jeux d'un coup (numéros IGDB).</summary>
     public async Task<Dictionary<int, (string Dev, string Pub)>> CompaniesOfAsync(IEnumerable<int> ids)
     {

@@ -239,6 +239,8 @@
             <ComboBox x:Name="LibSortBox" SelectionChanged="LibSort_Changed" MinWidth="160"/>
             <Button x:Name="AzBtn" Content="A → Z" Margin="6,0,0,0" ToolTip="Inverser l'ordre alphabétique" Click="AzToggle_Click"/>
             <Button Content="⚙  Mes filtres" Margin="8,0,0,0" Click="FilterToggle_Click"/>
+            <ComboBox x:Name="LibInstall" Margin="8,0,0,0" MinWidth="150" ToolTip="Afficher les jeux installés ou non installés" SelectionChanged="FilterCtl_Changed"/>
+            <ComboBox x:Name="LibMulti" Margin="8,0,0,0" MinWidth="170" ToolTip="Jeux jouables à plusieurs (multijoueur, coop, écran partagé) ou en solo" SelectionChanged="FilterCtl_Changed"/>
             <Button Content="➕  Ajouter un jeu" Margin="8,0,0,0" Style="{StaticResource AccentButton}" Click="AddGame_Click"/>
           </StackPanel>
           <StackPanel Grid.Row="2">
