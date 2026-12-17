@@ -178,6 +178,10 @@ public partial class MainWindow
         if (FilterPanel.Visibility == Visibility.Visible || SelOf("time").Count > 0) RefreshFilterTimes();
     }
 
+    /// <summary>Tranche de temps de jeu d'un jeu (0 jamais joué … 4 plus de 50 h), null tant que le calcul en tâche de fond n'est pas fini : sert aux filtres de Big Picture.</summary>
+    internal int? TimeBucketOf(Game g) => fTimeBucket.TryGetValue(g.Id, out var b) ? b : null;
+    internal void EnsureTimeBuckets() => RefreshFilterTimes();
+
     /// <summary>Temps de jeu de chaque jeu rangé par tranche, calculé en tâche de fond (au plus une fois par minute) : la lecture des sources est trop lente pour se faire à chaque affichage.</summary>
     void RefreshFilterTimes()
     {

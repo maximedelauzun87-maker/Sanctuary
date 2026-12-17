@@ -731,7 +731,43 @@ public partial class BigPictureWindow : Window
     // ----- filtres : genre, boutique, année, tri (se combinent avec l'onglet et la recherche)
     static readonly string[] SortNames = { "Par défaut", "A → Z", "Sortie : récents d'abord", "Mieux notés", "Récemment joués" };
 
-    int FilterCount() => (fGenre.Length > 0 ? 1 : 0) + (fStore.Length > 0 ? 1 : 0) + (fDecade.Length > 0 ? 1 : 0) + (fSort > 0 ? 1 : 0);
+    /// <summary>Une ligne de filtre supplémentaire (les mêmes critères que le panneau de filtres de la bibliothèque) : un seul choix à la fois, on le change avec ◀ ▶.</summary>
+    class BpRow
+    {
+        public string Name; public Func<Game, IEnumerable<string>> Vals; public List<(string V, string L)> Opts; public string Cur = "";
+        public string LabelOf(string v) => v.Length == 0 ? "Tous" : Opts.FirstOrDefault(o => o.V == v).L ?? v;
+    }
+    List<BpRow> bpRows;
+    Func<Game, int?> bpTime;
+    int SortRow => 4 + bpRows.Count;
+    int ResetRow => 5 + bpRows.Count;
+    Grid fRootGrid;
+
+    static IEnumerable<string> BpNames(string s) => (s ?? "").Split(new[] { ',', ';' }, StringSplitOptions.RemoveEmptyEntries).Select(x => x.Trim()).Where(x => x.Length > 1).Distinct();
+
+    List<BpRow> MakeBpRows()
+    {
+        (string, string)[] modes = { ("2", "Solo"), ("4", "Multijoueur"), ("8", "Coopération"), ("16", "Écran partagé"), ("32", "Massivement multijoueur"), ("64", "Battle royale"), ("none", "Non renseigné") };
+        return new List<BpRow>
+        {
+            new BpRow { Name = "Modes de jeu", Opts = modes.ToList(), Vals = g => g.ModesBits == 0 ? new[] { "none" } : modes.Take(6).Where(m => (g.ModesBits & int.Parse(m.Item1)) != 0).Select(m => m.Item1) },
+            new BpRow { Name = "Joueurs", Opts = new List<(string, string)> { ("1", "1 joueur"), ("2", "2 joueurs"), ("4", "3 à 4 joueurs"), ("8", "Plus de 4 joueurs"), ("0", "Non renseigné") }, Vals = g => new[] { FilterSpec.BucketOf(g).ToString() } },
+            new BpRow { Name = "Temps de jeu", Opts = new List<(string, string)> { ("0", "Jamais joué"), ("1", "Moins d'1 h"), ("2", "1 à 10 h"), ("3", "10 à 50 h"), ("4", "Plus de 50 h") }, Vals = g => bpTime(g) is int b ? new[] { b.ToString() } : new string[0] },
+            new BpRow { Name = "Note IGDB", Opts = new List<(string, string)> { ("90", "90 et plus"), ("80", "80 à 89"), ("70", "70 à 79"), ("60", "60 à 69"), ("50", "50 à 59"), ("0", "Moins de 50"), ("none", "Sans note") },
+                Vals = g => { int sc = (int)Math.Round(g.Rating.GetValueOrDefault() * 20); return new[] { sc <= 0 ? "none" : sc >= 90 ? "90" : sc >= 80 ? "80" : sc >= 70 ? "70" : sc >= 60 ? "60" : sc >= 50 ? "50" : "0" }; } },
+            new BpRow { Name = "Développeur", Opts = new List<(string, string)>(), Vals = g => BpNames(g.Developers) },
+            new BpRow { Name = "Éditeur", Opts = new List<(string, string)>(), Vals = g => BpNames(g.Publishers) },
+            new BpRow { Name = "Ajouté", Opts = new List<(string, string)> { ("7", "Cette semaine"), ("30", "Ce mois-ci"), ("365", "Cette année") }, Vals = g =>
+                {
+                    if (g.Added <= 0) return new string[0];
+                    double d = (Fr.Now - g.Added) / 86400.0; var l = new List<string>();
+                    if (d <= 7) l.Add("7"); if (d <= 30) l.Add("30"); if (d <= 365) l.Add("365");
+                    return l;
+                } },
+        };
+    }
+
+    int FilterCount() => (fGenre.Length > 0 ? 1 : 0) + (fStore.Length > 0 ? 1 : 0) + (fDecade.Length > 0 ? 1 : 0) + (fSort > 0 ? 1 : 0) + (bpRows == null ? 0 : bpRows.Count(r => r.Cur.Length > 0));
 
     static string DecadeOf(Game g) => g.Released != null && g.Released.Length >= 4 && int.TryParse(g.Released.Substring(0, 4), out var y) && y > 1950 ? (y / 10 * 10) + "s" : null;
 
@@ -753,6 +789,7 @@ public partial class BigPictureWindow : Window
         if (fGenre.Length > 0) q = q.Where(g => g.Genres.Any(x => string.Equals(x, fGenre, StringComparison.OrdinalIgnoreCase)));
         if (fStore.Length > 0) q = q.Where(g => StoresOfGame(g).Contains(fStore, StringComparer.OrdinalIgnoreCase));
         if (fDecade.Length > 0) q = q.Where(g => DecadeOf(g) == fDecade);
+        if (bpRows != null) foreach (var br in bpRows.Where(r => r.Cur.Length > 0)) { var cur = br.Cur; var vf = br.Vals; q = q.Where(g => vf(g).Contains(cur)); }
         var lp = main.Cfg.LastPlayed ?? new();
         q = fSort switch
         {
@@ -769,32 +806,34 @@ public partial class BigPictureWindow : Window
     {
         filterRowsPanel = new StackPanel();
         filterRowsPanel.Children.Add(new TextBlock { Text = "⚙  Filtres", FontSize = 26, FontWeight = FontWeights.SemiBold, Foreground = Brushes.White, Margin = new Thickness(6, 0, 6, 12) });
-        string[] names = { "Affichage", "Genre", "Boutique", "Année", "Trier par", "Réinitialiser" };
-        for (int i = 0; i < names.Length; i++)
+        bpRows ??= MakeBpRows(); bpTime = g => main.TimeBucketOf(g); fRootGrid = root;
+        var names = new List<string> { "Affichage", "Genre", "Boutique", "Année" }; names.AddRange(bpRows.Select(r => r.Name)); names.Add("Trier par"); names.Add("Réinitialiser");
+        for (int i = 0; i < names.Count; i++)
         {
             int ri = i;
             var val = new TextBlock { FontSize = 20, FontWeight = FontWeights.SemiBold, Foreground = Brushes.White, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
             var dock = new DockPanel();
             var nm = new TextBlock { Text = names[i], FontSize = 20, Foreground = new SolidColorBrush(Color.FromRgb(190, 196, 215)), Width = 190, VerticalAlignment = VerticalAlignment.Center };
             dock.Children.Add(nm); dock.Children.Add(val);
-            var row = new Border { CornerRadius = new CornerRadius(10), Padding = new Thickness(16, 10, 16, 10), Margin = new Thickness(0, 2, 0, 2), BorderThickness = new Thickness(3), BorderBrush = Brushes.Transparent, Cursor = Cursors.Hand,
+            var row = new Border { CornerRadius = new CornerRadius(10), Padding = new Thickness(16, 7, 16, 7), Margin = new Thickness(0, 2, 0, 2), BorderThickness = new Thickness(3), BorderBrush = Brushes.Transparent, Cursor = Cursors.Hand,
                 Background = new SolidColorBrush(Color.FromArgb(0x28, 255, 255, 255)), Child = dock, Tag = val };
             row.MouseLeftButtonUp += (_, e) => { fRow = ri; FilterChange(e.GetPosition(row).X < row.ActualWidth / 2 ? -1 : 1); };
             filterRowsPanel.Children.Add(row);
         }
         filterRowsPanel.Children.Add(new TextBlock { Text = "▲▼ choisir    ◀ ▶ changer    A : réinitialiser    B / L3 : fermer", FontSize = 13, Foreground = new SolidColorBrush(Color.FromRgb(170, 176, 196)), HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 12, 0, 0) });
-        filterPop = new Border { Visibility = Visibility.Collapsed, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 150, 40, 0), CornerRadius = new CornerRadius(18), Padding = new Thickness(22, 18, 22, 16),
-            Width = 600, Background = new SolidColorBrush(Color.FromArgb(0xF0, 10, 12, 22)), BorderBrush = new SolidColorBrush(Color.FromArgb(0x60, 255, 255, 255)), BorderThickness = new Thickness(1), Child = filterRowsPanel };
+        filterPop = new Border { Visibility = Visibility.Collapsed, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 100, 40, 30), CornerRadius = new CornerRadius(18), Padding = new Thickness(22, 18, 22, 16),
+            Width = 600, Background = new SolidColorBrush(Color.FromArgb(0xF0, 10, 12, 22)), BorderBrush = new SolidColorBrush(Color.FromArgb(0x60, 255, 255, 255)), BorderThickness = new Thickness(1), Child = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Hidden, Content = filterRowsPanel } };
         Panel.SetZIndex(filterPop, 70);
         root.Children.Add(filterPop);
     }
 
     void RefreshFilterUi()
     {
-        for (int i = 0; i < 6; i++)
+        for (int i = 0; i < 6 + bpRows.Count; i++)
         {
             var row = (Border)filterRowsPanel.Children[i + 1];
             row.BorderBrush = i == fRow && filterOn ? Brushes.White : Brushes.Transparent;
+            if (i == fRow && filterOn) row.BringIntoView();
             var val = (TextBlock)row.Tag;
             val.Text = i switch
             {
@@ -802,7 +841,8 @@ public partial class BigPictureWindow : Window
                 1 => "◀  " + (fGenre.Length > 0 ? fGenre : "Tous") + "  ▶",
                 2 => "◀  " + (fStore.Length > 0 ? fStore : "Toutes") + "  ▶",
                 3 => "◀  " + (fDecade.Length > 0 ? fDecade : "Toutes") + "  ▶",
-                4 => "◀  " + SortNames[fSort] + "  ▶",
+                _ when i >= 4 && i < SortRow => "◀  " + bpRows[i - 4].LabelOf(bpRows[i - 4].Cur) + "  ▶",
+                _ when i == SortRow => "◀  " + SortNames[fSort] + "  ▶",
                 _ => "↺",
             };
         }
@@ -819,6 +859,10 @@ public partial class BigPictureWindow : Window
         fGenres = pool.SelectMany(g => g.Genres).Where(x => !string.IsNullOrWhiteSpace(x)).GroupBy(x => x, StringComparer.OrdinalIgnoreCase).OrderByDescending(x => x.Count()).ThenBy(x => x.Key).Select(x => x.Key).ToList();
         fStores = PcStores.Where(s => pool.Any(g => StoresOfGame(g).Contains(s, StringComparer.OrdinalIgnoreCase))).ToList();
         fDecades = pool.Select(DecadeOf).Where(x => x != null).Distinct().OrderByDescending(x => x).ToList();
+        foreach (var br in bpRows.Where(r => r.Name is "Développeur" or "Éditeur"))          // les studios les plus présents dans la bibliothèque
+            br.Opts = pool.SelectMany(g => br.Vals(g)).GroupBy(x => x).OrderByDescending(x => x.Count()).ThenBy(x => x.Key).Take(60).Select(x => (x.Key, x.Key)).ToList();
+        main.EnsureTimeBuckets();
+        filterPop.MaxHeight = Math.Max(400, fRootGrid.ActualHeight - 130);
         filterOn = true; fRow = 0;
         filterPop.Visibility = Visibility.Visible;
         BigSound.Move();
@@ -846,13 +890,16 @@ public partial class BigPictureWindow : Window
             }
             BigSound.Move(); RefreshFilterUi(); return;
         }
-        switch (fRow)
+        if (fRow >= 4 && fRow < SortRow) { var br = bpRows[fRow - 4]; br.Cur = Cycle(br.Opts.Select(o => o.V).ToList(), br.Cur, d); }
+        else switch (fRow)
         {
             case 1: fGenre = Cycle(fGenres, fGenre, d); break;
             case 2: fStore = Cycle(fStores, fStore, d); break;
             case 3: fDecade = Cycle(fDecades, fDecade, d); break;
-            case 4: fSort = ((fSort + d) % SortNames.Length + SortNames.Length) % SortNames.Length; break;
-            default: fGenre = fStore = fDecade = ""; fSort = 0; break;
+            default:
+                if (fRow == SortRow) fSort = ((fSort + d) % SortNames.Length + SortNames.Length) % SortNames.Length;
+                else { fGenre = fStore = fDecade = ""; fSort = 0; foreach (var r in bpRows) r.Cur = ""; }
+                break;
         }
         BigSound.Move();
         RefreshFilterUi();
@@ -869,7 +916,7 @@ public partial class BigPictureWindow : Window
         return l;
     }
 
-    void FilterMove(int d) { fRow = Math.Clamp(fRow + d, 0, 5); BigSound.Move(); RefreshFilterUi(); }
+    void FilterMove(int d) { fRow = Math.Clamp(fRow + d, 0, ResetRow); BigSound.Move(); RefreshFilterUi(); }
 
     List<Game> searchPool;
 
@@ -2124,7 +2171,7 @@ public partial class BigPictureWindow : Window
                 if ((pressed & 0x8) != 0 || (repeat && (b & 0x8) != 0)) FilterChange(1);
                 if ((pressed & 0x1) != 0) FilterMove(-1);
                 if ((pressed & 0x2) != 0) FilterMove(1);
-                if ((pressed & 0x1000) != 0) { fRow = 5; FilterChange(1); }                              // A : réinitialiser
+                if ((pressed & 0x1000) != 0) { fRow = ResetRow; FilterChange(1); }                              // A : réinitialiser
                 if ((pressed & 0x2000) != 0 || (pressed & 0x10) != 0) CloseFilter();                      // B / Menu : fermer
                 return;
             }
