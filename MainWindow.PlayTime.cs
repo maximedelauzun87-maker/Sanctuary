@@ -57,6 +57,29 @@ public partial class MainWindow
         catch { return ("—", ""); }
     }
 
+    Dictionary<string, HashSet<string>> aliasMap = new(); int aliasSig = -1;
+    /// <summary>Toutes les fiches d'un même jeu (bibliothèque, collection, jeu détecté de l'émulateur) : même nom = même jeu, donc même temps sur le bureau et dans le Big Picture.</summary>
+    internal List<string> AliasIds(Game g)
+    {
+        var res = new List<string> { g.Id.ToString() };
+        try
+        {
+            int sig = lib.Games.Count * 31 + emuCache.Entries.Count * 7 + colStore.Collections.Sum(c => c.Games.Count);
+            if (sig != aliasSig)
+            {
+                var map = new Dictionary<string, HashSet<string>>();
+                void Put(string pname, int pid) { var pk = NormName(Emulators.CleanName(pname ?? "")); if (pk.Length == 0) return; if (!map.TryGetValue(pk, out var phs)) map[pk] = phs = new(); phs.Add(pid.ToString()); }
+                lock (lib.Lock) foreach (var x in lib.Games.Values) Put(x.Name, x.Id);
+                foreach (var c in colStore.Collections.ToList()) foreach (var cg in c.Games.ToList()) Put(cg.Name, cg.Id);
+                foreach (var e in emuCache.Entries.ToList()) { Put(e.Title, LocalId(e.Title + "|" + e.Console)); if (e.Game != null) Put(e.Title, e.Game.Id); }
+                aliasMap = map; aliasSig = sig;
+            }
+            if (EmuEntryOf(g) != null && aliasMap.TryGetValue(NormName(Emulators.CleanName(g.Name ?? "")), out var set)) foreach (var id in set) if (!res.Contains(id)) res.Add(id);          // seulement pour les jeux d'émulation
+        }
+        catch { }
+        return res;
+    }
+
     /// <summary>Temps total passé sur un jeu, en minutes : la plus grande des sources (Sanctuary, Steam en direct, Exophase, RPCS3) pour ne rien compter deux fois.</summary>
     internal double PlayMinutesTotal(Game g)
     {
@@ -64,6 +87,7 @@ public partial class MainWindow
         try
         {
             var k = g.Id.ToString();
+            if (cfg.PlayManual != null) foreach (var ak in AliasIds(g)) if (cfg.PlayManual.ContainsKey(ak)) { k = ak; break; }
             if (cfg.PlayManual != null && cfg.PlayManual.TryGetValue(k, out var man))          // temps saisi : on repart de cette valeur et on ajoute ce qui est joué ensuite
                 return man + Math.Max(0, auto - (cfg.PlayManualBase != null && cfg.PlayManualBase.TryGetValue(k, out var b0) ? b0 : 0));
         }
@@ -74,9 +98,13 @@ public partial class MainWindow
     /// <summary>Corrige à la main le temps de jeu d'un jeu (minutes). null = revient au temps automatique.</summary>
     internal void SetManualPlay(Game g, double? minutes)
     {
-        var k = g.Id.ToString(); cfg.PlayManual ??= new(); cfg.PlayManualBase ??= new();
-        if (minutes == null) { cfg.PlayManual.Remove(k); cfg.PlayManualBase.Remove(k); }
-        else { cfg.PlayManual[k] = Math.Max(0, minutes.Value); cfg.PlayManualBase[k] = PlayMinutesAuto(g); }
+        cfg.PlayManual ??= new(); cfg.PlayManualBase ??= new();
+        double baseNow = minutes == null ? 0 : PlayMinutesAuto(g);
+        foreach (var k in AliasIds(g))          // toutes les fiches du même jeu reçoivent la valeur
+        {
+            if (minutes == null) { cfg.PlayManual.Remove(k); cfg.PlayManualBase.Remove(k); }
+            else { cfg.PlayManual[k] = Math.Max(0, minutes.Value); cfg.PlayManualBase[k] = baseNow; }
+        }
         try { cfg.Save(); } catch { }
         try { LiveTimeChanged?.Invoke(g.Id); } catch { }
     }
@@ -97,7 +125,7 @@ public partial class MainWindow
         try
         {
             cfg.PlayMin ??= new();
-            double mine = cfg.PlayMin.TryGetValue(g.Id.ToString(), out var m) ? m : 0;
+            double mine = 0; foreach (var ak in AliasIds(g)) if (cfg.PlayMin.TryGetValue(ak, out var m) && m > mine) mine = m;          // la valeur la plus grande des fiches du même jeu
             double live; lock (liveSince) live = liveSince.GetValueOrDefault(g.Id);
             int st = SteamMinutes(g);
             // seule la plateforme du jeu compte : Steam, GOG, Epic ou RPCS3 (le premier qui donne un temps) ; sinon Exophase ; sinon le suivi de Sanctuary
@@ -109,7 +137,7 @@ public partial class MainWindow
             double exo = ExoMinutes(g);
             if (EmuEntryOf(g) != null || EmuConsoleOf(g) is "wii" or "gc")          // jeu d'émulateur (Wii compris, même s'il n'est que dans la collection) : la plus grande valeur entre PCSX2, Sanctuary (depuis qu'il suit le jeu) et Exophase
             {
-                double own = cfg.PlayMin.TryGetValue(g.Id.ToString(), out var o2) ? o2 : 0;
+                double own = mine;
                 if (EmuEntryOf(g)?.Console is "snes" or "n64" or "md" or "sms" or "saturn" or "dc") return Math.Max(exo, RetroMinutes(g)) + own;          // RetroArch : Exophase ne connaît pas ces parties, elles s'ajoutent au temps déjà lu chez Exophase
                 return Math.Max(Math.Max(Math.Max(EmuMinutes(g), own), exo), RetroMinutes(g));
             }

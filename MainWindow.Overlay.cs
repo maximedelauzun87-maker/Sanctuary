@@ -285,15 +285,25 @@ tb.Text = string.IsNullOrWhiteSpace(txt)
         {
             bool unlocked = it.Earned == true;
             var box = new StackPanel();
-            string pre = unlocked ? (it.Date > 0 && Fr.Now - it.Date < 10800 ? "🆕  " : "✔  ") : "🔒  ";
+            System.Windows.Media.Imaging.BitmapImage badge = null;          // logo du succès (à la place du cadenas)
+            try { if (!string.IsNullOrWhiteSpace(it.Icon) && Uri.TryCreate(it.Icon, UriKind.Absolute, out var iu) && (iu.Scheme == "https" || iu.Scheme == "http")) { badge = new System.Windows.Media.Imaging.BitmapImage(); badge.BeginInit(); badge.UriSource = iu; badge.DecodePixelWidth = 80; badge.CacheOption = System.Windows.Media.Imaging.BitmapCacheOption.OnLoad; badge.EndInit(); } } catch { badge = null; }
+            string pre = unlocked ? (it.Date > 0 && Fr.Now - it.Date < 10800 ? "🆕  " : "✔  ") : (badge != null ? "" : "🔒  ");
             string suf = unlocked && it.Date > 0 ? "   · " + DateTimeOffset.FromUnixTimeSeconds((long)it.Date).LocalDateTime.ToString("dd/MM/yyyy") : (it.Rarity != null ? "   · " + it.Rarity.Value.ToString("0.#") + " %" : "");
             var ttb = T(pre + (string.IsNullOrWhiteSpace(it.Title) ? "Succès" : it.Title) + suf, 16, true, unlocked ? Br(wiiLook ? Color.FromRgb(0x2E, 0x9E, 0x3E) : Color.FromRgb(0x8B, 0xD1, 0x5C)) : txtBr);
             box.Children.Add(ttb);
             TextBlock dtb = null;
-            if (!string.IsNullOrWhiteSpace(it.Desc)) { dtb = T(it.Desc, 13, false, grey); dtb.Margin = new Thickness(26, 2, 0, 0); box.Children.Add(dtb); }
+            if (!string.IsNullOrWhiteSpace(it.Desc)) { dtb = T(it.Desc, 13, false, grey); dtb.Margin = new Thickness(pre.Length == 0 ? 0 : 26, 2, 0, 0); box.Children.Add(dtb); }
             aTrans.Add((it, ttb, dtb, pre, suf));
-            var gtb = T("", 13, false, Br(cyan)); gtb.Margin = new Thickness(26, 8, 0, 0); gtb.Visibility = Visibility.Collapsed; box.Children.Add(gtb);
-            var bd = new Border { Child = box, Padding = new Thickness(8, 6, 8, 6), Margin = new Thickness(0, 0, 0, 6), CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1), BorderBrush = Brushes.Transparent, Background = Brushes.Transparent };
+            var gtb = T("", 13, false, Br(cyan)); gtb.Margin = new Thickness(pre.Length == 0 ? 0 : 26, 8, 0, 0); gtb.Visibility = Visibility.Collapsed; box.Children.Add(gtb);
+            UIElement rowChild = box;
+            if (badge != null)
+            {
+                var img = new Image { Source = badge, Width = 46, Height = 46, Stretch = Stretch.UniformToFill, Margin = new Thickness(0, 0, 12, 0), VerticalAlignment = VerticalAlignment.Top, Opacity = unlocked ? 1.0 : 0.45, ClipToBounds = true };
+                RenderOptions.SetBitmapScalingMode(img, BitmapScalingMode.HighQuality);
+                var rowGrid = new Grid(); rowGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto }); rowGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                Grid.SetColumn(box, 1); rowGrid.Children.Add(img); rowGrid.Children.Add(box); rowChild = rowGrid;
+            }
+            var bd = new Border { Child = rowChild, Padding = new Thickness(8, 6, 8, 6), Margin = new Thickness(0, 0, 0, 6), CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1), BorderBrush = Brushes.Transparent, Background = Brushes.Transparent };
             bd.MouseLeftButtonUp += (_, _) => ShowGuide(it, gtb);          // à la souris (en mode manette, les clics sont bloqués)
             aRows.Add((it, bd, gtb)); achList.Children.Add(bd);
         }
