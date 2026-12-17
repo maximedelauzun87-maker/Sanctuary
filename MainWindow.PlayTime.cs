@@ -250,6 +250,21 @@ public partial class MainWindow
         catch { return null; }
     }
 
+    /// <summary>Jeu émulé : le temps ne compte que si la fenêtre de l'émulateur est au premier plan. Un émulateur oublié en arrière-plan, l'overlay ou le Big Picture devant (jeu en pause) ne font plus grimper le temps.</summary>
+    bool EmuPlayingNow(Game g)
+    {
+        try
+        {
+            if (!(EmuEntryOf(g) is { } ee) || !(Emulators.Of(ee.Console) is { } def)) return true;          // pas un jeu émulé : aucune règle
+            var h = BpGetFg(); if (h == IntPtr.Zero) return false;
+            BpGetPid(h, out var pid);
+            if (pid == 0 || pid == (uint)Environment.ProcessId) return false;
+            string pn; using (var pr = Process.GetProcessById((int)pid)) pn = pr.ProcessName;
+            return def.Exes.Any(x => pn.StartsWith(Path.GetFileNameWithoutExtension(x), StringComparison.OrdinalIgnoreCase));
+        }
+        catch { return true; }
+    }
+
     async Task<bool> TrackSessionAsync(Game g)
     {
         var running = RunningProbe(g);
@@ -258,15 +273,16 @@ public partial class MainWindow
         if (!running()) { LogAdd($"Temps de jeu : « {g.Name} » : le jeu n'a pas été détecté en cours d'exécution après 3 min, temps non compté."); return false; }
         LogAdd($"Temps de jeu : suivi de « {g.Name} » démarré.");
         var key = g.Id.ToString();
-        var t0 = DateTime.Now; double counted = 0;
+        var t0 = DateTime.Now; double counted = 0, idle = 0;
         while (running())
         {
             await Task.Delay(30000);
+            if (!EmuPlayingNow(g)) { idle += 0.5; continue; }          // émulateur pas au premier plan : pas de temps compté
             cfg.PlayMin ??= new(); cfg.PlayMin[key] = (cfg.PlayMin.TryGetValue(key, out var m) ? m : 0) + 0.5; counted += 0.5;
             lock (liveSince) liveSince[g.Id] = liveSince.GetValueOrDefault(g.Id) + 0.5; LiveTimeChanged?.Invoke(g.Id);
             if (++playSaveTick % 4 == 0) { try { cfg.Save(); } catch { } }
         }
-        double rest = Math.Max(0, (DateTime.Now - t0).TotalMinutes - counted);          // fin de partie : la minute entamée est comptée aussi
+        double rest = Math.Max(0, (DateTime.Now - t0).TotalMinutes - counted - idle);          // fin de partie : la minute entamée est comptée aussi
         if (rest > 0.05) { cfg.PlayMin[key] = cfg.PlayMin.GetValueOrDefault(key) + rest; counted += rest; try { cfg.Save(); } catch { } LiveTimeChanged?.Invoke(g.Id); }
         LogAdd($"Temps de jeu : « {g.Name} » +{counted:0.#} min (total mesuré par Sanctuary : {cfg.PlayMin.GetValueOrDefault(key):0.#} min).");
         try { LiveTimeChanged?.Invoke(g.Id); } catch { }

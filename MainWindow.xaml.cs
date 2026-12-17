@@ -101,6 +101,15 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         Game.PlayTimeHook = g => PlayTimeText(g);          // le temps de jeu s'affiche sous chaque jeu de la bibliothèque
+        LiveTimeChanged += lid => Dispatcher.BeginInvoke(new Action(() =>          // temps de jeu mis à jour : le temps sous la jaquette suit tout de suite (même valeur que la fiche)
+        {
+            try
+            {
+                foreach (var bg in bibGames.Where(x => x.Id == lid).ToList()) bg.RefreshSubtitle();
+                lock (lib.Lock) { if (lib.Games.TryGetValue(lid.ToString(), out var lg)) lg.RefreshSubtitle(); }
+            }
+            catch { }
+        }));
 
         igdb = new IgdbClient(cfg) { Log = LogAdd, NameOf = rid => { lock (lib.Lock) return lib.Games.Values.FirstOrDefault(lg => lg.Id == rid)?.Name; } };
         covers = new CoverService(igdb, cfg, LogAdd);
@@ -1298,7 +1307,7 @@ public partial class MainWindow : Window
         if (libFilter != "hidden" && libFilter != "toplay")
         {
             var haveIds = all.Select(x0 => x0.Id).ToHashSet(); var haveNames = all.Select(x0 => NormName(x0.Name)).ToHashSet();
-            foreach (var eg in detected) if (!all.Any(x0 => x0.Id == eg.Id || (NormName(x0.Name) == NormName(eg.Name) && IsEmuG(x0))) && haveIds.Add(eg.Id)) { ApplyLibStatus(eg); ApplyPlats(eg); emuExtra.Add(eg); }          // ApplyPlats : le logo de la console (PS2…) sur la jaquette
+            foreach (var eg in detected) if (!all.Any(x0 => x0.Id == eg.Id || (NormName(x0.Name) == NormName(eg.Name) && (IsEmuG(x0) || EmuEntryOf(x0) != null))) && haveIds.Add(eg.Id)) { ApplyLibStatus(eg); ApplyPlats(eg); emuExtra.Add(eg); }          // ApplyPlats : le logo de la console (PS2…) sur la jaquette
         }
         // abonnements : tout le catalogue de la collection (pas seulement les jeux déjà dans la bibliothèque)
         var subExtra = new List<Game>();

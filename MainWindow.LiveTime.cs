@@ -65,7 +65,7 @@ public partial class MainWindow
             if (first) { try { cfg.PlayCount ??= new(); var k0 = g.Id.ToString(); if (!playTracking.Contains(g.Id)) cfg.PlayCount[k0] = (cfg.PlayCount.TryGetValue(k0, out var c0) ? c0 : 0) + 1; } catch { } Dispatcher.BeginInvoke(new Action(() => MarkPlayingAuto(g, true))); }
             lock (liveSince) liveSince[g.Id] = liveSince.GetValueOrDefault(g.Id) + 0.5;
             bool tracked; lock (playTracking) tracked = playTracking.Contains(g.Id);
-            if (!tracked) { try { cfg.PlayMin ??= new(); var key = g.Id.ToString(); cfg.PlayMin[key] = (cfg.PlayMin.TryGetValue(key, out var m) ? m : 0) + 0.5; } catch { } }
+            if (!tracked && EmuPlayingNow(g)) { try { cfg.PlayMin ??= new(); var key = g.Id.ToString(); cfg.PlayMin[key] = (cfg.PlayMin.TryGetValue(key, out var m) ? m : 0) + 0.5; } catch { } }
             LiveTimeChanged?.Invoke(g.Id);
         }
         var stopped = livePlaying.Where(id => !nowRunning.Contains(id)).ToList();          // jeux fermés depuis le dernier passage (lancés hors de Sanctuary) : le total est recalculé

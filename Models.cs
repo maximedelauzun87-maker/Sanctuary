@@ -219,6 +219,9 @@ public class Game : INotifyPropertyChanged
         }
     }
 
+    /// <summary>Le temps de jeu a changé : la ligne « année · genre · ⏱ temps » de la jaquette se recalcule.</summary>
+    public void RefreshSubtitle() => N(nameof(Subtitle));
+
     public Game CloneForLibrary() => new Game
     {
         Id = Id, Name = Name, Slug = Slug, Image = Image, Released = Released, Rating = Rating,
