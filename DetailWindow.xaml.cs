@@ -110,6 +110,34 @@ public partial class DetailWindow : Window
         Action<int> liveHook = id => { if (id == game.Id) Dispatcher.BeginInvoke(new Action(() => { try { RefreshPlay(); var t2 = main.PlayTimeText(game); if (t2 != null) { var mt = MetaText.Text; var ix = mt.IndexOf("   ·   ⏱ Temps de jeu : "); MetaText.Text = (ix >= 0 ? mt.Substring(0, ix) : mt) + "   ·   ⏱ Temps de jeu : " + t2; } } catch { } })); };
         MainWindow.LiveTimeChanged += liveHook; Closed += (_, _) => MainWindow.LiveTimeChanged -= liveHook;          // le temps total se met à jour dès qu'une partie se termine (ou toutes les 30 s pendant la partie)
         InfoRows.Children.Insert(0, ptBox);
+        // bloc « JOUEURS EN CE MOMENT » : nombre de joueurs connectés sur Steam, comme sur la page Steam du jeu (rafraîchi toutes les minutes)
+        var plBig = new TextBlock { FontSize = 26, FontWeight = FontWeights.Bold, Foreground = (Brush)FindResource("TextBrush") };
+        var plBox = new StackPanel { Margin = new Thickness(0, 0, 0, 12), Visibility = Visibility.Collapsed };
+        plBox.Children.Add(new TextBlock { Text = "👥  JOUEURS EN CE MOMENT", FontSize = 11, FontWeight = FontWeights.Bold, Foreground = (Brush)FindResource("MutedBrush") });
+        plBox.Children.Add(plBig);
+        plBox.Children.Add(new TextBlock { Text = "connectés sur Steam", FontSize = 12, Foreground = (Brush)FindResource("MutedBrush"), Margin = new Thickness(0, 2, 0, 0) });
+        InfoRows.Children.Insert(1, plBox);
+        int plApp = 0; bool plLooked = false;
+        async void RefreshPlayers()
+        {
+            try
+            {
+                if (!plLooked)
+                {
+                    plLooked = true;
+                    plApp = game.SteamLaunchId > 0 ? game.SteamLaunchId : game.SteamApp;
+                    if (plApp == 0 && game.Id > 0 && main.Igdb.HasIgdb) plApp = await main.Igdb.SteamAppIdAsync(game.Id) ?? 0;
+                }
+                if (plApp <= 0) return;
+                var cnt = await SteamPlayers.NowAsync(plApp);
+                if (!IsLoaded) return;
+                if (cnt is int cn) { plBig.Text = SteamPlayers.Format(cn); plBox.Visibility = Visibility.Visible; }
+            }
+            catch { }
+        }
+        RefreshPlayers();
+        var plTimer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(60) };
+        plTimer.Tick += (_, _) => RefreshPlayers(); plTimer.Start(); Closed += (_, _) => plTimer.Stop();
         InfoRows.Children.Add(devHost);          // Développeur / Éditeur (cliquables) : remplis par RefreshDevRows
         RefreshDevRows();
         Row("Sortie", Fr.Date(game.Released));

@@ -238,9 +238,7 @@
                      TextChanged="LibSearch_TextChanged"/>
             <ComboBox x:Name="LibSortBox" SelectionChanged="LibSort_Changed" MinWidth="160"/>
             <Button x:Name="AzBtn" Content="A → Z" Margin="6,0,0,0" ToolTip="Inverser l'ordre alphabétique" Click="AzToggle_Click"/>
-            <Button Content="⚙  Mes filtres" Margin="8,0,0,0" Click="FilterToggle_Click"/>
-            <ComboBox x:Name="LibInstall" Margin="8,0,0,0" MinWidth="150" ToolTip="Afficher les jeux installés ou non installés" SelectionChanged="FilterCtl_Changed"/>
-            <ComboBox x:Name="LibMulti" Margin="8,0,0,0" MinWidth="170" ToolTip="Jeux jouables à plusieurs (multijoueur, coop, écran partagé) ou en solo" SelectionChanged="FilterCtl_Changed"/>
+            <Button x:Name="FiltBtn" Content="⚙  Filtres" Margin="8,0,0,0" Click="FilterToggle_Click"/>
             <Button Content="➕  Ajouter un jeu" Margin="8,0,0,0" Style="{StaticResource AccentButton}" Click="AddGame_Click"/>
           </StackPanel>
           <StackPanel Grid.Row="2">
@@ -258,49 +256,41 @@
             <WrapPanel x:Name="LibCols" Margin="16,0,16,2"/>
             <WrapPanel x:Name="LetterBar" Margin="16,2,16,6"/>
           </StackPanel>
-          <Border x:Name="FilterPanel" Grid.Row="3" Visibility="Collapsed" Background="{StaticResource PanelBrush}"
-                  CornerRadius="8" Margin="16,0,16,8" Padding="14,10,14,4">
-            <WrapPanel>
-              <StackPanel Margin="0,0,16,8">
-                <TextBlock Text="Genre" Style="{StaticResource Hint}" Margin="0,0,0,3"/>
-                <ComboBox x:Name="FGenre" Margin="0" MinWidth="170" SelectionChanged="FilterCtl_Changed"/>
+          <WrapPanel x:Name="SavedChips" Grid.Row="4" Margin="16,0,16,2" Visibility="Collapsed"/>
+                    <Grid Grid.Row="5">
+          <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+          <Border x:Name="FilterPanel" Grid.Column="1" Visibility="Collapsed" Width="310" Background="{StaticResource PanelBrush}"
+                  CornerRadius="8" Margin="0,0,16,8" Padding="14,10,8,10">
+            <DockPanel>
+              <StackPanel DockPanel.Dock="Bottom" Margin="0,8,6,0">
+                <Button Content="💾  Enregistrer ce filtre" Style="{StaticResource AccentButton}" Click="FilterSave_Click"/>
+                <Button Content="Réinitialiser" Margin="0,6,0,0" Click="FilterReset_Click"/>
               </StackPanel>
-              <StackPanel Margin="0,0,16,8">
-                <TextBlock Text="Plateforme" Style="{StaticResource Hint}" Margin="0,0,0,3"/>
-                <ComboBox x:Name="FPlat" Margin="0" MinWidth="170" SelectionChanged="FilterCtl_Changed"/>
-              </StackPanel>
-              <StackPanel Margin="0,0,16,8">
-                <TextBlock Text="Année de sortie (de – à)" Style="{StaticResource Hint}" Margin="0,0,0,3"/>
-                <StackPanel Orientation="Horizontal">
-                  <TextBox x:Name="FYearFrom" Width="70" Height="34" TextChanged="FilterText_Changed"/>
+              <StackPanel x:Name="FHold" DockPanel.Dock="Top" Visibility="Collapsed">
+                <ComboBox x:Name="FPlat" SelectionChanged="FilterCtl_Changed"/>
+                <StackPanel x:Name="FBoxYear" Orientation="Horizontal">
+                  <TextBox x:Name="FYearFrom" Width="80" Height="34" TextChanged="FilterText_Changed"/>
                   <TextBlock Text=" – " Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center"/>
-                  <TextBox x:Name="FYearTo" Width="70" Height="34" TextChanged="FilterText_Changed"/>
+                  <TextBox x:Name="FYearTo" Width="80" Height="34" TextChanged="FilterText_Changed"/>
+                </StackPanel>
+                <StackPanel x:Name="FBoxNotes">
+                  <TextBlock Text="Ma note" Style="{StaticResource Hint}" Margin="0,0,0,3"/>
+                  <ComboBox x:Name="FMine" Margin="0,0,0,8" SelectionChanged="FilterCtl_Changed"/>
+                  <TextBlock Text="Note" Style="{StaticResource Hint}" Margin="0,0,0,3"/>
+                  <ComboBox x:Name="FRawg" Margin="0" SelectionChanged="FilterCtl_Changed"/>
+                </StackPanel>
+                <StackPanel x:Name="FBoxRank">
+                  <TextBlock Text="🏆 Classement" Style="{StaticResource Hint}" Margin="0,0,0,3"/>
+                  <ComboBox x:Name="FRankBy" Margin="0,0,0,8" SelectionChanged="FilterCtl_Changed"/>
+                  <TextBlock Text="Afficher" Style="{StaticResource Hint}" Margin="0,0,0,3"/>
+                  <ComboBox x:Name="FTop" Margin="0" SelectionChanged="FilterCtl_Changed"/>
                 </StackPanel>
               </StackPanel>
-              <StackPanel Margin="0,0,16,8">
-                <TextBlock Text="Ma note" Style="{StaticResource Hint}" Margin="0,0,0,3"/>
-                <ComboBox x:Name="FMine" Margin="0" MinWidth="150" SelectionChanged="FilterCtl_Changed"/>
-              </StackPanel>
-              <StackPanel Margin="0,0,16,8">
-                <TextBlock Text="Note" Style="{StaticResource Hint}" Margin="0,0,0,3"/>
-                <ComboBox x:Name="FRawg" Margin="0" MinWidth="150" SelectionChanged="FilterCtl_Changed"/>
-              </StackPanel>
-              <StackPanel Margin="0,0,16,8">
-                <TextBlock Text="🏆 Classement" Style="{StaticResource Hint}" Margin="0,0,0,3"/>
-                <ComboBox x:Name="FRankBy" Margin="0" MinWidth="150" SelectionChanged="FilterCtl_Changed"/>
-              </StackPanel>
-              <StackPanel Margin="0,0,16,8">
-                <TextBlock Text="Afficher" Style="{StaticResource Hint}" Margin="0,0,0,3"/>
-                <ComboBox x:Name="FTop" Margin="0" MinWidth="120" SelectionChanged="FilterCtl_Changed"/>
-              </StackPanel>
-              <StackPanel Orientation="Horizontal" VerticalAlignment="Bottom" Margin="0,0,16,8">
-                <Button Content="💾  Enregistrer ce filtre" Style="{StaticResource AccentButton}" Click="FilterSave_Click"/>
-                <Button Content="Réinitialiser" Margin="8,0,0,0" Click="FilterReset_Click"/>
-              </StackPanel>
-            </WrapPanel>
+              <TextBlock DockPanel.Dock="Top" Text="FILTRES" FontSize="13" FontWeight="Bold" Foreground="{StaticResource TextBrush}" Margin="0,0,0,6"/>
+              <ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel x:Name="FilterSide" Margin="0,0,8,0"/></ScrollViewer>
+            </DockPanel>
           </Border>
-          <WrapPanel x:Name="SavedChips" Grid.Row="4" Margin="16,0,16,2" Visibility="Collapsed"/>
-          <ScrollViewer Grid.Row="5" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" ScrollChanged="Bib_Scroll">
+          <ScrollViewer Grid.Column="0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" ScrollChanged="Bib_Scroll">
             <ItemsControl x:Name="BibItems" ItemTemplate="{StaticResource GameCard}">
               <ItemsControl.ItemsPanel>
                 <ItemsPanelTemplate>
@@ -309,8 +299,9 @@
               </ItemsControl.ItemsPanel>
             </ItemsControl>
           </ScrollViewer>
-          <TextBlock x:Name="BibEmpty" Grid.Row="5" Visibility="Collapsed" Foreground="{StaticResource MutedBrush}"
+          <TextBlock x:Name="BibEmpty" Grid.Column="0" Visibility="Collapsed" Foreground="{StaticResource MutedBrush}"
                      FontSize="15" HorizontalAlignment="Center" VerticalAlignment="Center" TextAlignment="Center"/>
+          </Grid>
         </Grid>
 
         <!-- Consoles -->

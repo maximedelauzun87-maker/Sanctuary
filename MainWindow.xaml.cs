@@ -113,12 +113,9 @@ public partial class MainWindow : Window
         Fill(SortBox, SortList.Select(x => x.Label));
         Fill(LibSortBox, LibSortList);
         Fill(ColSortBox, ColSortList);
-        Fill(FGenre, new[] { "Tous les genres" });
         Fill(FPlat, new[] { "Toutes plateformes" });
         Fill(FRankBy, new[] { "Aucun", "Selon ma note", "Selon la note publique" });
         Fill(FTop, TopLabels);
-        Fill(LibInstall, new[] { "Installés ou non", "Installés", "Non installés" });
-        Fill(LibMulti, new[] { "Solo ou à plusieurs", "Jouable à plusieurs", "Solo uniquement" });
         Fill(FMine, new[] { "Toutes", "★ 1 et +", "★ 2 et +", "★ 3 et +", "★ 4 et +", "★ 5" });
         Fill(FRawg, new[] { "Toutes", "3,0 et +", "3,5 et +", "4,0 et +", "4,5 et +" });
         BuildSavedChips();
@@ -1036,37 +1033,29 @@ public partial class MainWindow : Window
     FilterSpec CurrentFilter()
     {
         var f = new FilterSpec { Status = libFilter is "all" or "hidden" ? null : libFilter };   // "col" = hors liste de souhaits
-        if (FGenre.SelectedIndex > 0 && FGenre.SelectedItem is string gl)
-            f.Genre = genreMap.TryGetValue(gl, out var en) ? en : gl;
+        if (fGenres.Count > 0) f.Genres = fGenres.ToList();
+        f.ModeMask = fModes; f.PlayerMask = fBuckets; f.InstallMask = fInst;
         if (FPlat.SelectedIndex > 0) f.Platform = FPlat.SelectedItem as string;
         var selIds = LibSelectionIds();
         if (selIds != null) f.Extra = g => selIds.Contains(g.Id);
         if (int.TryParse(FYearFrom.Text.Trim(), out var y1)) f.YearFrom = y1;
         if (int.TryParse(FYearTo.Text.Trim(), out var y2)) f.YearTo = y2;
         f.MinMine = Math.Max(0, FMine.SelectedIndex);
-        f.Install = Math.Max(0, LibInstall.SelectedIndex);
-        f.Multi = Math.Max(0, LibMulti.SelectedIndex);
         f.RankBy = Math.Max(0, FRankBy.SelectedIndex);
         f.TopN = TopSteps[Math.Clamp(FTop.SelectedIndex, 0, TopSteps.Length - 1)];
         f.MinRawg = RawgSteps[Math.Clamp(FRawg.SelectedIndex, 0, RawgSteps.Length - 1)];
+        UpdateFilterBadge();
         return f;
     }
 
     /// <summary>Les listes de genres et de plateformes se construisent à partir des jeux de la bibliothèque.</summary>
     void RefreshFilterOptions(List<Game> all)
     {
+        UpdateFilterSide(all);
         var prev = suppress;
         suppress = true;
         try
         {
-            var keepGenre = FGenre.SelectedIndex > 0 ? FGenre.SelectedItem as string : null;
-            genreMap.Clear();
-            foreach (var g in all.SelectMany(x => x.Genres).Distinct()) genreMap[Fr.Genre(g)] = g;
-            var genres = new List<string> { "Tous les genres" };
-            genres.AddRange(genreMap.Keys.OrderBy(x => x, StringComparer.CurrentCultureIgnoreCase));
-            FGenre.ItemsSource = genres;
-            FGenre.SelectedIndex = keepGenre == null ? 0 : Math.Max(0, genres.IndexOf(keepGenre));
-
             var keepPlat = FPlat.SelectedIndex > 0 ? FPlat.SelectedItem as string : null;
             var plats = new List<string> { "Toutes plateformes" };
             colIdsCache.Clear();
@@ -1111,8 +1100,8 @@ public partial class MainWindow : Window
         try
         {
             libFilter = "col";
-            FGenre.SelectedIndex = 0; FPlat.SelectedIndex = 0; libBrand = ""; libKind = ""; libStore = ""; libGroup = "any";
-            FMine.SelectedIndex = 0; FRawg.SelectedIndex = 0; LibInstall.SelectedIndex = 0; LibMulti.SelectedIndex = 0;
+            fGenres.Clear(); fModes = 0; fBuckets = 0; fInst = 0; SyncFilterChecks(); FPlat.SelectedIndex = 0; libBrand = ""; libKind = ""; libStore = ""; libGroup = "any";
+            FMine.SelectedIndex = 0; FRawg.SelectedIndex = 0;
             FRankBy.SelectedIndex = 0; FTop.SelectedIndex = 0;
             FYearFrom.Text = ""; FYearTo.Text = "";
         }
@@ -1168,13 +1157,15 @@ public partial class MainWindow : Window
         try
         {
             libFilter = string.IsNullOrEmpty(s.Status) ? "all" : s.Status;
-            SelectItem(FGenre, string.IsNullOrEmpty(s.Genre) ? null : Fr.Genre(s.Genre));
+            fGenres.Clear();
+            if (s.Genres != null) foreach (var sg in s.Genres) fGenres.Add(sg);
+            if (!string.IsNullOrEmpty(s.Genre)) fGenres.Add(s.Genre);
+            fModes = s.ModeMask; fBuckets = s.PlayerMask; fInst = s.InstallMask;
+            SyncFilterChecks();
             SelectItem(FPlat, s.Platform);
             FYearFrom.Text = s.YearFrom?.ToString() ?? "";
             FYearTo.Text = s.YearTo?.ToString() ?? "";
             FMine.SelectedIndex = Math.Clamp(s.MinMine, 0, 5);
-            LibInstall.SelectedIndex = Math.Clamp(s.Install, 0, 2);
-            LibMulti.SelectedIndex = Math.Clamp(s.Multi, 0, 2);
             FRankBy.SelectedIndex = Math.Clamp(s.RankBy, 0, 2);
             FTop.SelectedIndex = Math.Max(0, Array.IndexOf(TopSteps, s.TopN));
             FRawg.SelectedIndex = Math.Max(0, Array.IndexOf(RawgSteps, s.MinRawg));

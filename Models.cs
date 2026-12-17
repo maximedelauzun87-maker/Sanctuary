@@ -76,6 +76,8 @@ public class Game : INotifyPropertyChanged
     [JsonPropertyName("pub_checked")] public bool PubChecked { get; set; }     // éditeur déjà cherché
     [JsonPropertyName("modes_bits")] public int ModesBits { get; set; }          // modes de jeu IGDB : un bit par numéro (1 solo, 2 multijoueur, 3 coopération, 4 écran partagé, 5 MMO, 6 battle royale)
     [JsonPropertyName("modes_checked")] public bool ModesChecked { get; set; }   // modes de jeu déjà cherchés
+    [JsonPropertyName("players_max")] public int PlayersMax { get; set; }        // nombre maximum de joueurs (IGDB : local, en ligne, coopération) ; 0 = inconnu
+    [JsonPropertyName("players_checked")] public bool PlayersChecked { get; set; }   // nombre de joueurs déjà cherché
     [JsonPropertyName("publishers")] public string Publishers { get; set; }     // éditeur(s), séparés par des virgules
     [JsonPropertyName("developers")] public string Developers { get; set; }     // développeur(s), séparés par des virgules : permet de chercher un jeu par studio
 
@@ -364,8 +366,10 @@ public class FilterSpec
     [JsonPropertyName("year_to")] public int? YearTo { get; set; }
     [JsonPropertyName("min_rawg")] public double MinRawg { get; set; }
     [JsonPropertyName("min_mine")] public int MinMine { get; set; }
-    [JsonPropertyName("multi")] public int Multi { get; set; }           // 0 = tous, 1 = jouables à plusieurs, 2 = solo uniquement
-    [JsonPropertyName("install")] public int Install { get; set; }       // 0 = tous, 1 = installés, 2 = non installés
+    [JsonPropertyName("genres")] public List<string> Genres { get; set; }      // genres cochés (au moins un)
+    [JsonPropertyName("mode_mask")] public int ModeMask { get; set; }          // modes de jeu cochés : bits IGDB (2 solo, 4 multijoueur, 8 coopération, 16 écran partagé, 32 MMO, 64 battle royale)
+    [JsonPropertyName("player_mask")] public int PlayerMask { get; set; }      // nombre de joueurs coché : 1 = 1 joueur, 2 = 2 joueurs, 4 = 3 à 4, 8 = plus de 4
+    [JsonPropertyName("install_mask")] public int InstallMask { get; set; }    // 1 = installés, 2 = non installés
     [JsonPropertyName("rank_by")] public int RankBy { get; set; }     // 0 = aucun, 1 = ma note, 2 = note IGDB
     [JsonPropertyName("top_n")] public int TopN { get; set; }         // 0 = tous
 
@@ -375,6 +379,15 @@ public class FilterSpec
     [JsonIgnore] public static Func<string, HashSet<int>> PlatformResolver { get; set; }
     [JsonIgnore] public Func<Game, bool> Extra { get; set; }   // filtre supplémentaire (boutique PC choisie)
     [JsonIgnore] public string Brand { get; set; }      // marque (PlayStation, Xbox, Nintendo, PC, Rétro) — vignettes de la bibliothèque
+
+    /// <summary>Tranche du nombre maximum de joueurs : 1 = un joueur, 2 = deux, 4 = trois ou quatre, 8 = plus de quatre, 0 = inconnu.</summary>
+    public static int BucketOf(Game g)
+    {
+        int mx = g.PlayersMax;
+        if (mx <= 0 && g.ModesChecked && g.ModesBits != 0 && (g.ModesBits & 124) == 0) mx = 1;          // solo seul : 1 joueur
+        return mx <= 0 ? 0 : mx == 1 ? 1 : mx == 2 ? 2 : mx <= 4 ? 4 : 8;
+    }
+    public static bool IsInstalled(Game g) => g.LaunchVisibility == Visibility.Visible;
 
     public bool Matches(Game g)
     {
@@ -394,10 +407,10 @@ public class FilterSpec
         if (YearTo.HasValue && (year == 0 || year > YearTo.Value)) return false;
         if (MinRawg > 0 && g.Rating.GetValueOrDefault() < MinRawg) return false;
         if (MinMine > 0 && g.MyRating < MinMine) return false;
-        if (Multi == 1 && (g.ModesBits & 124) == 0) return false;          // 124 = bits 2 à 6 : multijoueur, coop, écran partagé, MMO, battle royale
-        if (Multi == 2 && !(g.ModesChecked && g.ModesBits != 0 && (g.ModesBits & 124) == 0)) return false;
-        if (Install == 1 && g.LaunchVisibility != Visibility.Visible) return false;
-        if (Install == 2 && !g.NotInstalled) return false;
+        if (Genres != null && Genres.Count > 0 && !g.Genres.Any(x => Genres.Contains(x))) return false;
+        if (ModeMask != 0 && (g.ModesBits & ModeMask) == 0) return false;
+        if (PlayerMask != 0 && (BucketOf(g) & PlayerMask) == 0) return false;
+        if (InstallMask != 0 && !((InstallMask & 1) != 0 && IsInstalled(g) || (InstallMask & 2) != 0 && g.NotInstalled)) return false;
         return true;
     }
 }

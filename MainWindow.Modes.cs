@@ -9,7 +9,7 @@ public partial class MainWindow
         {
             if (!igdb.HasIgdb) return;
             List<Game> todo;
-            lock (lib.Lock) todo = lib.Games.Values.Where(g => !g.ModesChecked && g.Id >= IgdbClient.IgdbBase).ToList();
+            lock (lib.Lock) todo = lib.Games.Values.Where(g => !(g.ModesChecked && g.PlayersChecked) && g.Id >= IgdbClient.IgdbBase).ToList();
             int done = 0, fails = 0;
             for (int i = 0; i < todo.Count; i += 100)
             {
@@ -19,15 +19,19 @@ public partial class MainWindow
                     var js = await igdb.ModesOfAsync(batch.Select(g => g.Id - IgdbClient.IgdbBase));
                     foreach (var g in batch)
                     {
-                        g.ModesChecked = true;
-                        if (js.TryGetValue(g.Id - IgdbClient.IgdbBase, out var bits) && bits != 0) { g.ModesBits = bits; done++; }
+                        g.ModesChecked = true; g.PlayersChecked = true;
+                        if (js.TryGetValue(g.Id - IgdbClient.IgdbBase, out var md))
+                        {
+                            if (md.Bits != 0) { g.ModesBits = md.Bits; done++; }
+                            if (md.Max > 0) g.PlayersMax = md.Max;
+                        }
                     }
                     fails = 0; lib.Save();
                 }
                 catch { if (++fails >= 3) break; await Task.Delay(8000); i -= 100; }
                 await Task.Delay(3000);
             }
-            if (todo.Count > 0) LogAdd($"Modes de jeu : {done} jeu(x) renseigné(s) pour le filtre « à plusieurs ».");
+            if (todo.Count > 0) LogAdd($"Modes de jeu : {done} jeu(x) renseigné(s) pour les filtres « à plusieurs » et « nombre de joueurs ».");
         }
         catch (Exception ex) { LogAdd("Modes de jeu : " + ex.Message); }
     }
