@@ -77,6 +77,7 @@ public class Game : INotifyPropertyChanged
     [JsonPropertyName("modes_bits")] public int ModesBits { get; set; }          // modes de jeu IGDB : un bit par numéro (1 solo, 2 multijoueur, 3 coopération, 4 écran partagé, 5 MMO, 6 battle royale)
     [JsonPropertyName("modes_checked")] public bool ModesChecked { get; set; }   // modes de jeu déjà cherchés
     [JsonPropertyName("players_max")] public int PlayersMax { get; set; }        // nombre maximum de joueurs (IGDB : local, en ligne, coopération) ; 0 = inconnu
+    [JsonPropertyName("modes_steam")] public bool ModesSteamChecked { get; set; }    // modes de jeu déjà cherchés sur la page Steam du jeu (quand IGDB n'en donne pas)
     [JsonPropertyName("players_checked")] public bool PlayersChecked { get; set; }   // nombre de joueurs déjà cherché
     [JsonPropertyName("publishers")] public string Publishers { get; set; }     // éditeur(s), séparés par des virgules
     [JsonPropertyName("developers")] public string Developers { get; set; }     // développeur(s), séparés par des virgules : permet de chercher un jeu par studio

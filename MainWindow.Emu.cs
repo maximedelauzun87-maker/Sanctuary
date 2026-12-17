@@ -132,6 +132,7 @@ public partial class MainWindow
             return null;
         }
         if (def.Exes.Length > 0 && def.Exes[0] == "retroarch.exe") { var exeTune = exe; try { Task.Run(() => RetroTuneAsync(exeTune)).Wait(); } catch { } }          // réglages graphiques / notifications, une fois par version (même si RetroArch est déjà installé)
+        if (def.Exes.Length > 0 && def.Exes[0] == "retroarch.exe" && !AnyXPad()) SetStatus("🎮 Aucune manette détectée : allume-la avant de lancer le jeu (RetroArch ne reconnaît pas toujours une manette allumée en cours de partie).");
         if (def.Exes.Length > 0 && def.Exes[0] == "retroarch.exe" && !File.Exists(Path.Combine(Path.GetDirectoryName(exe), "cores", RetroCoreOf(entry.Console) + "_libretro.dll")))
         {
             SetStatus("⬇ Cœur RetroArch : téléchargement avant le lancement…");          // RetroArch n'embarque aucun cœur : il est téléchargé une fois

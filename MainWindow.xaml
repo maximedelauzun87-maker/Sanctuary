@@ -236,7 +236,6 @@
           <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="16,8,16,4">
             <TextBox x:Name="LibSearch" Width="260" ToolTip="Rechercher dans ma bibliothèque"
                      TextChanged="LibSearch_TextChanged"/>
-            <ComboBox x:Name="LibSortBox" SelectionChanged="LibSort_Changed" MinWidth="160"/>
             <Button x:Name="AzBtn" Content="A → Z" Margin="6,0,0,0" ToolTip="Inverser l'ordre alphabétique" Click="AzToggle_Click"/>
             <Button x:Name="FiltBtn" Content="⚙  Filtres" Margin="8,0,0,0" Click="FilterToggle_Click"/>
             <Button Content="➕  Ajouter un jeu" Margin="8,0,0,0" Style="{StaticResource AccentButton}" Click="AddGame_Click"/>
@@ -268,6 +267,8 @@
               </StackPanel>
               <StackPanel x:Name="FHold" DockPanel.Dock="Top" Visibility="Collapsed">
                 <ComboBox x:Name="FPlat" SelectionChanged="FilterCtl_Changed"/>
+                <ComboBox x:Name="FRawg" Visibility="Collapsed" SelectionChanged="FilterCtl_Changed"/>
+                <StackPanel x:Name="FBoxSort"><ComboBox x:Name="LibSortBox" SelectionChanged="LibSort_Changed" MinWidth="160"/></StackPanel>
                 <StackPanel x:Name="FBoxYear" Orientation="Horizontal">
                   <TextBox x:Name="FYearFrom" Width="80" Height="34" TextChanged="FilterText_Changed"/>
                   <TextBlock Text=" – " Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center"/>
@@ -275,9 +276,7 @@
                 </StackPanel>
                 <StackPanel x:Name="FBoxNotes">
                   <TextBlock Text="Ma note" Style="{StaticResource Hint}" Margin="0,0,0,3"/>
-                  <ComboBox x:Name="FMine" Margin="0,0,0,8" SelectionChanged="FilterCtl_Changed"/>
-                  <TextBlock Text="Note" Style="{StaticResource Hint}" Margin="0,0,0,3"/>
-                  <ComboBox x:Name="FRawg" Margin="0" SelectionChanged="FilterCtl_Changed"/>
+                  <ComboBox x:Name="FMine" Margin="0" SelectionChanged="FilterCtl_Changed"/>
                 </StackPanel>
                 <StackPanel x:Name="FBoxRank">
                   <TextBlock Text="🏆 Classement" Style="{StaticResource Hint}" Margin="0,0,0,3"/>

@@ -7,7 +7,10 @@ namespace RAWGame;
 /// <summary>RetroArch : réglages graphiques adaptés à la carte graphique et à la mémoire du PC, appliqués une seule fois.</summary>
 public partial class MainWindow
 {
-    const string RetroTuneVersion = "6";
+    const string RetroTuneVersion = "7";
+
+    /// <summary>Une manette Xbox est-elle allumée en ce moment ?</summary>
+    static bool AnyXPad() { for (uint u = 0; u < 4; u++) { try { if (XInputState14(u, out _) == 0) return true; } catch { } } return false; }
 
     static void SetCfgLine(string path, string key, string value)
     {
@@ -56,6 +59,9 @@ public partial class MainWindow
             SetCfgLine(rcfg, "video_smooth", "false");
             SetCfgLine(rcfg, "aspect_ratio_index", "1");          // 16:9
             SetCfgLine(rcfg, "video_scale_integer", "false");
+            SetCfgLine(rcfg, "input_autodetect_enable", "true");          // une manette allumée après le lancement est configurée toute seule
+            SetCfgLine(rcfg, "input_max_users", "2");
+            SetCfgLine(rcfg, "input_player1_joypad_index", "0");
             SetCfgLine(rcfg, "input_joypad_driver", "xinput");          // manettes Xbox reconnues d'office ; la Wiimote et les appareils Bluetooth ne sont plus listés (fin des croix « non configuré »)
             foreach (var nk in new[] { "notification_show_autoconfig", "notification_show_autoconfig_fails", "notification_show_config_override_load", "notification_show_remap_load", "notification_show_set_initial_disk", "notification_show_refresh_rate" }) SetCfgLine(rcfg, nk, "false");          // plus de messages « manette non configurée » (croix rouges) à l'écran
             // le bouton Guide de la manette ouvre l'overlay de Sanctuary : RetroArch ne doit plus ouvrir son propre menu avec la manette (le clavier F1 reste)

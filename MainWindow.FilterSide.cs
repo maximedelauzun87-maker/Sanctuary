@@ -45,6 +45,8 @@ public partial class MainWindow
         int YearOfG(Game g) => (g.Released ?? "").Length >= 4 && int.TryParse(g.Released.Substring(0, 4), out var y) ? y : 0;
         return new List<FGroup>
         {
+            new FGroup { Id = "score", Title = "Note IGDB (comme sur les jaquettes)", Open = false, ByValueDesc = true, Top = 20, Values = g => { int sc = (int)Math.Round(g.Rating.GetValueOrDefault() * 20); return new[] { sc <= 0 ? "none" : sc >= 90 ? "90" : sc >= 80 ? "80" : sc >= 70 ? "70" : sc >= 60 ? "60" : sc >= 50 ? "50" : "0" }; },
+                Fixed = new List<(string, string)> { ("90", "90 et plus"), ("80", "80 à 89"), ("70", "70 à 79"), ("60", "60 à 69"), ("50", "50 à 59"), ("0", "Moins de 50"), ("none", "Sans note") } },
             new FGroup { Id = "genre", Title = "Genres", Open = true, Search = true, Values = g => g.Genres, Label = v => Fr.Genre(v) },
             new FGroup { Id = "mode", Title = "Modes de jeu", Open = true, Values = g => g.ModesBits == 0 ? new[] { "none" } : FilterModeDefs.Where(d => (g.ModesBits & d.Bit) != 0).Select(d => d.Bit.ToString()), Fixed = FilterModeDefs.Select(d => (d.Bit.ToString(), d.Label)).Append(("none", "Non renseigné")).ToList() },
             new FGroup { Id = "players", Title = "Nombre de joueurs", Open = true, Values = g => { return new[] { FilterSpec.BucketOf(g).ToString() }; },
@@ -107,6 +109,7 @@ public partial class MainWindow
         FilterSide.Children.Clear();
         fNote = new TextBlock { FontSize = 12, Foreground = Res("MutedBrush"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 6), Visibility = Visibility.Collapsed };
         FilterSide.Children.Add(fNote);
+        FHold.Children.Remove(FBoxSort); FilterSide.Children.Add(FilterSection("Trier par", FBoxSort, false));
         foreach (var gr in fGroups)
         {
             var group = gr;
@@ -124,7 +127,7 @@ public partial class MainWindow
             FilterSide.Children.Add(FilterSection(group.Title, outer, group.Open));
             if (group.Id == "decade") { FHold.Children.Remove(FBoxYear); FilterSide.Children.Add(FilterSection("Année de sortie (de – à)", FBoxYear, false)); }
         }
-        FHold.Children.Remove(FBoxNotes); FilterSide.Children.Add(FilterSection("Notes", FBoxNotes, false));
+        FHold.Children.Remove(FBoxNotes); FilterSide.Children.Add(FilterSection("Ma note", FBoxNotes, false));
         FHold.Children.Remove(FBoxRank); FilterSide.Children.Add(FilterSection("Classement", FBoxRank, false));
     }
 
