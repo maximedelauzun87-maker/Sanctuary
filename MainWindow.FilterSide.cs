@@ -8,27 +8,75 @@ namespace RAWGame;
 /// <summary>Panneau de filtres à la manière de Steam : sections repliables avec cases à cocher et nombre de jeux, à droite de la bibliothèque. Dans une section les choix s'additionnent (OU), entre sections ils se combinent (ET).</summary>
 public partial class MainWindow
 {
-    readonly HashSet<string> fGenres = new();
-    int fModes, fBuckets, fInst;
-    bool fGenresAll, fSideBuilt;
-    string fGenreSig = "";
-    StackPanel fGenreBody;
+    /// <summary>Une section du panneau : comment trouver les valeurs d'un jeu (genres, studios…) et comment les afficher.</summary>
+    class FGroup
+    {
+        public string Id, Title;
+        public Func<Game, IEnumerable<string>> Values;
+        public Func<string, string> Label = v => v;
+        public List<(string V, string L)> Fixed;          // liste fixe (sinon la liste vient des jeux de la bibliothèque)
+        public int Top = 8;
+        public bool Search, Open, ByValueDesc, ShowAll;
+        public string Query = "", Sig = "";
+        public StackPanel Body;
+    }
+
+    readonly Dictionary<string, HashSet<string>> fSel = new();
+    List<FGroup> fGroups;
+    List<Game> fLastAll = new();
+    bool fSideBuilt, fTimeBusy;
+    DateTime fTimeAt = DateTime.MinValue;
+    Dictionary<int, int> fTimeBucket = new();
+    readonly Dictionary<int, List<string>> fPlatMap = new();
+    string fPlatMapSig = "";
     readonly Dictionary<string, TextBlock> fCounts = new();
     readonly Dictionary<string, CheckBox> fChecks = new();
 
     static readonly (string Label, int Bit)[] FilterModeDefs = { ("Solo", 2), ("Multijoueur", 4), ("Coopération", 8), ("Écran partagé", 16), ("Massivement multijoueur", 32), ("Battle royale", 64) };
-    static readonly (string Label, int Bit)[] FilterBucketDefs = { ("1 joueur", 1), ("2 joueurs", 2), ("3 à 4 joueurs", 4), ("Plus de 4 joueurs", 8) };
-    static readonly (string Label, int Bit)[] FilterInstDefs = { ("Installés", 1), ("Non installés", 2) };
 
-    CheckBox FilterCheck(string key, string label, bool isOn, Action<bool> set)
+    HashSet<string> SelOf(string id) { if (!fSel.TryGetValue(id, out var s)) fSel[id] = s = new HashSet<string>(); return s; }
+
+    static IEnumerable<string> SplitNames(string s) =>
+        (s ?? "").Split(new[] { ',', ';' }, StringSplitOptions.RemoveEmptyEntries).Select(x => x.Trim()).Where(x => x.Length > 1).Distinct();
+
+    List<FGroup> MakeFilterGroups()
     {
+        int YearOfG(Game g) => (g.Released ?? "").Length >= 4 && int.TryParse(g.Released.Substring(0, 4), out var y) ? y : 0;
+        return new List<FGroup>
+        {
+            new FGroup { Id = "status", Title = "Statut", Open = true, Values = g => new[] { g.Status ?? "" }, Fixed = Statuts.All.Where(s => s.Key != "toplay").Select(s => (s.Key, s.Label)).ToList() },
+            new FGroup { Id = "genre", Title = "Genres", Open = true, Search = true, Values = g => g.Genres, Label = v => Fr.Genre(v) },
+            new FGroup { Id = "mode", Title = "Modes de jeu", Open = true, Values = g => FilterModeDefs.Where(d => (g.ModesBits & d.Bit) != 0).Select(d => d.Bit.ToString()), Fixed = FilterModeDefs.Select(d => (d.Bit.ToString(), d.Label)).ToList() },
+            new FGroup { Id = "players", Title = "Nombre de joueurs", Open = true, Values = g => { int b = FilterSpec.BucketOf(g); return b == 0 ? new string[0] : new[] { b.ToString() }; },
+                Fixed = new List<(string, string)> { ("1", "1 joueur"), ("2", "2 joueurs"), ("4", "3 à 4 joueurs"), ("8", "Plus de 4 joueurs") } },
+            new FGroup { Id = "install", Title = "Installation", Open = true, Values = g => FilterSpec.IsInstalled(g) ? new[] { "1" } : g.NotInstalled ? new[] { "2" } : new string[0],
+                Fixed = new List<(string, string)> { ("1", "Installés"), ("2", "Non installés") } },
+            new FGroup { Id = "platform", Title = "Plateformes", Open = false, Values = g => fPlatMap.TryGetValue(g.Id, out var l) ? l : new List<string>() },
+            new FGroup { Id = "time", Title = "Temps de jeu", Open = false, Values = g => fTimeBucket.TryGetValue(g.Id, out var b) ? new[] { b.ToString() } : new string[0],
+                Fixed = new List<(string, string)> { ("0", "Jamais joué"), ("1", "Moins d'1 heure"), ("2", "1 à 10 heures"), ("3", "10 à 50 heures"), ("4", "Plus de 50 heures") } },
+            new FGroup { Id = "decade", Title = "Décennie de sortie", Open = false, Top = 12, ByValueDesc = true, Values = g => { int y = YearOfG(g); return y > 0 ? new[] { (y / 10 * 10).ToString() } : new string[0]; }, Label = v => "Années " + v },
+            new FGroup { Id = "dev", Title = "Développeurs", Open = false, Search = true, Values = g => SplitNames(g.Developers) },
+            new FGroup { Id = "pub", Title = "Éditeurs", Open = false, Search = true, Values = g => SplitNames(g.Publishers) },
+            new FGroup { Id = "added", Title = "Ajouté récemment", Open = false, Values = g =>
+                {
+                    if (g.Added <= 0) return new string[0];
+                    double d = (Fr.Now - g.Added) / 86400.0; var l = new List<string>();
+                    if (d <= 7) l.Add("7"); if (d <= 30) l.Add("30"); if (d <= 365) l.Add("365");
+                    return l;
+                }, Fixed = new List<(string, string)> { ("7", "Cette semaine"), ("30", "Ce mois-ci"), ("365", "Cette année") } },
+        };
+    }
+
+    CheckBox FilterCheck(string groupId, string val, string label, Action<bool> set)
+    {
+        string key = groupId + ":" + val;
         var row = new Grid();
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        row.Children.Add(new TextBlock { Text = label, FontSize = 13, Foreground = Res("TextBrush"), TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center });
+        row.Children.Add(new TextBlock { Text = label, FontSize = 13, Foreground = Res("TextBrush"), TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center, ToolTip = label });
         var ct = new TextBlock { FontSize = 12, Foreground = Res("MutedBrush"), Margin = new Thickness(10, 0, 4, 0), VerticalAlignment = VerticalAlignment.Center };
         Grid.SetColumn(ct, 1); row.Children.Add(ct);
-        var cb = new CheckBox { Content = row, IsChecked = isOn, Margin = new Thickness(0, 3, 0, 3), HorizontalContentAlignment = HorizontalAlignment.Stretch };
+        var cb = new CheckBox { Content = row, IsChecked = SelOf(groupId).Contains(val), Margin = new Thickness(0, 3, 0, 3), HorizontalContentAlignment = HorizontalAlignment.Stretch };
         cb.Checked += (s1, e1) => { if (suppress) return; set(true); if (ready) RefreshLibrary(); };
         cb.Unchecked += (s2, e2) => { if (suppress) return; set(false); if (ready) RefreshLibrary(); };
         fChecks[key] = cb; fCounts[key] = ct;
@@ -45,74 +93,109 @@ public partial class MainWindow
         Grid.SetColumn(chev, 1); head.Children.Add(chev);
         var holder = new StackPanel { Visibility = open ? Visibility.Visible : Visibility.Collapsed, Margin = new Thickness(0, 2, 0, 4) };
         holder.Children.Add(body);
-        head.MouseLeftButtonUp += (s3, e3) => { bool v = holder.Visibility != Visibility.Visible; holder.Visibility = v ? Visibility.Visible : Visibility.Collapsed; chev.Text = v ? "▾" : "▸"; };
+        head.MouseLeftButtonUp += (s3, e3) => { bool v = holder.Visibility != Visibility.Visible; holder.Visibility = v ? Visibility.Visible : Visibility.Collapsed; chev.Text = v ? "▾" : "▸"; if (v) RefreshFilterTimes(); };
         var box = new StackPanel();
         box.Children.Add(head); box.Children.Add(holder);
         return new Border { Child = box, Padding = new Thickness(0, 8, 0, 8), BorderBrush = Res("CardBrush"), BorderThickness = new Thickness(0, 0, 0, 1) };
-    }
-
-    static StackPanel FilterLabeled(string label, UIElement ctl)
-    {
-        var p = new StackPanel { Margin = new Thickness(0, 0, 0, 6) };
-        p.Children.Add(new TextBlock { Text = label, FontSize = 12, Foreground = Brushes.Gray, Margin = new Thickness(0, 0, 0, 3) });
-        p.Children.Add(ctl);
-        return p;
     }
 
     void EnsureFilterSide()
     {
         if (fSideBuilt) return;
         fSideBuilt = true;
+        fGroups = MakeFilterGroups();
+        FilterSpec.ValuesOf = (id, g) => { var gr = fGroups.FirstOrDefault(x => x.Id == id); return gr == null ? new string[0] : gr.Values(g); };
         FilterSide.Children.Clear();
-        fGenreBody = new StackPanel();
-        FilterSide.Children.Add(FilterSection("Genres", fGenreBody, true));
-        var modes = new StackPanel();
-        foreach (var d in FilterModeDefs) { int bit = d.Bit; modes.Children.Add(FilterCheck("m" + bit, d.Label, (fModes & bit) != 0, on => fModes = on ? fModes | bit : fModes & ~bit)); }
-        FilterSide.Children.Add(FilterSection("Modes de jeu", modes, true));
-        var buckets = new StackPanel();
-        foreach (var d in FilterBucketDefs) { int bit = d.Bit; buckets.Children.Add(FilterCheck("b" + bit, d.Label, (fBuckets & bit) != 0, on => fBuckets = on ? fBuckets | bit : fBuckets & ~bit)); }
-        FilterSide.Children.Add(FilterSection("Nombre de joueurs", buckets, true));
-        var inst = new StackPanel();
-        foreach (var d in FilterInstDefs) { int bit = d.Bit; inst.Children.Add(FilterCheck("i" + bit, d.Label, (fInst & bit) != 0, on => fInst = on ? fInst | bit : fInst & ~bit)); }
-        FilterSide.Children.Add(FilterSection("Installation", inst, true));
-        FHold.Children.Remove(FBoxYear); FilterSide.Children.Add(FilterSection("Année de sortie", FBoxYear, true));
+        foreach (var gr in fGroups)
+        {
+            var group = gr;
+            group.Body = new StackPanel();
+            var outer = new StackPanel();
+            if (group.Search)
+            {
+                var tb = new TextBox { Height = 30, Margin = new Thickness(0, 0, 0, 6), ToolTip = "Rechercher dans cette liste" };
+                tb.TextChanged += (s5, e5) => { group.Query = tb.Text ?? ""; UpdateFilterGroup(group, fLastAll); };
+                outer.Children.Add(tb);
+            }
+            outer.Children.Add(group.Body);
+            if (group.Fixed != null)
+                foreach (var fx in group.Fixed) { string v = fx.V; group.Body.Children.Add(FilterCheck(group.Id, v, fx.L, on => { if (on) SelOf(group.Id).Add(v); else SelOf(group.Id).Remove(v); })); }
+            FilterSide.Children.Add(FilterSection(group.Title, outer, group.Open));
+            if (group.Id == "decade") { FHold.Children.Remove(FBoxYear); FilterSide.Children.Add(FilterSection("Année de sortie (de – à)", FBoxYear, false)); }
+        }
         FHold.Children.Remove(FBoxNotes); FilterSide.Children.Add(FilterSection("Notes", FBoxNotes, false));
         FHold.Children.Remove(FBoxRank); FilterSide.Children.Add(FilterSection("Classement", FBoxRank, false));
     }
 
-    /// <summary>Construit le panneau la première fois, puis met à jour le nombre de jeux de chaque case (et la liste des genres si elle change).</summary>
+    void UpdateFilterGroup(FGroup gr, List<Game> all)
+    {
+        var counts = new Dictionary<string, int>();
+        foreach (var g in all) foreach (var v in gr.Values(g).Distinct()) counts[v] = counts.GetValueOrDefault(v) + 1;
+        if (gr.Fixed == null)
+        {
+            var sel = SelOf(gr.Id); string q = (gr.Query ?? "").Trim();
+            IEnumerable<KeyValuePair<string, int>> src = counts;
+            if (q != "") src = src.Where(kv => gr.Label(kv.Key).Contains(q, StringComparison.CurrentCultureIgnoreCase));
+            var ordered = (gr.ByValueDesc ? src.OrderByDescending(kv => kv.Key, StringComparer.Ordinal) : src.OrderByDescending(kv => kv.Value).ThenBy(kv => gr.Label(kv.Key), StringComparer.CurrentCultureIgnoreCase)).ToList();
+            int limit = q != "" ? 40 : gr.ShowAll ? 80 : gr.Top;
+            var shown = new List<string>();
+            if (q == "") shown.AddRange(sel.Where(x => !ordered.Take(limit).Any(kv => kv.Key == x)).OrderBy(x => gr.Label(x), StringComparer.CurrentCultureIgnoreCase));          // les choix cochés restent toujours visibles
+            shown.AddRange(ordered.Take(limit).Select(kv => kv.Key));
+            bool more = q == "" && ordered.Count > gr.Top;
+            string sig = string.Join("|", shown) + (more ? (gr.ShowAll ? "+" : "-") : "");
+            if (sig != gr.Sig)
+            {
+                gr.Sig = sig;
+                string pre = gr.Id + ":";
+                foreach (var k in fChecks.Keys.Where(kk => kk.StartsWith(pre)).ToList()) { fChecks.Remove(k); fCounts.Remove(k); }
+                gr.Body.Children.Clear();
+                foreach (var val in shown) { string v = val; gr.Body.Children.Add(FilterCheck(gr.Id, v, gr.Label(v), on => { if (on) SelOf(gr.Id).Add(v); else SelOf(gr.Id).Remove(v); })); }
+                if (more)
+                {
+                    var link = new TextBlock { Text = gr.ShowAll ? "Afficher moins ▴" : $"Afficher plus ({Math.Min(ordered.Count, 80) - gr.Top}) ▾", FontSize = 12, Foreground = Res("AccentBrush"), Cursor = Cursors.Hand, Margin = new Thickness(0, 4, 0, 0) };
+                    link.MouseLeftButtonUp += (s4, e4) => { gr.ShowAll = !gr.ShowAll; UpdateFilterGroup(gr, fLastAll); };
+                    gr.Body.Children.Add(link);
+                }
+            }
+        }
+        foreach (var kv in fCounts.Where(x => x.Key.StartsWith(gr.Id + ":")).ToList())
+            kv.Value.Text = counts.GetValueOrDefault(kv.Key.Substring(gr.Id.Length + 1)).ToString();
+    }
+
+    /// <summary>Construit le panneau la première fois, puis met à jour le nombre de jeux de chaque case et les listes (genres, studios…).</summary>
     void UpdateFilterSide(List<Game> all)
     {
         EnsureFilterSide();
-        var gc = new Dictionary<string, int>();
-        foreach (var g in all) foreach (var ge in g.Genres.Distinct()) gc[ge] = gc.GetValueOrDefault(ge) + 1;
-        var sig = string.Join("|", gc.Keys.OrderBy(x => x)) + (fGenresAll ? "+" : "-");
-        if (sig != fGenreSig)
+        fLastAll = all;
+        foreach (var gr in fGroups) UpdateFilterGroup(gr, all);
+        if (FilterPanel.Visibility == Visibility.Visible || SelOf("time").Count > 0) RefreshFilterTimes();
+    }
+
+    /// <summary>Temps de jeu de chaque jeu rangé par tranche, calculé en tâche de fond (au plus une fois par minute) : la lecture des sources est trop lente pour se faire à chaque affichage.</summary>
+    void RefreshFilterTimes()
+    {
+        if (fTimeBusy || (DateTime.Now - fTimeAt).TotalSeconds < 60) return;
+        fTimeBusy = true;
+        List<Game> gs; lock (lib.Lock) gs = lib.Games.Values.ToList();
+        var tk = Task.Run(() =>
         {
-            fGenreSig = sig;
-            foreach (var k in fChecks.Keys.Where(kk => kk.StartsWith("g:")).ToList()) { fChecks.Remove(k); fCounts.Remove(k); }
-            fGenreBody.Children.Clear();
-            var ordered = gc.OrderByDescending(kv => kv.Value).ThenBy(kv => Fr.Genre(kv.Key), StringComparer.CurrentCultureIgnoreCase).ToList();
-            int shown = 0;
-            foreach (var kv in ordered)
+            var d = new Dictionary<int, int>();
+            foreach (var g in gs)
             {
-                string en = kv.Key; bool sel = fGenres.Contains(en);
-                if (!fGenresAll && shown >= 8 && !sel) continue;
-                shown++;
-                fGenreBody.Children.Add(FilterCheck("g:" + en, Fr.Genre(en), sel, on => { if (on) fGenres.Add(en); else fGenres.Remove(en); }));
+                try { double m = PlayMinutesTotal(g); d[g.Id] = m < 1 ? 0 : m < 60 ? 1 : m < 600 ? 2 : m < 3000 ? 3 : 4; } catch { }
             }
-            if (ordered.Count > 8)
+            try
             {
-                var more = new TextBlock { Text = fGenresAll ? "Afficher moins ▴" : $"Afficher plus ({ordered.Count - 8}) ▾", FontSize = 12, Foreground = Res("AccentBrush"), Cursor = Cursors.Hand, Margin = new Thickness(0, 4, 0, 0) };
-                more.MouseLeftButtonUp += (s4, e4) => { fGenresAll = !fGenresAll; UpdateFilterSide(all); };
-                fGenreBody.Children.Add(more);
+                Dispatcher.Invoke(() =>
+                {
+                    fTimeBucket = d; fTimeAt = DateTime.Now; fTimeBusy = false;
+                    var gt = fGroups?.FirstOrDefault(x => x.Id == "time");
+                    if (gt != null) UpdateFilterGroup(gt, fLastAll);
+                    if (SelOf("time").Count > 0 && ready) RefreshLibrary();
+                });
             }
-        }
-        foreach (var kv in gc) if (fCounts.TryGetValue("g:" + kv.Key, out var t)) t.Text = kv.Value.ToString();
-        foreach (var d in FilterModeDefs) fCounts["m" + d.Bit].Text = all.Count(g => (g.ModesBits & d.Bit) != 0).ToString();
-        foreach (var d in FilterBucketDefs) fCounts["b" + d.Bit].Text = all.Count(g => FilterSpec.BucketOf(g) == d.Bit).ToString();
-        fCounts["i1"].Text = all.Count(g => FilterSpec.IsInstalled(g)).ToString();
-        fCounts["i2"].Text = all.Count(g => g.NotInstalled).ToString();
+            catch { fTimeBusy = false; }
+        });
     }
 
     /// <summary>Remet les cases à cocher en accord avec les choix mémorisés (après un filtre enregistré ou une réinitialisation).</summary>
@@ -123,8 +206,8 @@ public partial class MainWindow
         {
             foreach (var kv in fChecks)
             {
-                var k = kv.Key; bool on = k[0] switch { 'g' => fGenres.Contains(k.Substring(2)), 'm' => (fModes & int.Parse(k.Substring(1))) != 0, 'b' => (fBuckets & int.Parse(k.Substring(1))) != 0, _ => (fInst & int.Parse(k.Substring(1))) != 0 };
-                kv.Value.IsChecked = on;
+                int c = kv.Key.IndexOf(':');
+                kv.Value.IsChecked = SelOf(kv.Key.Substring(0, c)).Contains(kv.Key.Substring(c + 1));
             }
         }
         finally { suppress = pv; }
@@ -133,7 +216,7 @@ public partial class MainWindow
     /// <summary>Nombre de sections de filtre actives, affiché sur le bouton « Filtres ».</summary>
     void UpdateFilterBadge()
     {
-        int n = (fGenres.Count > 0 ? 1 : 0) + (fModes != 0 ? 1 : 0) + (fBuckets != 0 ? 1 : 0) + (fInst != 0 ? 1 : 0)
+        int n = fSel.Count(kv => kv.Value.Count > 0)
             + (!string.IsNullOrWhiteSpace(FYearFrom.Text) || !string.IsNullOrWhiteSpace(FYearTo.Text) ? 1 : 0)
             + (FMine.SelectedIndex > 0 ? 1 : 0) + (FRawg.SelectedIndex > 0 ? 1 : 0) + (FRankBy.SelectedIndex > 0 ? 1 : 0) + (FTop.SelectedIndex > 0 ? 1 : 0);
         FiltBtn.Content = n > 0 ? $"⚙  Filtres ({n})" : "⚙  Filtres";

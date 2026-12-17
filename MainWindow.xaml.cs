@@ -1033,8 +1033,7 @@ public partial class MainWindow : Window
     FilterSpec CurrentFilter()
     {
         var f = new FilterSpec { Status = libFilter is "all" or "hidden" ? null : libFilter };   // "col" = hors liste de souhaits
-        if (fGenres.Count > 0) f.Genres = fGenres.ToList();
-        f.ModeMask = fModes; f.PlayerMask = fBuckets; f.InstallMask = fInst;
+        f.Sel = fSel.Where(kv => kv.Value.Count > 0).ToDictionary(kv => kv.Key, kv => kv.Value.ToList());
         if (FPlat.SelectedIndex > 0) f.Platform = FPlat.SelectedItem as string;
         var selIds = LibSelectionIds();
         if (selIds != null) f.Extra = g => selIds.Contains(g.Id);
@@ -1051,7 +1050,6 @@ public partial class MainWindow : Window
     /// <summary>Les listes de genres et de plateformes se construisent à partir des jeux de la bibliothèque.</summary>
     void RefreshFilterOptions(List<Game> all)
     {
-        UpdateFilterSide(all);
         var prev = suppress;
         suppress = true;
         try
@@ -1075,14 +1073,28 @@ public partial class MainWindow : Window
             // plateformes = mes collections (PC, PlayStation, Xbox, Nintendo…), dans l'ordre de la section Collections
             var colNames = colStore.Collections.OrderBy(c => FamilyOrder(FamilyOf(c.Name))).ThenBy(c => c.Name, StringComparer.CurrentCultureIgnoreCase).Select(c => c.Shown).ToList();
             plats.AddRange(colNames.Count > 0 ? colNames : all.SelectMany(x => x.Platforms).Distinct().OrderBy(x => x, StringComparer.CurrentCultureIgnoreCase));
+            string pSig = plats.Count + ":" + all.Count + ":" + colStore.Collections.Sum(c => c.Games.Count);
+            if (pSig != fPlatMapSig)          // quelles collections contiennent chaque jeu : sert à la section « Plateformes » du panneau
+            {
+                fPlatMapSig = pSig; fPlatMap.Clear();
+                foreach (var pn in plats.Skip(1))
+                {
+                    var pset = FilterSpec.PlatformResolver(pn); if (pset == null) continue;
+                    foreach (var pid in pset) { if (!fPlatMap.TryGetValue(pid, out var pl)) fPlatMap[pid] = pl = new List<string>(); pl.Add(pn); }
+                }
+            }
             FPlat.ItemsSource = plats;
             FPlat.SelectedIndex = keepPlat == null ? 0 : Math.Max(0, plats.IndexOf(keepPlat));
         }
         finally { suppress = prev; }
+        UpdateFilterSide(all);
     }
 
-    void FilterToggle_Click(object sender, RoutedEventArgs e) =>
+    void FilterToggle_Click(object sender, RoutedEventArgs e)
+    {
         FilterPanel.Visibility = FilterPanel.Visibility == Visibility.Visible ? Visibility.Collapsed : Visibility.Visible;
+        if (FilterPanel.Visibility == Visibility.Visible) RefreshFilterTimes();
+    }
 
     void FilterCtl_Changed(object sender, SelectionChangedEventArgs e)
     {
@@ -1100,7 +1112,7 @@ public partial class MainWindow : Window
         try
         {
             libFilter = "col";
-            fGenres.Clear(); fModes = 0; fBuckets = 0; fInst = 0; SyncFilterChecks(); FPlat.SelectedIndex = 0; libBrand = ""; libKind = ""; libStore = ""; libGroup = "any";
+            fSel.Clear(); SyncFilterChecks(); FPlat.SelectedIndex = 0; libBrand = ""; libKind = ""; libStore = ""; libGroup = "any";
             FMine.SelectedIndex = 0; FRawg.SelectedIndex = 0;
             FRankBy.SelectedIndex = 0; FTop.SelectedIndex = 0;
             FYearFrom.Text = ""; FYearTo.Text = "";
@@ -1157,10 +1169,9 @@ public partial class MainWindow : Window
         try
         {
             libFilter = string.IsNullOrEmpty(s.Status) ? "all" : s.Status;
-            fGenres.Clear();
-            if (s.Genres != null) foreach (var sg in s.Genres) fGenres.Add(sg);
-            if (!string.IsNullOrEmpty(s.Genre)) fGenres.Add(s.Genre);
-            fModes = s.ModeMask; fBuckets = s.PlayerMask; fInst = s.InstallMask;
+            fSel.Clear();
+            if (s.Sel != null) foreach (var kv in s.Sel) SelOf(kv.Key).UnionWith(kv.Value ?? new List<string>());
+            if (!string.IsNullOrEmpty(s.Genre)) SelOf("genre").Add(s.Genre);
             SyncFilterChecks();
             SelectItem(FPlat, s.Platform);
             FYearFrom.Text = s.YearFrom?.ToString() ?? "";

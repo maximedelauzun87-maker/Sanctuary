@@ -366,10 +366,9 @@ public class FilterSpec
     [JsonPropertyName("year_to")] public int? YearTo { get; set; }
     [JsonPropertyName("min_rawg")] public double MinRawg { get; set; }
     [JsonPropertyName("min_mine")] public int MinMine { get; set; }
-    [JsonPropertyName("genres")] public List<string> Genres { get; set; }      // genres cochés (au moins un)
-    [JsonPropertyName("mode_mask")] public int ModeMask { get; set; }          // modes de jeu cochés : bits IGDB (2 solo, 4 multijoueur, 8 coopération, 16 écran partagé, 32 MMO, 64 battle royale)
-    [JsonPropertyName("player_mask")] public int PlayerMask { get; set; }      // nombre de joueurs coché : 1 = 1 joueur, 2 = 2 joueurs, 4 = 3 à 4, 8 = plus de 4
-    [JsonPropertyName("install_mask")] public int InstallMask { get; set; }    // 1 = installés, 2 = non installés
+    [JsonPropertyName("sel")] public Dictionary<string, List<string>> Sel { get; set; }      // cases cochées du panneau de filtres : section -> valeurs (OU dans une section, ET entre sections)
+    [JsonIgnore] public static Func<string, Game, IEnumerable<string>> ValuesOf { get; set; }          // valeurs d'un jeu pour une section (genres, studios…), fournie par la fenêtre principale
+    [JsonIgnore] Dictionary<string, HashSet<string>> selSets;
     [JsonPropertyName("rank_by")] public int RankBy { get; set; }     // 0 = aucun, 1 = ma note, 2 = note IGDB
     [JsonPropertyName("top_n")] public int TopN { get; set; }         // 0 = tous
 
@@ -407,10 +406,11 @@ public class FilterSpec
         if (YearTo.HasValue && (year == 0 || year > YearTo.Value)) return false;
         if (MinRawg > 0 && g.Rating.GetValueOrDefault() < MinRawg) return false;
         if (MinMine > 0 && g.MyRating < MinMine) return false;
-        if (Genres != null && Genres.Count > 0 && !g.Genres.Any(x => Genres.Contains(x))) return false;
-        if (ModeMask != 0 && (g.ModesBits & ModeMask) == 0) return false;
-        if (PlayerMask != 0 && (BucketOf(g) & PlayerMask) == 0) return false;
-        if (InstallMask != 0 && !((InstallMask & 1) != 0 && IsInstalled(g) || (InstallMask & 2) != 0 && g.NotInstalled)) return false;
+        if (Sel != null && Sel.Count > 0 && ValuesOf != null)
+        {
+            selSets ??= Sel.Where(kv => kv.Value != null && kv.Value.Count > 0).ToDictionary(kv => kv.Key, kv => kv.Value.ToHashSet());
+            foreach (var kv in selSets) if (!ValuesOf(kv.Key, g).Any(kv.Value.Contains)) return false;
+        }
         return true;
     }
 }
