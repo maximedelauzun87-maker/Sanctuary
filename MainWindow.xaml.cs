@@ -700,7 +700,7 @@ public partial class MainWindow : Window
     }
 
     // ------------------------------------------------------------------ navigation
-    void Nav_Click(object sender, RoutedEventArgs e) => ShowPage((string)((Button)sender).Tag);
+    void Nav_Click(object sender, RoutedEventArgs e) => ShowPage((string)((Button)sender).Tag, true);
 
     void BuildLibTabs()
     {
@@ -727,7 +727,7 @@ public partial class MainWindow : Window
 #pragma warning restore CS0162
     }
 
-    void ShowPage(string name)
+    void ShowPage(string name, bool defer = false)
     {
         page = name;
         PageHome.Visibility = name == "home" ? Visibility.Visible : Visibility.Collapsed;
@@ -749,6 +749,10 @@ public partial class MainWindow : Window
             btn.Foreground = on ? Res("TextBrush") : Res("MutedBrush");
         }
         BuildLibTabs();
+        void BuildPage()
+        {
+        var swPage = System.Diagnostics.Stopwatch.StartNew();
+        try {
         if (name == "bib") { libKind = ""; libBrand = ""; libStore = ""; LibPlats.Children.Clear(); LibConsoles.Children.Clear(); LibConsolesLabel.Visibility = Visibility.Collapsed; RefreshLibrary(); }
         else if (name == "home") OpenHomePage();
         else if (name == "sta") BuildStats();
@@ -760,6 +764,10 @@ public partial class MainWindow : Window
         else if (name == "friends") OpenFriendsPage();
         else if (name == "ps3") OpenPs3Page();
         else if (name == "par") _ = XboxRefreshAsync();
+        } finally { if (swPage.ElapsedMilliseconds >= 150) logs.Add("Page « " + name + " » : " + swPage.ElapsedMilliseconds + " ms"); }          // seules les pages lentes sont notées dans le Journal
+        }
+        if (!defer) { BuildPage(); return; }
+        Dispatcher.BeginInvoke(new Action(() => { if (page == name) BuildPage(); }), System.Windows.Threading.DispatcherPriority.Loaded);          // clic sur le menu : la page s'affiche tout de suite, son contenu se remplit juste après
     }
 
     internal Library Lib => lib;

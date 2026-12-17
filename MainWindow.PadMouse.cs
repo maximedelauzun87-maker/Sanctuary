@@ -29,6 +29,15 @@ public partial class MainWindow
         return padAllowVal;
     }
 
+    int padRate = 6;
+    /// <summary>Cadence du curseur manette : 6 ms quand une manette est utilisée, 100 ms quand Sanctuary n'est pas au premier plan, 1 s sans manette (le processeur se repose).</summary>
+    void SetPadRate(int ms)
+    {
+        if (padRate == ms) return;
+        if (ms <= 8) padLastMs = padClock.Elapsed.TotalMilliseconds;
+        padRate = ms; padMouseTimer.Interval = TimeSpan.FromMilliseconds(ms);
+    }
+
     void InitPadMouse()
     {
         try { timeBeginPeriod(1); } catch { }      // horloge Windows à 1 ms : le timer est enfin régulier
@@ -115,7 +124,7 @@ public partial class MainWindow
         try
         {
             // rien à faire si Sanctuary n'est pas au premier plan (ou caché dans la zone de notification) : on ne sonde même pas la manette
-            if (AchGuideWindow.Open || SteamDialogPad.Active || !PadMouseAllowedCached()) { padLastMs = padClock.Elapsed.TotalMilliseconds; return; }
+            if (AchGuideWindow.Open || SteamDialogPad.Active || !PadMouseAllowedCached()) { padLastMs = padClock.Elapsed.TotalMilliseconds; SetPadRate(100); return; }
             // pas de manette : on ne sonde les 4 emplacements qu'une fois par seconde (interroger une manette absente coûte cher)
             if (padIdle > 0) { padIdle--; return; }
 
@@ -141,7 +150,8 @@ public partial class MainWindow
                 }
             }
             if (!wiiPtr) wiiPx = -1;
-            if (!found) { padMouseBtns = 0; padIdle = 160; return; }
+            if (!found) { padMouseBtns = 0; padIdle = 0; SetPadRate(1000); return; }
+            SetPadRate(6);
 
             // durée réelle écoulée : la vitesse du pointeur ne dépend plus des à-coups du timer
             double now = padClock.Elapsed.TotalMilliseconds;
