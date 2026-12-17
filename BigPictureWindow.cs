@@ -1090,8 +1090,9 @@ public partial class BigPictureWindow : Window
         bool IsPcPlatform(Game g) => g.Platforms.Any(p => p != null && (p.Contains("PC", StringComparison.OrdinalIgnoreCase) || p.Contains("Windows", StringComparison.OrdinalIgnoreCase)));
         // jeu PC = lançable, ou dans une collection PC, ou marqué PC sur IGDB sans être rangé dans une collection console
         var pcList = all.Where(g => g.LaunchVisibility == Visibility.Visible || pcIds.Contains(g.Id) || (IsPcPlatform(g) && !otherIds.Contains(g.Id))).ToList();
-        var emuIds = EmuGames(all).Select(g => g.Id).ToHashSet();
-        pcList.RemoveAll(g => emuIds.Contains(g.Id));      // les jeux d'émulation ont leurs propres onglets
+        var emuList = EmuGames(all); var emuIds = emuList.Select(g => g.Id).ToHashSet();
+        var emuNames = emuList.Select(g => MainWindow.NormName(Emulators.CleanName(g.Name))).ToHashSet();
+        pcList.RemoveAll(g => emuIds.Contains(g.Id) || (emuNames.Contains(MainWindow.NormName(Emulators.CleanName(g.Name))) && main.EmuConsoleOf(g) != null));      // les jeux d'émulation ont leurs propres onglets (même sous une autre fiche du même nom)
         return pcList;
     }
 
@@ -1131,7 +1132,7 @@ public partial class BigPictureWindow : Window
         emuRecent = () =>
         {
             var lp = main.Cfg.LastPlayed ?? new();
-            return EmuGames().Where(g => lp.ContainsKey(g.Id.ToString())).OrderByDescending(g => lp[g.Id.ToString()]).Take(30).ToList();
+            return EmuGames().Where(g => lp.ContainsKey(g.Id.ToString())).OrderByDescending(g => lp[g.Id.ToString()]).GroupBy(g => MainWindow.NormName(Emulators.CleanName(g.Name))).Select(gp => gp.First()).Take(30).ToList();
         };
         tabs.Add(("Tous", emuAll)); tabs.Add(("Récents", emuRecent));      // espace émulation : ses propres « Tous » et « Récents »
         foreach (var (cname, ckey) in new[] { ("PS1", "ps1"), ("PS2", "ps2"), ("PS3", "ps3"), ("Wii", "wii"), ("GameCube", "gc"), ("SNES", "snes"), ("N64", "n64"), ("Dreamcast", "dc"), ("Saturn", "saturn"), ("Mega Drive", "md"), ("Master System", "sms") })
