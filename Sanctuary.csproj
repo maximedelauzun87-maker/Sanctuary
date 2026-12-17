@@ -19,6 +19,9 @@
     <ServerGarbageCollector>false</ServerGarbageCollector>
     <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
     <TieredPGO>false</TieredPGO>
+    <!-- code déjà compilé dans l'exe (ReadyToRun) : démarrage et première ouverture de chaque page bien plus rapides, sans le saccade de la compilation à la volée -->
+    <PublishReadyToRun>true</PublishReadyToRun>
+    <TieredCompilation>true</TieredCompilation>
     <TieredCompilationQuickJitForLoops>true</TieredCompilationQuickJitForLoops>
     <GenerateDocumentationFile>false</GenerateDocumentationFile>
     <DebugType>none</DebugType>
