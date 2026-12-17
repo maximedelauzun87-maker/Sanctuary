@@ -179,7 +179,7 @@ public partial class MainWindow
         {
             ColList.Children.Add(SectionHeader("🕹", "ÉMULATION", emuCols.Sum(x => x.C.Games.Count), emuCols.Count));
             foreach (var x in emuCols.OrderBy(x => x.C.Name, StringComparer.CurrentCultureIgnoreCase))
-                ColList.Children.Add(ColEntry("c:" + x.C.Slug, x.C.Shown, x.C.Games.Count, x.C.Shown is "Snes9x" or "RMG" ? x.C.Shown : x.C.Shown == "Dolphin GameCube" ? "GameCube" : x.C.Name));
+                ColList.Children.Add(ColEntry("c:" + x.C.Slug, x.C.Shown, x.C.Games.Count, x.C.Shown is "Snes9x" or "RMG" ? x.C.Shown : x.C.Name.Contains("GameCube", StringComparison.OrdinalIgnoreCase) || x.C.Name.Contains("Game Cube", StringComparison.OrdinalIgnoreCase) ? "GameCube" : x.C.Name));
         }
     }
 
@@ -220,7 +220,7 @@ public partial class MainWindow
         if (System.Text.RegularExpressions.Regex.IsMatch(n, @"\bps\s?2\b|playstation\s?2\b") && !n.Contains("pcsx2")) return "PCSX2";
         if (System.Text.RegularExpressions.Regex.IsMatch(n, @"^wii$|dolphin")) return "Dolphin";
         if (System.Text.RegularExpressions.Regex.IsMatch(n, @"^snes$|^super nintendo$")) return "Snes9x";
-        if (System.Text.RegularExpressions.Regex.IsMatch(n, @"^game ?cube$")) return "Dolphin GameCube";
+        if (System.Text.RegularExpressions.Regex.IsMatch(n, @"^game ?cube$")) return "Dolphin";
         if (System.Text.RegularExpressions.Regex.IsMatch(n, @"^n64$|^nintendo 64$")) return "RMG";
         return shown;
     }
