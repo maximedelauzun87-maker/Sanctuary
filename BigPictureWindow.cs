@@ -1171,7 +1171,7 @@ public partial class BigPictureWindow : Window
     readonly List<(string Key, Border Chip)> groupChips = new();
     string bgGroup = "pc";      // deux espaces bien séparés : "pc" (jeux PC) et "emu" (jeux émulés)
     List<Game> GroupPool() => bgGroup == "emu" ? EmuGames() : LibGames();
-    static readonly HashSet<string> EmuTabNames = new() { "PS1", "PS2", "PS3", "Wii", "GameCube", "SNES", "N64" };
+    static readonly HashSet<string> EmuTabNames = new() { "PS1", "PS2", "PS3", "Wii", "GameCube", "SNES", "N64", "Dreamcast", "Saturn", "Mega Drive", "Master System" };
 
     void RefreshGroupUi()
     {
@@ -1205,15 +1205,10 @@ public partial class BigPictureWindow : Window
         var tb = new TextBlock { Text = name, FontSize = 18, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center };
         if (!PcStores.Contains(name) && !EmuTabNames.Contains(name) && name != "Recompilation") return tb;
         // plateformes : le logo seul (le nom reste en infobulle) ; l'onglet PS3 montre le logo RPCS3
-        var logo = PlatformIcons.Create(name == "PS3" ? "RPCS3" : name == "PS2" ? "PCSX2" : name == "Wii" ? "Dolphin" : name == "SNES" ? "Snes9x" : name == "N64" ? "RMG" : name, 28, Brushes.White); logo.Margin = new Thickness(4, 0, 4, 0); logo.VerticalAlignment = VerticalAlignment.Center; logo.ToolTip = name;          // DuckStation : le logo PS1 devant le nom
-        if (name == "Recompilation") { logo.ToolTip = "Recompilation"; return logo; }          // logo seul : les deux flèches de recompilation
-        if (EmuTabNames.Contains(name))          // émulation : le nom de l'émulateur (pas celui de la console)
-        {
-            var emu = name == "PS1" ? "DuckStation" : name == "PS2" ? "PCSX2" : name == "Wii" || name == "GameCube" ? "Dolphin" : name == "SNES" ? "Snes9x" : name == "N64" ? "RMG" : "RPCS3";
-            logo.ToolTip = emu;          // logo seul, sans nom
-            return logo;
-        }
-        return logo;
+        var emuName = PlatformTile.EmulatorOf(name);
+        var logo = PlatformTile.LogoBox(name, 88, 32, Brushes.White); logo.Margin = new Thickness(4, 0, 4, 0); logo.VerticalAlignment = VerticalAlignment.Center; logo.ToolTip = emuName != null ? name + " · " + emuName : name;          // logo de la console dans une boîte de taille unique ; l'émulateur est dans l'infobulle
+        if (name == "Recompilation") logo.ToolTip = "Recompilation";
+        return logo;          // logo seul, sans nom
     }
 
     void SelectTab(int i, bool keepSearch = false, bool exact = false)

@@ -576,10 +576,38 @@ public partial class MainWindow : Window
         catch { }
     }
 
+    bool launchFromBp; string launchPage; DetailWindow launchDetail;
+    /// <summary>Retient d'où le jeu est lancé (Big Picture, page de la fenêtre principale, fiche du jeu ouverte) pour y revenir quand on quitte le jeu depuis l'overlay.</summary>
+    void RememberLaunchUi()
+    {
+        try
+        {
+            launchFromBp = bigWin != null; launchPage = page;
+            launchDetail = Application.Current.Windows.OfType<DetailWindow>().FirstOrDefault(w => w.IsVisible);
+        }
+        catch { }
+    }
+
+    /// <summary>Après « Quitter le jeu » dans l'overlay : retour à l'interface d'où le jeu a été lancé.</summary>
+    internal void ReturnToLaunchUi()
+    {
+        try
+        {
+            if (launchFromBp) { if (bigWin == null) ToggleBigPicture(); else RefocusBigPicture(); return; }
+            if (!IsVisible) Show();
+            if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
+            if (!string.IsNullOrEmpty(launchPage) && page != launchPage) ShowPage(launchPage);
+            Activate(); Topmost = true; Topmost = false;
+            var dw = launchDetail;
+            if (dw != null && dw.IsLoaded) { if (dw.WindowState == WindowState.Minimized) dw.WindowState = WindowState.Normal; dw.Show(); dw.Activate(); }
+        }
+        catch { }
+    }
+
     /// <summary>Note l'heure de lancement d'un jeu (onglet « Récents » du Big Picture).</summary>
     internal void MarkPlayed(Game g)
     {
-        try { if (g == null) return; MarkPlayingAuto(g, true); cfg.LastPlayed ??= new(); cfg.LastPlayed[g.Id.ToString()] = Fr.Now; cfg.Save(); StartPlayTracking(g); WatchBigPictureLaunch(); } catch { }
+        try { if (g == null) return; RememberLaunchUi(); MarkPlayingAuto(g, true); cfg.LastPlayed ??= new(); cfg.LastPlayed[g.Id.ToString()] = Fr.Now; cfg.Save(); StartPlayTracking(g); WatchBigPictureLaunch(); } catch { }
     }
 
     bool LaunchGameCore(Game g)
@@ -1306,12 +1334,7 @@ public partial class MainWindow : Window
                      .OrderBy(c => FamilyOrder(FamilyOf(c.Name))).ThenBy(c => PcStoreRank(c.Name)).ThenBy(c => c.Name, StringComparer.CurrentCultureIgnoreCase))
         {
             var shown = c.Shown; bool on = curPlatName == shown;
-            var row = new StackPanel { Orientation = Orientation.Horizontal };
-            var logo = PlatformIcons.Create(PlatformIcons.KeyOf(c.Name) == "wii" ? "Dolphin" : EmuChipName(c.Name) is "Snes9x" or "RMG" ? EmuChipName(c.Name) : EmuChipName(c.Name) == "Dolphin GameCube" ? "GameCube" : c.Name, 16, Res("TextBrush")); logo.Margin = new Thickness(0, 0, 6, 0);
-            row.Children.Add(logo);
-            row.Children.Add(new TextBlock { Text = $"{EmuChipName(shown)}  {c.Games.Count}", FontSize = 12, FontWeight = FontWeights.SemiBold, Foreground = Res("TextBrush"), VerticalAlignment = VerticalAlignment.Center });
-            var t = new Border { CornerRadius = new CornerRadius(8), Padding = new Thickness(10, 4, 12, 4), Margin = new Thickness(0, 0, 8, 6), Cursor = Cursors.Hand, Child = row,
-                Background = on ? Res("AccentBrush") : Res("CardBrush") };
+            var t = PlatformTile.Make(c.Name, shown, c.Games.Count, on, Res);
             t.MouseLeftButtonUp += (_, _) =>
             {
                 var pv = suppress; suppress = true;

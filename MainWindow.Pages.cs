@@ -366,20 +366,7 @@ public partial class MainWindow
             var wrap = new WrapPanel();
             foreach (var c in grp.OrderBy(x => x.Name, StringComparer.CurrentCultureIgnoreCase))
             {
-                var card = new StackPanel();
-                var top = new Grid();
-                top.Children.Add(new TextBlock { Text = c.Count.ToString(), FontSize = 24, FontWeight = FontWeights.Bold, Foreground = Res("TextBrush"), HorizontalAlignment = HorizontalAlignment.Left });
-                var logo = PlatformIcons.Create(c.Name, 26, Res("TextBrush"));
-                logo.HorizontalAlignment = HorizontalAlignment.Right; logo.Margin = new Thickness(18, 0, 0, 0);
-                top.Children.Add(logo);
-                card.Children.Add(top);
-                card.Children.Add(new TextBlock { Text = c.Name, FontSize = 12, Foreground = Res("MutedBrush"), Margin = new Thickness(0, 1, 0, 0), TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 170 });
-                var tile = new Border
-                {
-                    CornerRadius = new CornerRadius(10), Padding = new Thickness(16, 9, 16, 8), MinWidth = 150, Margin = new Thickness(0, 0, 10, 10),
-                    Cursor = Cursors.Hand, Child = card, ToolTip = $"{c.Name} · {c.Count} jeu(x)",
-                    Background = Res("CardBrush"), BorderThickness = new Thickness(0, 0, 0, 3), BorderBrush = Res("AccentBrush"),
-                };
+                var tile = PlatformTile.Make(c.Name, c.Name, c.Count, false, Res, 132);
                 tile.MouseEnter += (_, _) => tile.Background = Res("PanelBrush");
                 tile.MouseLeave += (_, _) => tile.Background = Res("CardBrush");
                 var plat = c.Name;

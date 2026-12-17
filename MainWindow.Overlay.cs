@@ -1023,8 +1023,8 @@ tb.Text = string.IsNullOrWhiteSpace(txt)
         foreach (var p in procs)
             try { if (!p.CloseMainWindow() || !p.WaitForExit(4000)) p.Kill(); } catch { }
         overlayWin?.Close();
-        var bpDelay = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(800) };          // jeu quitté : retour au Big Picture (et non au bureau Windows)
-        bpDelay.Tick += (_, _) => { bpDelay.Stop(); try { if (bigWin == null) ToggleBigPicture(); } catch { } };
+        var bpDelay = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(800) };          // jeu quitté : retour à l'interface d'où il a été lancé (Big Picture, fenêtre principale ou fiche du jeu)
+        bpDelay.Tick += (_, _) => { bpDelay.Stop(); ReturnToLaunchUi(); };
         bpDelay.Start();
     }
 
