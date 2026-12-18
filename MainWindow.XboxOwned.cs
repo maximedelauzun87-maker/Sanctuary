@@ -144,7 +144,7 @@ public partial class MainWindow
             _ = XboxRefreshAsync();
             SetStatus($"✔ Xbox PC : {games.Count} jeux de ton compte.");
         }
-        catch (Exception ex) { XboxOwnedLabel.Text = "✖ " + ex.Message; }
+        catch (Exception ex) { XboxOwnedLabel.Text = "✖ " + ex.Message; LogAdd("Xbox PC (liste) : erreur — " + ex); }
         finally { XboxOwnedBtn.IsEnabled = true; }
     }
 }
