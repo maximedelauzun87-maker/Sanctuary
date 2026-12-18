@@ -41,6 +41,30 @@ public partial class MainWindow
         catch { }
     }
 
+    /// <summary>Un jeu de la collection « Xbox PC » absent de la bibliothèque est compté mais jamais affiché : on l'y ajoute (« Pas joué »), sauf s'il a été retiré à la main. Même nom déjà présent : la collection reprend cette fiche.</summary>
+    void SyncXboxColToLib()
+    {
+        var col = colStore.Collections.FirstOrDefault(c => c.Name.Trim().Equals("Xbox PC", StringComparison.OrdinalIgnoreCase));
+        if (col == null || col.Games.Count == 0) return;
+        bool libChanged = false, colChanged = false;
+        lock (lib.Lock)
+        {
+            var libByName = new Dictionary<string, Game>(); foreach (var lg in lib.Games.Values) libByName.TryAdd(NormName(lg.Name), lg);
+            var excl = ExcludedSet(); int k = 0;
+            for (int i = 0; i < col.Games.Count; i++)
+            {
+                var cg = col.Games[i];
+                if (lib.Games.ContainsKey(cg.Id.ToString())) continue;
+                if (libByName.TryGetValue(NormName(cg.Name), out var same)) { col.Games[i] = same.CloneForLibrary(); colChanged = true; continue; }
+                if (excl.Contains(NormName(cg.Name))) continue;
+                var ng = cg.CloneForLibrary(); ng.Status = "owned"; ng.Added = Fr.Now + k++;
+                lib.Games[ng.Id.ToString()] = ng; libByName[NormName(ng.Name)] = ng; libChanged = true;
+            }
+        }
+        if (libChanged) { lib.Save(); LogAdd("Xbox PC : jeux de la collection ajoutés à la bibliothèque."); }
+        if (colChanged) { colStore.Save(); platKeyMap = null; }
+    }
+
     async Task XboxOwnedAsync(List<string> forced = null)
     {
         XboxOwnedBtn.IsEnabled = false;
