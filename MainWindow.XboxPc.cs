@@ -149,7 +149,7 @@ public partial class MainWindow
             for (int t = 0; t < 40; t++)
             {
                 Thread.Sleep(500);
-                var pr = Process.GetProcessesByName("XboxPcApp").Concat(Process.GetProcessesByName("GamingApp")).FirstOrDefault(p => p.MainWindowHandle != IntPtr.Zero);
+                var pr = XboxAppProc();
                 if (pr == null) continue;
                 var win = System.Windows.Automation.AutomationElement.FromHandle(pr.MainWindowHandle);
                 foreach (System.Windows.Automation.AutomationElement el in win.FindAll(System.Windows.Automation.TreeScope.Descendants,

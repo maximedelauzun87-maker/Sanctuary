@@ -72,12 +72,12 @@ public partial class MainWindow
         var owned = new List<string>(); var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         // 1. l'application Xbox doit être lancée (sinon on la démarre)
         Process pr = null;
-        for (int t = 0; t < 30 && pr == null; t++)
+        for (int t = 0; t < 45 && pr == null; t++)
         {
-            pr = Process.GetProcessesByName("XboxPcApp").Concat(Process.GetProcessesByName("GamingApp")).FirstOrDefault(p => p.MainWindowHandle != IntPtr.Zero);
+            pr = XboxAppProc();
             if (pr == null)
             {
-                if (t == 0) { say("Ouverture de l'app Xbox…"); try { Process.Start(new ProcessStartInfo("xbox:") { UseShellExecute = true }); } catch { } }
+                if (t % 8 == 0) { say("Ouverture de l'app Xbox…"); try { Process.Start(new ProcessStartInfo("xbox:") { UseShellExecute = true }); } catch { } }          // relancé toutes les 8 s (app dans la zone de notification, ouverture lente)
                 Thread.Sleep(1000);
             }
         }

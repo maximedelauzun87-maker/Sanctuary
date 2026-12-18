@@ -15,7 +15,7 @@ Si la compilation échoue, copiez le message d'erreur affiché.
 Tout se règle dans **Paramètres** :
 1. **Clés IGDB** (Client ID / Secret Twitch, gratuits : https://dev.twitch.tv/console/apps) : seule source des métadonnées (descriptions, genres, notes, dates, captures). Sans elles, rien n'est récupéré.
 2. Facultatif : clé SteamGridDB (jaquettes verticales), clé DeepL (meilleure traduction), clé Steam, RetroAchievements, OpenXBL (Xbox).
-3. Connectez vos boutiques (Steam, Epic, GOG, Ubisoft, EA, Xbox, Amazon, Rockstar, STOVE, IndieGala…) : les jeux sont détectés et importés automatiquement.
+3. Connectez vos boutiques (Steam, Epic, GOG, Ubisoft, EA, Xbox, Amazon, Rockstar, STOVE, IndieGala…) : les jeux sont détectés et importés automatiquement. Pour Xbox, « Mes jeux » de l'app Xbox est lu automatiquement une fois par jour quand le PC est inactif (ou à la demande dans Paramètres).
 
 Tout est automatique : aucune manipulation de fichiers n'est demandée en dehors de ces réglages.
 
