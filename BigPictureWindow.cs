@@ -1207,6 +1207,13 @@ public partial class BigPictureWindow : Window
         if (!PcStores.Contains(name) && !EmuTabNames.Contains(name) && name != "Recompilation") return tb;
         // plateformes : le logo seul (le nom reste en infobulle) ; l'onglet PS3 montre le logo RPCS3
         var emuName = PlatformTile.EmulatorOf(name);
+        try          // thème Batocera actif : son logo de la console remplace le logo de Sanctuary
+        {
+            var tk = ThemeStore.KeyOfTab(name); var tp = tk == null ? null : ThemeStore.Asset(ThemeStore.ActiveName, tk, "logo");
+            var timg = tp == null ? null : ThemeStore.Visual(tp, 88, 32, 200);
+            if (timg != null) { timg.Margin = new Thickness(4, 0, 4, 0); timg.VerticalAlignment = VerticalAlignment.Center; timg.ToolTip = emuName != null ? name + " · " + emuName : name; return timg; }
+        }
+        catch { }
         var logo = PlatformTile.LogoBox(name, 88, 32, Brushes.White); logo.Margin = new Thickness(4, 0, 4, 0); logo.VerticalAlignment = VerticalAlignment.Center; logo.ToolTip = emuName != null ? name + " · " + emuName : name;          // logo de la console dans une boîte de taille unique ; l'émulateur est dans l'infobulle
         if (name == "Recompilation") logo.ToolTip = "Recompilation";
         return logo;          // logo seul, sans nom
@@ -1236,9 +1243,36 @@ public partial class BigPictureWindow : Window
         title.Text = ""; sub.Text = ""; pills.Children.Clear(); plats.Children.Clear(); playBtn.Visibility = Visibility.Collapsed; sheetBtn.Visibility = Visibility.Collapsed; counter.Text = "";
         SetBackground(null);
         scrollCur = 0; scrollTarget = 0;
+        ApplyThemeBg();
         if (current.Count > 0) shelf.SelectedIndex = 0;
         LoadCovers(0);
         Dispatcher.BeginInvoke(new Action(() => { var sv = FindScroll(shelf); sv?.ScrollToHorizontalOffset(0); scrollCur = 0; CenterSelected(); }), DispatcherPriority.Loaded);
+    }
+
+    readonly Image themeBg = new() { Stretch = Stretch.UniformToFill, Opacity = 0.5, IsHitTestVisible = false, Visibility = Visibility.Collapsed };
+    /// <summary>Fond du thème Batocera pour la console de l'onglet (espace émulation seulement).</summary>
+    readonly Canvas themeCanvas = new() { IsHitTestVisible = false, ClipToBounds = true, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, Visibility = Visibility.Collapsed };
+    void ApplyThemeBg()
+    {
+        try
+        {
+            if (!bgHost.Children.Contains(themeBg)) { bgHost.Children.Insert(0, themeBg); bgHost.Children.Insert(1, themeCanvas); bgHost.SizeChanged += (_, _) => ApplyThemeBg(); }
+            themeCanvas.Visibility = Visibility.Collapsed;
+            if (bgGroup == "emu" && tab >= 0 && tab < tabs.Count && !string.IsNullOrEmpty(ThemeStore.ActiveName))          // mise en page du thème (images, textes, rectangles fixes)
+            {
+                var k0 = ThemeStore.KeyOfTab(tabs[tab].Name); double w0 = bgHost.ActualWidth, h0 = bgHost.ActualHeight;
+                if (k0 != null && w0 > 100 && h0 > 100)
+                {
+                    var els = ThemeEngine.View(ThemeStore.ActiveName, k0);
+                    if (els.Count > 0 && ThemeEngine.Render(themeCanvas, els, w0, h0) > 0) { themeCanvas.Visibility = Visibility.Visible; themeBg.Visibility = Visibility.Collapsed; return; }
+                }
+            }
+            string path = null;
+            if (bgGroup == "emu" && tab >= 0 && tab < tabs.Count) { var k = ThemeStore.KeyOfTab(tabs[tab].Name); if (k != null) path = ThemeStore.Asset(ThemeStore.ActiveName, k, "bg"); }
+            var img = path == null || path.EndsWith(".svg", StringComparison.OrdinalIgnoreCase) ? null : ThemeStore.Load(path, 1920);
+            themeBg.Source = img; themeBg.Visibility = img != null ? Visibility.Visible : Visibility.Collapsed;
+        }
+        catch { themeBg.Visibility = Visibility.Collapsed; }
     }
 
     void LoadCovers(int center)

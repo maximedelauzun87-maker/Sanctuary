@@ -83,6 +83,7 @@ L'application est une classe partielle `MainWindow` répartie en `MainWindow.<Su
 | `MainWindow.xaml(.cs)`, `MainWindow.Pages.cs`, `Collections.cs` | Fenêtre principale, bibliothèque, familles, collections |
 | `DetailWindow.xaml(.cs)` | Fiche d'un jeu, boutons de plateformes, progression d'installation |
 | `BigPictureWindow.cs`, `BigSheet.cs`, `BigSound.cs` | Mode Big Picture |
+| `ThemeStore.cs`, `ThemeEngine.cs`, `ThemeWindow.cs` | Thèmes Batocera / EmulationStation (installation, lecture de theme.xml, logos et décors SVG/PNG pour le Big Picture émulation) |
 | `MainWindow.Overlay.cs`, `MainWindow.AchGuide.cs`, `AchGuideWindow.cs`, `GuideBrowser.cs` | Overlay en jeu et astuces de succès |
 | `MainWindow.Ach.cs`, `Achievements.cs`, `AchSources.cs`, `MainWindow.EpicAch.cs` | Succès (toutes sources) |
 | `MainWindow.Downloads.cs`, `SteamLocal.cs`, `ProcTree.cs`, `MainWindow.SteamInstall.cs` | Steam : installation, pause, arrêt |

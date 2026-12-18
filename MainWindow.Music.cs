@@ -20,6 +20,8 @@ public partial class MainWindow
         MusicLabel.Text = l.Count == 0 ? "Aucune musique choisie" : l.Count + " musique" + (l.Count > 1 ? "s" : "") + " dans la playlist (prise en compte à la prochaine ouverture du Big Picture).";
     }
 
+    void Themes_Click(object sender, RoutedEventArgs e) { try { new ThemeWindow(this).ShowDialog(); } catch (Exception ex) { LogAdd("Thèmes : " + ex.Message); } }
+
     void MusicAdd_Click(object sender, RoutedEventArgs e)
     {
         var dlg = new Microsoft.Win32.OpenFileDialog { Title = "Ajouter des musiques à la playlist", Multiselect = true, Filter = "Musique (mp3, wav, wma, m4a, flac)|*.mp3;*.wav;*.wma;*.m4a;*.flac;*.aac|Tous les fichiers|*.*" };

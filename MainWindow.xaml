@@ -874,6 +874,9 @@
                 </WrapPanel>
                 <TextBlock x:Name="MusicLabel" Text="Aucune musique choisie" Style="{StaticResource Hint}" Margin="0,2,0,10"/>
                 </StackPanel>
+                <TextBlock Text="Thèmes Batocera" Style="{StaticResource SubTitle}" Margin="0,4,0,4"/>
+                <TextBlock Style="{StaticResource Hint}" Text="Installe un thème Batocera (EmulationStation) : ses logos de consoles et ses fonds s'affichent dans le Big Picture émulation."/>
+                <Button Content="🎨  Thèmes Batocera…" Padding="12,6" HorizontalAlignment="Left" Margin="0,6,0,12" Click="Themes_Click"/>
                 <TextBlock Text="Vidéos et captures" Style="{StaticResource SubTitle}" Margin="0,4,0,4"/>
                 <ComboBox x:Name="MediaModeBox" HorizontalAlignment="Left" MinWidth="200" Margin="0,0,0,10">
                   <ComboBoxItem Content="En fenêtre"/>
