@@ -1556,7 +1556,7 @@ public partial class DetailWindow : Window
             panel.Children.Add(more);
         }
         }
-        Tiles(yesList.Concat(noList).ToList(), AchItems, 150);
+        Tiles(yesList.Concat(noList).ToList(), AchItems, 14);          // une rangée d'icônes, puis la tuile « +N » affiche tous les autres (comme sur Steam)
         if (main.Cfg.Translate) _ = TranslateAchAsync(toTranslate);
     }
 

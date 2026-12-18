@@ -327,7 +327,7 @@ tb.Text = string.IsNullOrWhiteSpace(txt)
             var gotAll = list.Where(x => x.Earned == true).OrderByDescending(x => x.Date).ToList();
             var fresh3 = gotAll.Where(x => x.Date > 0 && Fr.Now - x.Date < 10800).ToList();          // débloqués dans les 3 dernières heures : tout en haut
             var got = gotAll.Except(fresh3).ToList();          // tous les succès débloqués restent dans la liste (plus seulement les 5 derniers)
-            var todo = list.Where(x => x.Earned != true).OrderByDescending(x => x.Rarity ?? -1).Take(150).ToList();
+            var todo = list.Where(x => x.Earned != true).OrderByDescending(x => x.Rarity ?? -1).ToList();
             if (fresh3.Count > 0) { achList.Children.Add(T("🆕 DÉBLOQUÉS À L'INSTANT", 12, true, Br(cyan))); achList.Children.Add(new Border { Height = 8 }); foreach (var it in fresh3) AchRow(it); achList.Children.Add(new Border { Height = 10 }); }
             if (todo.Count > 0) { achList.Children.Add(T("À DÉBLOQUER  ·  ✚ + Ⓐ : astuce  ·  Ⓧ : guide web", 12, true, grey)); achList.Children.Add(new Border { Height = 8 }); foreach (var it in todo) AchRow(it); }
             if (got.Count > 0) { achList.Children.Add(T("DÉBLOQUÉS", 12, true, Br(cyan))); achList.Children.Add(new Border { Height = 8 }); foreach (var it in got) AchRow(it); }
