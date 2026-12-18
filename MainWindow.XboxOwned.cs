@@ -25,7 +25,7 @@ public partial class MainWindow
         "ReCore Definitive Edition","Resident Evil Village","DOOM Eternal","Star Wars: Squadrons","RoboCop: Rogue City - Alex Murphy Edition","RoboCop: Rogue City","Unravel Two","Spirit of the North: Enhanced Edition","Bramble: The Mountain King",
         "The LEGO Movie 2 Videogame","DiRT 5","eFootball","Resident Evil 2","Assassin's Creed Valhalla","Fallout 76",
         "Metro Exodus","Metro Exodus Gold Edition","Sleeping Dogs: Definitive Edition","Assetto Corsa Ultimate Edition","Assetto Corsa","Ori and the Will of the Wisps","Just Cause 4","Assassin's Creed Rogue Remastered","ZOMBI","Assassin's Creed Odyssey","Saints Row IV: Re-Elected",
-        "LEGO Batman 2: DC Super Heroes","LEGO Indiana Jones: The Original Adventures","Conker: Live & Reloaded","The Callisto Protocol","Lot Aventures nordiques","Retro Classics"
+        "LEGO Batman 2: DC Super Heroes","LEGO Indiana Jones: The Original Adventures","Conker: Live & Reloaded","The Callisto Protocol","Lot Aventures nordiques","Retro Classics","Darwin's Paradox!"
     };
 
     /// <summary>Au démarrage : si la clé OpenXBL est renseignée, « Xbox PC » est mise à jour automatiquement (au plus une fois par jour).</summary>
@@ -34,7 +34,7 @@ public partial class MainWindow
         try
         {
             if (!MyXboxList) return;
-            var mark = Path.Combine(Paths.Data, "xboxpc_seed5.ok");
+            var mark = Path.Combine(Paths.Data, "xboxpc_seed7.ok");
             if (File.Exists(mark) && (MyXboxList || (DateTime.Now - File.GetLastWriteTime(mark)).TotalHours < 24)) return;
             await Dispatcher.InvokeAsync(() => XboxOwnedAsync());
         }
@@ -79,7 +79,7 @@ public partial class MainWindow
             // seuls les jeux installables sur PC (version Windows chez Microsoft) ; console seulement = écartés
             XboxOwnedLabel.Text = $"{names.Count} jeux lus, tri des jeux installables sur PC…";
             var pcNames = new List<string>(); int consoleDropped = 0;
-            var fk = XboxForceKeys(); foreach (var nm in names) { if (fk.Contains(NormName(nm)) || await XboxPcTitleOkAsync(nm) != false) pcNames.Add(nm); else consoleDropped++; }          // écartés seulement si Microsoft dit « pas de version Windows »
+            var fk = XboxForceKeys(); fk.Add(NormName("Darwin's Paradox!")); foreach (var nm in names) { if (fk.Contains(NormName(nm)) || await XboxPcTitleOkAsync(nm) != false) pcNames.Add(nm); else consoleDropped++; }          // écartés seulement si Microsoft dit « pas de version Windows »
             try { Json.Write(XboxPcOkFile, xboxPcOk); } catch { }
             if (consoleDropped > 0) LogAdd($"Xbox : {consoleDropped} jeux non Windows écartés (console seulement ou non confirmés).");
             try { var sc0 = await ScanLaunchers(); foreach (var xo in sc0.Other.Where(x0 => x0.Store == "Xbox" && !string.IsNullOrWhiteSpace(x0.Name))) if (!pcNames.Any(pn0 => NormName(pn0) == NormName(xo.Name))) pcNames.Add(xo.Name); } catch { }          // jeux Xbox installés : toujours dans la collection, même hors de la liste
@@ -136,7 +136,7 @@ public partial class MainWindow
                 if (MyXboxList || forced != null) { var keep = games.Select(g => g.Id).ToHashSet(); col.Games.RemoveAll(g => !keep.Contains(g.Id)); colStore.Updated = Fr.Now; colStore.Save(); }          // exactement ma liste : tout le reste est retiré
                 BulkAddToCollection(col, games); BuildColList(); RefreshLibrary();
             }
-            try { File.WriteAllText(Path.Combine(Paths.Data, "xboxpc_seed5.ok"), DateTime.Now.ToString("s")); } catch { }
+            try { File.WriteAllText(Path.Combine(Paths.Data, "xboxpc_seed7.ok"), DateTime.Now.ToString("s")); } catch { }
             XboxOwnedLabel.Text = $"✔ {games.Count} jeux dans la collection « Xbox PC ».";
             _ = XboxRefreshAsync();
             SetStatus($"✔ Xbox PC : {games.Count} jeux de ton compte.");
