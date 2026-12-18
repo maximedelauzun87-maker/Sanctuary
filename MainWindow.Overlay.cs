@@ -1094,6 +1094,15 @@ tb.Text = string.IsNullOrWhiteSpace(txt)
         catch (Exception ex) { status.Text = "⚠ " + label + " : " + ex.Message; }
     }
 
+    /// <summary>Isolation de la manette (HidHide + ViGEmBus) : pendant l'overlay le jeu ne reçoit que du neutre, la manette sert à naviguer dans l'overlay.</summary>
+    async Task StartPadIsolationAsync(TextBlock status = null)
+    {
+        var r = await PadIsolation.EnableAsync(() => overlayWin != null);
+        try { LogAdd("Isolation manette : " + r.Message); } catch { }
+        if (!r.Ok) { cfg.PadIsolation = false; cfg.Save(); }
+        if (status != null) status.Text = (r.Ok ? "✔ " : "⚠ ") + r.Message;
+    }
+
     /// <summary>Paramètres > Overlay : pause du jeu pendant l'overlay, pilote ViGEmBus (SHIELD) et diagnostic SHIELD.</summary>
     void BuildOverlayPage()
     {
@@ -1103,6 +1112,22 @@ tb.Text = string.IsNullOrWhiteSpace(txt)
         pauseChk.Click += (_, _) => { cfg.OverlayPause = pauseChk.IsChecked == true; cfg.Save(); };
         p.Children.Add(pauseChk);
         p.Children.Add(new TextBlock { Style = hint, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 14), Text = "Le jeu PC est gelé tant que l'overlay est ouvert : tu navigues à la manette sans qu'elle fasse bouger ton personnage, et il reprend à la fermeture. Évite-le en ligne : un jeu gelé trop longtemps peut te déconnecter. Les émulateurs ne sont jamais gelés." });
+        var isoChk = new CheckBox { Content = "Isoler la manette du jeu pendant l'overlay (HidHide + ViGEmBus)", IsChecked = cfg.PadIsolation, Margin = new Thickness(0, 0, 0, 4) };
+        var isoStat = new TextBlock { Foreground = muted, Margin = new Thickness(0, 4, 0, 14), TextWrapping = TextWrapping.Wrap, Text = PadIsolation.Active ? "✔ Isolation active." : (PadIsolation.Missing() ?? "") };
+        isoChk.Click += async (_, _) =>
+        {
+            isoChk.IsEnabled = false;
+            if (isoChk.IsChecked == true) { cfg.PadIsolation = true; cfg.Save(); isoStat.Text = "Activation… (Windows peut demander l'autorisation administrateur)"; await StartPadIsolationAsync(isoStat); isoChk.IsChecked = cfg.PadIsolation; }
+            else { cfg.PadIsolation = false; cfg.Save(); var r = await PadIsolation.DisableAsync(); isoStat.Text = (r.Ok ? "✔ " : "⚠ ") + r.Message; }
+            isoChk.IsEnabled = true;
+        };
+        var showBtn = new Button { Content = "👁  Réafficher la manette", Padding = new Thickness(12, 6, 12, 6), HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 0, 0, 4), ToolTip = "Si la manette est restée cachée aux jeux (HidHide) : la rend de nouveau visible" };
+        showBtn.Click += async (_, _) => { showBtn.IsEnabled = false; cfg.PadIsolation = false; cfg.Save(); isoChk.IsChecked = false; var r = await PadIsolation.DisableAsync(); isoStat.Text = (r.Ok ? "✔ " : "⚠ ") + r.Message; showBtn.IsEnabled = true; };
+        var hhBtn = new Button { Content = "⬇  HidHide", Padding = new Thickness(12, 6, 12, 6), HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 0, 0, 4) };
+        hhBtn.Click += async (_, _) => { hhBtn.IsEnabled = false; await InstallDriverAsync("nefarius/HidHide", "HidHide", isoStat); hhBtn.IsEnabled = true; isoStat.Text = "HidHide : " + (PadIsolation.HidHideCli != null ? "installé ✔ (redémarre le PC si besoin)." : "non installé."); };
+        p.Children.Add(isoChk);
+        p.Children.Add(new TextBlock { Style = hint, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 6), Text = "La vraie manette est cachée aux jeux et transmise par une manette Xbox virtuelle : overlay ouvert, le jeu ne reçoit rien. Nécessite ViGEmBus et HidHide ; l'autorisation administrateur est demandée une seule fois. Si Sanctuary est fermé, la manette reste cachée aux jeux : relance Sanctuary ou utilise « Réafficher la manette »." });
+        p.Children.Add(hhBtn); p.Children.Add(showBtn); p.Children.Add(isoStat);
         var status = new TextBlock { Foreground = muted, Margin = new Thickness(0, 8, 0, 8), TextWrapping = TextWrapping.Wrap };
         status.Text = "ViGEmBus (nécessaire pour la manette NVIDIA SHIELD) : " + (ShieldBridge.BusInstalled() ? "installé." : "non installé.");
         var b1 = new Button { Content = "⬇  ViGEmBus", Padding = new Thickness(12, 6, 12, 6), HorizontalAlignment = HorizontalAlignment.Left }; b1.Click += async (_, _) => { b1.IsEnabled = false; await InstallDriverAsync("nefarius/ViGEmBus", "ViGEmBus", status); b1.IsEnabled = true; status.Text = "ViGEmBus : " + (ShieldBridge.BusInstalled() ? "installé ✔ (redémarre le PC si besoin)." : "non installé."); };

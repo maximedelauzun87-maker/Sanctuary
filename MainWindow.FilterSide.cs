@@ -104,7 +104,8 @@ public partial class MainWindow
     {
         if (fSideBuilt) return;
         fSideBuilt = true;
-        fGroups = MakeFilterGroups();
+        var prio = new List<string> { "install", "genre", "mode", "players", "time", "score", "added", "decade", "dev", "pub" };          // ordre de priorité des filtres : les plus utiles en haut
+        fGroups = MakeFilterGroups().OrderBy(x => { int k = prio.IndexOf(x.Id); return k < 0 ? 99 : k; }).ToList();
         FilterSpec.ValuesOf = (id, g) => { var gr = fGroups.FirstOrDefault(x => x.Id == id); return gr == null ? new string[0] : gr.Values(g); };
         FilterSide.Children.Clear();
         fNote = new TextBlock { FontSize = 12, Foreground = Res("MutedBrush"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 6), Visibility = Visibility.Collapsed };
