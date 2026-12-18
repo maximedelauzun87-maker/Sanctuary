@@ -167,8 +167,12 @@ public class AchSources
 
     static bool IsXbox(AchGame g) => Norm((g.Detail ?? "") + (g.SourceLabel ?? "")).Contains("xbox");
 
+    readonly Dictionary<string, (DateTime At, JsonNode Data)> xblCache = new(); DateTime xblBlockUntil = DateTime.MinValue;
     async Task<JsonNode> XblAsync(string path)
     {
+        // OpenXBL : 60 requêtes par 5 min au plus. Réponses gardées 10 min ; après un refus (429), pause de 5 min
+        lock (xblCache) if (xblCache.TryGetValue(path, out var hit) && (DateTime.Now - hit.At).TotalMinutes < 10) return hit.Data;
+        if (DateTime.Now < xblBlockUntil) throw new Exception("OpenXBL : limite de requêtes atteinte (réessaie dans quelques minutes)");
         using var req = new HttpRequestMessage(HttpMethod.Get, "https://xbl.io/api/v2/" + path);
         req.Headers.TryAddWithoutValidation("X-Authorization", cfg.XblKey.Trim());
         req.Headers.TryAddWithoutValidation("Accept", "application/json");
@@ -176,9 +180,11 @@ public class AchSources
         using var r = await Http.SendAsync(req);
         var text = await r.Content.ReadAsStringAsync();
         if ((int)r.StatusCode is 401 or 403) throw new Exception("clé OpenXBL refusée (vérifie-la dans Paramètres)");
-        if ((int)r.StatusCode == 429) throw new Exception("OpenXBL : limite de requêtes atteinte (réessaie dans quelques minutes)");
+        if ((int)r.StatusCode == 429) { xblBlockUntil = DateTime.Now.AddMinutes(5); throw new Exception("OpenXBL : limite de requêtes atteinte (réessaie dans quelques minutes)"); }
         if (!r.IsSuccessStatusCode) throw new Exception($"OpenXBL HTTP {(int)r.StatusCode}");
-        return Parse(text);
+        var parsed = Parse(text);
+        if (parsed != null) lock (xblCache) xblCache[path] = (DateTime.Now, parsed);
+        return parsed;
     }
 
     /// <summary>Temps de jeu Xbox en minutes (statistique « MinutesPlayed » du jeu, via OpenXBL) ; 0 si introuvable. Les réponses sont écrites dans le Journal pour pouvoir ajuster.</summary>

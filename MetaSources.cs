@@ -120,7 +120,7 @@ public static class MetaSources
     static async Task<string> GetAsync(HttpClient http, string url)
     {
         using var req = new HttpRequestMessage(HttpMethod.Get, url);
-        req.Headers.TryAddWithoutValidation("User-Agent", "RAWGame/1.0 (bibliothèque de jeux personnelle)");
+        req.Headers.TryAddWithoutValidation("User-Agent", "RAWGame/1.0 (bibliotheque de jeux personnelle)");
         req.Headers.TryAddWithoutValidation("Accept-Language", "fr-FR,fr;q=0.9");
         using var r = await http.SendAsync(req);
         return r.IsSuccessStatusCode ? await r.Content.ReadAsStringAsync() : null;
