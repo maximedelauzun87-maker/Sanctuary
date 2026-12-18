@@ -79,6 +79,7 @@ public partial class MainWindow
             if (bigWin == null) throw new InvalidOperationException("fenêtre non créée (voir le Journal)");
             bigWin.Show();
             bigWin.Activate();
+            try { if (IsVisible && WindowState != WindowState.Minimized) WindowState = WindowState.Minimized; } catch { }          // Sanctuary bureau est réduit pendant le Big Picture
         }
         catch (Exception ex)
         {
