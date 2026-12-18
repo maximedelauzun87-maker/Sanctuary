@@ -8,6 +8,8 @@ using System.Windows.Media.Animation;
 using System.Windows.Media.Effects;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
+using Ellipse = System.Windows.Shapes.Ellipse;
+using Rectangle = System.Windows.Shapes.Rectangle;
 
 namespace RAWGame;
 
@@ -555,38 +557,171 @@ public partial class BigPictureWindow : Window
 
     bool CanEntry() => tabGroup.Contains("pc") && tabGroup.Contains("emu");
 
+    readonly List<UIElement> entryDims = new();
+    static Brush TileLines(Color c, double opacity, double size, bool diagonal)
+    {
+        var g = new GeometryGroup();
+        if (diagonal) { g.Children.Add(new LineGeometry(new Point(0, size), new Point(size, 0))); g.Children.Add(new LineGeometry(new Point(-size / 2, size / 2), new Point(size / 2, -size / 2))); g.Children.Add(new LineGeometry(new Point(size / 2, size * 1.5), new Point(size * 1.5, size / 2))); }
+        else g.Children.Add(new LineGeometry(new Point(0, size - 1), new Point(size, size - 1)));
+        var br = new DrawingBrush { Drawing = new GeometryDrawing(null, new Pen(new SolidColorBrush(c), diagonal ? 2 : 1), g), TileMode = TileMode.Tile, Viewport = new Rect(0, 0, size, size), ViewportUnits = BrushMappingMode.Absolute, Viewbox = new Rect(0, 0, size, size), ViewboxUnits = BrushMappingMode.Absolute, Opacity = opacity };
+        return br;
+    }
+
     void BuildEntry(Grid root)
     {
-        entry = new Grid { Background = new LinearGradientBrush(Color.FromRgb(5, 7, 14), Color.FromRgb(16, 10, 30), 90), Visibility = Visibility.Collapsed };
+        entry = new Grid { Background = new SolidColorBrush(Color.FromRgb(4, 5, 10)), Visibility = Visibility.Collapsed, ClipToBounds = true };
         Panel.SetZIndex(entry, 90);
-        var col = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
-        col.Children.Add(new TextBlock { Text = "À QUOI VEUX-TU JOUER ?", FontSize = 34, FontWeight = FontWeights.Black, Foreground = new SolidColorBrush(Color.FromRgb(190, 196, 215)), HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 0, 0, 44) });
-        var row = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center };
-        row.Children.Add(MakeEntryTile(0, "🖥", "PC", Color.FromRgb(0, 190, 150), Color.FromRgb(40, 120, 255)));
-        row.Children.Add(MakeEntryTile(1, "🕹", "RÉTRO", Color.FromRgb(170, 80, 255), Color.FromRgb(255, 70, 110)));
-        col.Children.Add(row);
-        col.Children.Add(new TextBlock { Text = "◄ ►  choisir      A  valider      B  quitter", FontSize = 16, Foreground = new SolidColorBrush(Color.FromRgb(130, 136, 160)), HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 34, 0, 0) });
-        entry.Children.Add(col);
+
+        // ----- moitié PC : bleu nuit et turquoise, rayures de fibre de carbone, halo néon
+        var pcPanel = new Grid { Background = new LinearGradientBrush(new GradientStopCollection { new(Color.FromRgb(3, 12, 28), 0), new(Color.FromRgb(0, 70, 105), 0.55), new(Color.FromRgb(0, 190, 150), 1) }, 55) };
+        pcPanel.Children.Add(new Rectangle { Fill = TileLines(Colors.White, 0.07, 26, true), IsHitTestVisible = false });
+        pcPanel.Children.Add(new Ellipse { Width = 900, Height = 900, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(-380, 0, 0, -480), IsHitTestVisible = false,
+            Fill = new RadialGradientBrush(Color.FromArgb(0x70, 0, 255, 200), Color.FromArgb(0, 0, 255, 200)) });
+        var pcDeco = new Canvas { IsHitTestVisible = false }; pcPanel.Children.Add(pcDeco);
+        var pcDim = new Rectangle { Fill = new SolidColorBrush(Color.FromArgb(0x99, 0, 0, 0)), IsHitTestVisible = false };
+        pcPanel.Children.Add(pcDim); entryDims.Add(pcDim);
+
+        // ----- moitié RÉTRO : violet / rose synthwave, soleil, grille en perspective, lignes de balayage
+        var retroPanel = new Grid { Background = new LinearGradientBrush(new GradientStopCollection { new(Color.FromRgb(14, 4, 40), 0), new(Color.FromRgb(90, 15, 120), 0.6), new(Color.FromRgb(255, 60, 120), 1) }, 120) };
+        var sun = new Ellipse { Width = 340, Height = 340, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, IsHitTestVisible = false,
+            Fill = new LinearGradientBrush(Color.FromRgb(255, 225, 90), Color.FromRgb(255, 50, 130), 90) };
+        var floor = new Rectangle { Fill = new SolidColorBrush(Color.FromRgb(10, 3, 28)), HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Bottom, IsHitTestVisible = false };
+        var grid = new Canvas { IsHitTestVisible = false };
+        retroPanel.Children.Add(sun); retroPanel.Children.Add(floor); retroPanel.Children.Add(grid);
+        var retroDeco = new Canvas { IsHitTestVisible = false }; retroPanel.Children.Add(retroDeco);
+        retroPanel.Children.Add(new Rectangle { Fill = TileLines(Colors.Black, 0.35, 4, false), IsHitTestVisible = false });
+        var retroDim = new Rectangle { Fill = new SolidColorBrush(Color.FromArgb(0x99, 0, 0, 0)), IsHitTestVisible = false };
+        retroPanel.Children.Add(retroDim); entryDims.Add(retroDim);
+
+        // ----- trait néon en diagonale entre les deux moitiés
+        var neonLine = new System.Windows.Shapes.Line { StrokeThickness = 6, IsHitTestVisible = false,
+            Stroke = new LinearGradientBrush(new GradientStopCollection { new(Color.FromRgb(0, 255, 210), 0), new(Color.FromRgb(255, 70, 190), 1) }, 90),
+            Effect = new DropShadowEffect { Color = Color.FromRgb(180, 120, 255), BlurRadius = 28, ShadowDepth = 0, Opacity = 1 } };
+
+        var title = new TextBlock { Text = "À QUOI VEUX-TU JOUER ?", FontSize = 34, FontWeight = FontWeights.Black, Foreground = Brushes.White, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 46, 0, 0), IsHitTestVisible = false,
+            Effect = new DropShadowEffect { Color = Colors.Black, BlurRadius = 14, ShadowDepth = 2, Opacity = 0.9 } };
+        var help = new TextBlock { Text = "◄ ►  choisir      A  valider      B  quitter", FontSize = 16, Foreground = new SolidColorBrush(Color.FromRgb(200, 205, 225)), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, 38), IsHitTestVisible = false,
+            Effect = new DropShadowEffect { Color = Colors.Black, BlurRadius = 10, ShadowDepth = 1, Opacity = 0.9 } };
+
+        var pcTile = MakeEntryTile(0, "🖥", "PC", "STEAM · EPIC · GOG · XBOX…", Color.FromRgb(0, 255, 200),
+            new LinearGradientBrush(new GradientStopCollection { new(Color.FromRgb(0, 255, 200), 0), new(Color.FromRgb(40, 140, 255), 0.5), new(Color.FromRgb(170, 80, 255), 1) }, 0), new FontFamily("Bahnschrift"));          // bandeau « RGB » façon clavier gamer
+        var retroTile = MakeEntryTile(1, "🕹", "RETRO", "SNES · N64 · PS2 · WII · SEGA…", Color.FromRgb(255, 90, 200),
+            new LinearGradientBrush(new GradientStopCollection { new(Color.FromRgb(255, 225, 60), 0), new(Color.FromRgb(255, 140, 40), 0.33), new(Color.FromRgb(255, 50, 130), 0.66), new(Color.FromRgb(150, 60, 255), 1) }, 0), new FontFamily("Consolas"));          // bandes de couleurs des années 80
+        pcTile.HorizontalAlignment = HorizontalAlignment.Left; retroTile.HorizontalAlignment = HorizontalAlignment.Left;
+        pcPanel.MouseLeftButtonUp += (_, _) => EntryChoose(0); pcPanel.MouseEnter += (_, _) => { entrySel = 0; RefreshEntry(); };
+        retroPanel.MouseLeftButtonUp += (_, _) => EntryChoose(1); retroPanel.MouseEnter += (_, _) => { entrySel = 1; RefreshEntry(); };
+        pcPanel.Cursor = Cursors.Hand; retroPanel.Cursor = Cursors.Hand;
+
+        entry.Children.Add(retroPanel); entry.Children.Add(pcPanel); entry.Children.Add(neonLine);
+        entry.Children.Add(pcTile); entry.Children.Add(retroTile); entry.Children.Add(title); entry.Children.Add(help);
+        entry.SizeChanged += (_, _) => LayoutEntry(pcPanel, retroPanel, neonLine, pcTile, retroTile, sun, floor, grid, pcDeco, retroDeco);
         root.Children.Add(entry);
         ShowEntry();      // visible dès la création de la fenêtre : la bibliothèque n'apparaît jamais avant les tuiles
     }
 
-    Border MakeEntryTile(int idx, string icon, string name, Color c1, Color c2)
+    /// <summary>Découpe écran en deux moitiés séparées par une diagonale (haut à droite, bas à gauche) et place les décors.</summary>
+    void LayoutEntry(Grid pcPanel, Grid retroPanel, System.Windows.Shapes.Line neon, Border pcTile, Border retroTile, Ellipse sun, Rectangle floor, Canvas grid, Canvas pcDeco, Canvas retroDeco)
     {
-        var cnt = new TextBlock { FontSize = 26, FontWeight = FontWeights.Bold, Foreground = Brushes.White, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 22, 0, 0) };
+        double W = entry.ActualWidth, H = entry.ActualHeight; if (W < 200 || H < 200) return;
+        double xt = W * 0.57, xb = W * 0.43;          // abscisse de la diagonale en haut / en bas
+        PathGeometry Poly(params Point[] pts) { var f = new PathFigure { StartPoint = pts[0], IsClosed = true }; for (int i = 1; i < pts.Length; i++) f.Segments.Add(new LineSegment(pts[i], true)); return new PathGeometry(new[] { f }); }
+        pcPanel.Clip = Poly(new Point(0, 0), new Point(xt, 0), new Point(xb, H), new Point(0, H));
+        retroPanel.Clip = Poly(new Point(xt, 0), new Point(W, 0), new Point(W, H), new Point(xb, H));
+        neon.X1 = xt; neon.Y1 = 0; neon.X2 = xb; neon.Y2 = H;
+        pcTile.Margin = new Thickness(W * 0.26 - pcTile.Width / 2, 0, 0, 0); retroTile.Margin = new Thickness(W * 0.74 - retroTile.Width / 2, 0, 0, 0);
+        // décor rétro : soleil à l'horizon, sol sombre et grille en perspective
+        double hz = H * 0.60, cx = W * 0.74;
+        sun.Margin = new Thickness(cx - sun.Width / 2, hz - sun.Height * 0.72, 0, 0);
+        floor.Height = H - hz;
+        grid.Children.Clear();
+        var neonGrid = new SolidColorBrush(Color.FromArgb(0xCC, 255, 70, 200));
+        for (int i = -12; i <= 12; i++) grid.Children.Add(new System.Windows.Shapes.Line { X1 = cx + i * 24, Y1 = hz, X2 = cx + i * 190, Y2 = H, Stroke = neonGrid, StrokeThickness = 1.4 });
+        for (int k = 1; k <= 9; k++) { double y = hz + (H - hz) * Math.Pow(k / 9.0, 2.0); grid.Children.Add(new System.Windows.Shapes.Line { X1 = 0, Y1 = y, X2 = W, Y2 = y, Stroke = neonGrid, StrokeThickness = 1.4 }); }
+        grid.Children.Add(new System.Windows.Shapes.Line { X1 = 0, Y1 = hz, X2 = W, Y2 = hz, Stroke = new SolidColorBrush(Color.FromRgb(255, 140, 230)), StrokeThickness = 2.5 });
+        BuildPcDeco(pcDeco, W, H, xt, xb); BuildRetroDeco(retroDeco, W, H, xt, xb);
+    }
+
+    static Color Hsv(double h, double s, double v)
+    {
+        h = (h % 360 + 360) % 360; double c = v * s, x = c * (1 - Math.Abs(h / 60 % 2 - 1)), m = v - c; double r = 0, g = 0, b = 0;
+        if (h < 60) { r = c; g = x; } else if (h < 120) { r = x; g = c; } else if (h < 180) { g = c; b = x; } else if (h < 240) { g = x; b = c; } else if (h < 300) { r = x; b = c; } else { r = c; b = x; }
+        return Color.FromRgb((byte)((r + m) * 255), (byte)((g + m) * 255), (byte)((b + m) * 255));
+    }
+
+    /// <summary>Décor PC gaming : faisceaux lumineux, grand écran de jeu, clavier mécanique rétro-éclairé en dégradé RGB.</summary>
+    static void BuildPcDeco(Canvas c, double W, double H, double xt, double xb)
+    {
+        c.Children.Clear(); c.Width = W; c.Height = H;
+        for (int i = 0; i < 4; i++)          // faisceaux de lumière
+        {
+            double x0 = W * (0.04 + i * 0.13);
+            var beam = new System.Windows.Shapes.Polygon { Fill = new LinearGradientBrush(Color.FromArgb(0x30, 120, 255, 255), Color.FromArgb(0, 120, 255, 255), 90), IsHitTestVisible = false,
+                Points = new PointCollection { new Point(x0, 0), new Point(x0 + W * 0.05, 0), new Point(x0 - W * 0.12 + W * 0.05, H * 0.8), new Point(x0 - W * 0.12, H * 0.8) } };
+            c.Children.Add(beam);
+        }
+        // écran
+        double mw = W * 0.34, mh = H * 0.46, mx = W * 0.26 - mw / 2, my = H * 0.17;
+        var mon = new Border { Width = mw, Height = mh, CornerRadius = new CornerRadius(14), BorderThickness = new Thickness(4), BorderBrush = new SolidColorBrush(Color.FromArgb(0x90, 0, 255, 215)),
+            Background = new LinearGradientBrush(Color.FromArgb(0x38, 0, 220, 255), Color.FromArgb(0x10, 120, 80, 255), 60), Effect = new DropShadowEffect { Color = Color.FromRgb(0, 255, 210), BlurRadius = 30, ShadowDepth = 0, Opacity = 0.7 } };
+        Canvas.SetLeft(mon, mx); Canvas.SetTop(mon, my); c.Children.Add(mon);
+        var neck = new Border { Width = mw * 0.05, Height = H * 0.07, Background = new SolidColorBrush(Color.FromArgb(0x70, 0, 255, 215)) }; Canvas.SetLeft(neck, W * 0.26 - neck.Width / 2); Canvas.SetTop(neck, my + mh); c.Children.Add(neck);
+        var foot = new Border { Width = mw * 0.32, Height = 8, CornerRadius = new CornerRadius(4), Background = new SolidColorBrush(Color.FromArgb(0x80, 0, 255, 215)) }; Canvas.SetLeft(foot, W * 0.26 - foot.Width / 2); Canvas.SetTop(foot, my + mh + H * 0.07); c.Children.Add(foot);
+        // clavier rétro-éclairé : une teinte par colonne
+        int cols = 15, rows = 4; double kw = W * 0.44 / cols, kh = H * 0.036, gap = 5, ky = H * 0.80, kx0 = W * 0.03;
+        for (int r = 0; r < rows; r++)
+            for (int k = 0; k < cols; k++)
+            {
+                if (r == 3 && (k < 3 || k > 11)) continue;
+                var col = Hsv(170 + k * 14 + r * 6, 0.85, 1.0);
+                bool space = r == 3 && k == 3; double w = space ? kw * 8.6 : kw - gap; if (r == 3 && k > 3 && k <= 11) continue;
+                var key = new Border { Width = Math.Max(6, w), Height = kh, CornerRadius = new CornerRadius(4), Background = new SolidColorBrush(Color.FromArgb(0x60, col.R, col.G, col.B)), BorderBrush = new SolidColorBrush(Color.FromArgb(0xB0, col.R, col.G, col.B)), BorderThickness = new Thickness(1.2),
+                    Effect = new DropShadowEffect { Color = col, BlurRadius = 10, ShadowDepth = 0, Opacity = 0.7 } };
+                Canvas.SetLeft(key, kx0 + k * kw + (r % 2) * kw * 0.25 * (r == 3 ? 0 : 1)); Canvas.SetTop(key, ky + r * (kh + gap)); c.Children.Add(key);
+            }
+    }
+
+    /// <summary>Décor rétro gaming : manette à croix directionnelle, pixels qui flottent, bords d'écran de télé à tube.</summary>
+    static void BuildRetroDeco(Canvas c, double W, double H, double xt, double xb)
+    {
+        c.Children.Clear(); c.Width = W; c.Height = H;
+        var rnd = new Random(7); Color[] pal = { Color.FromRgb(255, 225, 60), Color.FromRgb(255, 120, 40), Color.FromRgb(255, 60, 140), Color.FromRgb(160, 80, 255), Color.FromRgb(0, 230, 255) };
+        for (int i = 0; i < 38; i++)          // pixels qui flottent
+        {
+            double sz = 8 + rnd.Next(3) * 6; var col = pal[rnd.Next(pal.Length)];
+            var px = new Border { Width = sz, Height = sz, Background = new SolidColorBrush(Color.FromArgb((byte)(0x50 + rnd.Next(0x50)), col.R, col.G, col.B)), Effect = new DropShadowEffect { Color = col, BlurRadius = 8, ShadowDepth = 0, Opacity = 0.7 } };
+            Canvas.SetLeft(px, W * 0.46 + rnd.NextDouble() * W * 0.54); Canvas.SetTop(px, rnd.NextDouble() * H * 0.55); c.Children.Add(px);
+        }
+        // manette : corps, croix, deux boutons, start / select
+        double gw = W * 0.34, gh = gw * 0.46, gx = W * 0.74 - gw / 2, gy = H * 0.19;
+        var edge = new SolidColorBrush(Color.FromArgb(0xA0, 255, 130, 230)); var fillB = new SolidColorBrush(Color.FromArgb(0x26, 255, 90, 200));
+        var body = new Border { Width = gw, Height = gh, CornerRadius = new CornerRadius(gh * 0.22), BorderThickness = new Thickness(4), BorderBrush = edge, Background = fillB, Effect = new DropShadowEffect { Color = Color.FromRgb(255, 70, 190), BlurRadius = 30, ShadowDepth = 0, Opacity = 0.8 } };
+        Canvas.SetLeft(body, gx); Canvas.SetTop(body, gy); c.Children.Add(body);
+        double dx = gx + gw * 0.2, dy = gy + gh * 0.5, ar = gh * 0.2;
+        var h1 = new Border { Width = ar * 2.6, Height = ar * 0.9, Background = edge, CornerRadius = new CornerRadius(3) }; Canvas.SetLeft(h1, dx - ar * 1.3); Canvas.SetTop(h1, dy - ar * 0.45); c.Children.Add(h1);
+        var v1 = new Border { Width = ar * 0.9, Height = ar * 2.6, Background = edge, CornerRadius = new CornerRadius(3) }; Canvas.SetLeft(v1, dx - ar * 0.45); Canvas.SetTop(v1, dy - ar * 1.3); c.Children.Add(v1);
+        double bx = gx + gw * 0.76, br = gh * 0.14;
+        foreach (var (ox, oy, col) in new[] { (-br * 1.3, br * 0.8, Color.FromRgb(255, 225, 60)), (br * 1.3, -br * 0.8, Color.FromRgb(255, 60, 140)) })
+        {
+            var btn = new System.Windows.Shapes.Ellipse { Width = br * 2, Height = br * 2, Fill = new SolidColorBrush(Color.FromArgb(0x70, col.R, col.G, col.B)), Stroke = new SolidColorBrush(Color.FromArgb(0xD0, col.R, col.G, col.B)), StrokeThickness = 3 };
+            Canvas.SetLeft(btn, bx + ox - br); Canvas.SetTop(btn, dy + oy - br); c.Children.Add(btn);
+        }
+        for (int i = 0; i < 2; i++) { var pill = new Border { Width = gw * 0.1, Height = 8, CornerRadius = new CornerRadius(4), Background = edge }; Canvas.SetLeft(pill, gx + gw * (0.40 + i * 0.13)); Canvas.SetTop(pill, dy + gh * 0.12); c.Children.Add(pill); }
+    }
+
+    Border MakeEntryTile(int idx, string icon, string name, string sub, Color glow, Brush bar, FontFamily font)
+    {
+        var cnt = new TextBlock { FontSize = 26, FontWeight = FontWeights.Bold, Foreground = Brushes.White, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 18, 0, 0), FontFamily = new FontFamily("Consolas, Bahnschrift") };
         entryCounts.Add(cnt);
         var sp = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
-        sp.Children.Add(new TextBlock { Text = icon, FontSize = 120, HorizontalAlignment = HorizontalAlignment.Center });
-        sp.Children.Add(new TextBlock { Text = name, FontSize = 38, FontWeight = FontWeights.Black, Foreground = Brushes.White, HorizontalAlignment = HorizontalAlignment.Center, TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(24, 10, 24, 0) });
+        sp.Children.Add(new TextBlock { Text = icon, FontSize = 120, HorizontalAlignment = HorizontalAlignment.Center, Effect = new DropShadowEffect { Color = glow, BlurRadius = 30, ShadowDepth = 0, Opacity = 0.9 } });
+        sp.Children.Add(new TextBlock { Text = name, FontSize = 84, FontWeight = FontWeights.Black, Foreground = Brushes.White, HorizontalAlignment = HorizontalAlignment.Center, FontStyle = FontStyles.Italic, FontFamily = font, Margin = new Thickness(0, -6, 0, 0),
+            Effect = new DropShadowEffect { Color = glow, BlurRadius = 26, ShadowDepth = 0, Opacity = 1 } });
+        sp.Children.Add(new TextBlock { Text = "G A M I N G", FontSize = 34, FontWeight = FontWeights.Black, FontFamily = font, Foreground = new SolidColorBrush(glow), HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, -4, 0, 0),
+            Effect = new DropShadowEffect { Color = glow, BlurRadius = 18, ShadowDepth = 0, Opacity = 1 } });
+        sp.Children.Add(new Border { Height = 6, Width = 300, CornerRadius = new CornerRadius(3), Background = bar, Margin = new Thickness(0, 10, 0, 6), HorizontalAlignment = HorizontalAlignment.Center, Effect = new DropShadowEffect { Color = glow, BlurRadius = 16, ShadowDepth = 0, Opacity = 0.9 } });
+        sp.Children.Add(new TextBlock { Text = sub, FontSize = 15, FontWeight = FontWeights.SemiBold, Foreground = new SolidColorBrush(Color.FromArgb(0xE0, glow.R, glow.G, glow.B)), HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 4, 0, 0) });
         sp.Children.Add(cnt);
-        var t = new Border
-        {
-            Width = 520, Height = 430, Margin = new Thickness(26, 0, 26, 0), CornerRadius = new CornerRadius(26), BorderThickness = new Thickness(4), BorderBrush = Brushes.Transparent, Cursor = Cursors.Hand,
-            RenderTransformOrigin = new Point(0.5, 0.5), RenderTransform = new ScaleTransform(1, 1), Tag = c1, Child = sp,
-            Background = new LinearGradientBrush(Color.FromArgb(0xC0, c1.R, c1.G, c1.B), Color.FromArgb(0xC0, c2.R, c2.G, c2.B), 45)
-        };
-        t.MouseLeftButtonUp += (_, _) => EntryChoose(idx);
-        t.MouseEnter += (_, _) => { entrySel = idx; RefreshEntry(); };
+        var t = new Border { Width = 560, Height = 440, VerticalAlignment = VerticalAlignment.Center, Background = Brushes.Transparent, RenderTransformOrigin = new Point(0.5, 0.5), RenderTransform = new ScaleTransform(1, 1), Tag = glow, Child = sp, IsHitTestVisible = false };
         entryTiles.Add(t);
         return t;
     }
@@ -597,9 +732,9 @@ public partial class BigPictureWindow : Window
         {
             bool on = entrySel == i;
             var st = (ScaleTransform)entryTiles[i].RenderTransform;
-            st.ScaleX = st.ScaleY = on ? 1.07 : 0.96;
-            entryTiles[i].Opacity = on ? 1 : 0.55;
-            entryTiles[i].BorderBrush = on ? Brushes.White : Brushes.Transparent;
+            st.ScaleX = st.ScaleY = on ? 1.1 : 0.9;
+            entryTiles[i].Opacity = on ? 1 : 0.6;
+            if (i < entryDims.Count) entryDims[i].Visibility = on ? Visibility.Collapsed : Visibility.Visible;          // la moitié non choisie est assombrie
         }
     }
 
@@ -1207,13 +1342,6 @@ public partial class BigPictureWindow : Window
         if (!PcStores.Contains(name) && !EmuTabNames.Contains(name) && name != "Recompilation") return tb;
         // plateformes : le logo seul (le nom reste en infobulle) ; l'onglet PS3 montre le logo RPCS3
         var emuName = PlatformTile.EmulatorOf(name);
-        try          // thème Batocera actif : son logo de la console remplace le logo de Sanctuary
-        {
-            var tk = ThemeStore.KeyOfTab(name); var tp = tk == null ? null : ThemeStore.Asset(ThemeStore.ActiveName, tk, "logo");
-            var timg = tp == null ? null : ThemeStore.Visual(tp, 88, 32, 200);
-            if (timg != null) { timg.Margin = new Thickness(4, 0, 4, 0); timg.VerticalAlignment = VerticalAlignment.Center; timg.ToolTip = emuName != null ? name + " · " + emuName : name; return timg; }
-        }
-        catch { }
         var logo = PlatformTile.LogoBox(name, 88, 32, Brushes.White); logo.Margin = new Thickness(4, 0, 4, 0); logo.VerticalAlignment = VerticalAlignment.Center; logo.ToolTip = emuName != null ? name + " · " + emuName : name;          // logo de la console dans une boîte de taille unique ; l'émulateur est dans l'infobulle
         if (name == "Recompilation") logo.ToolTip = "Recompilation";
         return logo;          // logo seul, sans nom
@@ -1243,36 +1371,9 @@ public partial class BigPictureWindow : Window
         title.Text = ""; sub.Text = ""; pills.Children.Clear(); plats.Children.Clear(); playBtn.Visibility = Visibility.Collapsed; sheetBtn.Visibility = Visibility.Collapsed; counter.Text = "";
         SetBackground(null);
         scrollCur = 0; scrollTarget = 0;
-        ApplyThemeBg();
         if (current.Count > 0) shelf.SelectedIndex = 0;
         LoadCovers(0);
         Dispatcher.BeginInvoke(new Action(() => { var sv = FindScroll(shelf); sv?.ScrollToHorizontalOffset(0); scrollCur = 0; CenterSelected(); }), DispatcherPriority.Loaded);
-    }
-
-    readonly Image themeBg = new() { Stretch = Stretch.UniformToFill, Opacity = 0.5, IsHitTestVisible = false, Visibility = Visibility.Collapsed };
-    /// <summary>Fond du thème Batocera pour la console de l'onglet (espace émulation seulement).</summary>
-    readonly Canvas themeCanvas = new() { IsHitTestVisible = false, ClipToBounds = true, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, Visibility = Visibility.Collapsed };
-    void ApplyThemeBg()
-    {
-        try
-        {
-            if (!bgHost.Children.Contains(themeBg)) { bgHost.Children.Insert(0, themeBg); bgHost.Children.Insert(1, themeCanvas); bgHost.SizeChanged += (_, _) => ApplyThemeBg(); }
-            themeCanvas.Visibility = Visibility.Collapsed;
-            if (bgGroup == "emu" && tab >= 0 && tab < tabs.Count && !string.IsNullOrEmpty(ThemeStore.ActiveName))          // mise en page du thème (images, textes, rectangles fixes)
-            {
-                var k0 = ThemeStore.KeyOfTab(tabs[tab].Name); double w0 = bgHost.ActualWidth, h0 = bgHost.ActualHeight;
-                if (k0 != null && w0 > 100 && h0 > 100)
-                {
-                    var els = ThemeEngine.View(ThemeStore.ActiveName, k0);
-                    if (els.Count > 0 && ThemeEngine.Render(themeCanvas, els, w0, h0) > 0) { themeCanvas.Visibility = Visibility.Visible; themeBg.Visibility = Visibility.Collapsed; return; }
-                }
-            }
-            string path = null;
-            if (bgGroup == "emu" && tab >= 0 && tab < tabs.Count) { var k = ThemeStore.KeyOfTab(tabs[tab].Name); if (k != null) path = ThemeStore.Asset(ThemeStore.ActiveName, k, "bg"); }
-            var img = path == null || path.EndsWith(".svg", StringComparison.OrdinalIgnoreCase) ? null : ThemeStore.Load(path, 1920);
-            themeBg.Source = img; themeBg.Visibility = img != null ? Visibility.Visible : Visibility.Collapsed;
-        }
-        catch { themeBg.Visibility = Visibility.Collapsed; }
     }
 
     void LoadCovers(int center)

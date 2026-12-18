@@ -317,8 +317,6 @@ public class Config
     [JsonPropertyName("hide_owned")] public bool HideOwned { get; set; } = true;
     /// <summary>Jeux par ligne dans Ma bibliothèque : 0 = taille normale.</summary>
     [JsonPropertyName("lib_cols")] public int LibCols { get; set; }
-    /// <summary>Dossier du thème Batocera actif pour le Big Picture émulation (vide = style Sanctuary).</summary>
-    [JsonPropertyName("bato_theme")] public string BatoTheme { get; set; } = "";
     [JsonPropertyName("indie_client")] public bool IndieClient { get; set; } = true;          // INSTALLER IndieGala ouvre IGClient (faux = fenêtre Sanctuary, session conservée)
     [JsonPropertyName("auto_sync")] public bool AutoSync { get; set; } = true;
     [JsonPropertyName("deepl_key")] public string DeeplKey { get; set; } = "";

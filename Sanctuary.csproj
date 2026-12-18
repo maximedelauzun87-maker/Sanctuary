@@ -55,7 +55,10 @@
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Nefarius.ViGEm.Client" Version="1.21.256" />
-    <PackageReference Include="SharpVectors.Wpf" Version="1.8.5" />          <!-- affichage des images SVG des thèmes Batocera -->
+  </ItemGroup>
+  <ItemGroup>
+    <!-- anciens fichiers du thème Batocera (retiré) : ignorés même s'il en reste dans le dossier -->
+    <Compile Remove="ThemeStore.cs;ThemeEngine.cs;ThemeWindow.cs" />
   </ItemGroup>
 
 </Project>
