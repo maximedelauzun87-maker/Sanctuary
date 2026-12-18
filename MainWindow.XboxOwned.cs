@@ -42,6 +42,7 @@ public partial class MainWindow
     }
 
     /// <summary>Un jeu de la collection « Xbox PC » absent de la bibliothèque est compté mais jamais affiché : on l'y ajoute (« Pas joué »), sauf s'il a été retiré à la main. Même nom déjà présent : la collection reprend cette fiche.</summary>
+    readonly HashSet<string> xbLoggedExcl = new();
     void SyncXboxColToLib()
     {
         var col = colStore.Collections.FirstOrDefault(c => c.Name.Trim().Equals("Xbox PC", StringComparison.OrdinalIgnoreCase));
@@ -56,7 +57,7 @@ public partial class MainWindow
                 var cg = col.Games[i];
                 if (lib.Games.ContainsKey(cg.Id.ToString())) continue;
                 if (libByName.TryGetValue(NormName(cg.Name), out var same)) { col.Games[i] = same.CloneForLibrary(); colChanged = true; continue; }
-                if (excl.Contains(NormName(cg.Name))) continue;
+                if (excl.Contains(NormName(cg.Name))) { if (xbLoggedExcl.Add(NormName(cg.Name))) LogAdd("Xbox PC : « " + cg.Name + " » est dans la liste des jeux retirés à la main : non affiché."); continue; }
                 var ng = cg.CloneForLibrary(); ng.Status = "owned"; ng.Added = Fr.Now + k++;
                 lib.Games[ng.Id.ToString()] = ng; libByName[NormName(ng.Name)] = ng; libChanged = true;
             }
@@ -125,7 +126,7 @@ public partial class MainWindow
                     var xg = games[gi];
                     if (lib.Games.ContainsKey(xg.Id.ToString())) continue;
                     if (libByName.TryGetValue(NormName(xg.Name), out var lg2)) { games[gi] = lg2; continue; }
-                    if (excl.Contains(NormName(xg.Name))) continue;          // retiré à la main : reste caché
+                    if (excl.Contains(NormName(xg.Name))) { LogAdd("Xbox PC : « " + xg.Name + " » est dans la liste des jeux retirés à la main : non affiché."); continue; }          // retiré à la main : reste caché
                     var ng = xg.CloneForLibrary(); ng.Status = "owned"; ng.Added = Fr.Now + addedX;
                     lib.Games[ng.Id.ToString()] = ng; libByName[NormName(ng.Name)] = ng; addedX++;
                 }
@@ -138,6 +139,7 @@ public partial class MainWindow
                 BulkAddToCollection(col, games); BuildColList(); RefreshLibrary();
             }
             try { File.WriteAllText(Path.Combine(Paths.Data, "xboxpc_seed8.ok"), DateTime.Now.ToString("s")); } catch { }
+            LogAdd("Xbox PC : liste lue — " + names.Count + " jeux, " + games.Count + " dans la collection : " + string.Join(", ", games.Select(g => g.Name).Take(60)));
             XboxOwnedLabel.Text = $"✔ {games.Count} jeux dans la collection « Xbox PC ».";
             _ = XboxRefreshAsync();
             SetStatus($"✔ Xbox PC : {games.Count} jeux de ton compte.");
