@@ -598,8 +598,6 @@ public partial class BigPictureWindow : Window
             Stroke = new LinearGradientBrush(new GradientStopCollection { new(Color.FromRgb(0, 255, 210), 0), new(Color.FromRgb(255, 70, 190), 1) }, 90),
             Effect = new DropShadowEffect { Color = Color.FromRgb(180, 120, 255), BlurRadius = 28, ShadowDepth = 0, Opacity = 1 } };
 
-        var title = new TextBlock { Text = "À QUOI VEUX-TU JOUER ?", FontSize = 34, FontWeight = FontWeights.Black, Foreground = Brushes.White, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 46, 0, 0), IsHitTestVisible = false,
-            Effect = new DropShadowEffect { Color = Colors.Black, BlurRadius = 14, ShadowDepth = 2, Opacity = 0.9 } };
         var help = new TextBlock { Text = "◄ ►  choisir      A  valider      B  quitter", FontSize = 16, Foreground = new SolidColorBrush(Color.FromRgb(200, 205, 225)), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, 38), IsHitTestVisible = false,
             Effect = new DropShadowEffect { Color = Colors.Black, BlurRadius = 10, ShadowDepth = 1, Opacity = 0.9 } };
 
@@ -613,7 +611,7 @@ public partial class BigPictureWindow : Window
         pcPanel.Cursor = Cursors.Hand; retroPanel.Cursor = Cursors.Hand;
 
         entry.Children.Add(retroPanel); entry.Children.Add(pcPanel); entry.Children.Add(neonLine);
-        entry.Children.Add(pcTile); entry.Children.Add(retroTile); entry.Children.Add(title); entry.Children.Add(help);
+        entry.Children.Add(pcTile); entry.Children.Add(retroTile); entry.Children.Add(help);
         entry.SizeChanged += (_, _) => LayoutEntry(pcPanel, retroPanel, neonLine, pcTile, retroTile, sun, floor, grid, pcDeco, retroDeco);
         root.Children.Add(entry);
         ShowEntry();      // visible dès la création de la fenêtre : la bibliothèque n'apparaît jamais avant les tuiles
