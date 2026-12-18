@@ -34,7 +34,7 @@ public partial class MainWindow
         try
         {
             if (!MyXboxList) return;
-            var mark = Path.Combine(Paths.Data, "xboxpc_seed4.ok");
+            var mark = Path.Combine(Paths.Data, "xboxpc_seed5.ok");
             if (File.Exists(mark) && (MyXboxList || (DateTime.Now - File.GetLastWriteTime(mark)).TotalHours < 24)) return;
             await Dispatcher.InvokeAsync(() => XboxOwnedAsync());
         }
@@ -89,13 +89,30 @@ public partial class MainWindow
             for (int i = 0; i < found.Length; i++)
                 if (found[i] == null) { var id = LocalId(names[i] + "|xboxpc"); found[i] = new Game { Id = id, Name = names[i], Slug = "loc-" + Math.Abs(id), Platforms = new List<string> { "PC" } }; }
             var games = found.Where((g, i) => !consoleOnly[i]).GroupBy(g => g.Id).Select(x => x.First()).ToList();
+            // chaque jeu de la collection doit aussi être dans la bibliothèque (sinon il est compté mais jamais affiché) : ajouté en « Pas joué » ; un jeu déjà présent sous le même nom garde sa fiche
+            int addedX = 0;
+            lock (lib.Lock)
+            {
+                var libByName = new Dictionary<string, Game>(); foreach (var lg in lib.Games.Values) libByName.TryAdd(NormName(lg.Name), lg);
+                var excl = ExcludedSet();
+                for (int gi = 0; gi < games.Count; gi++)
+                {
+                    var xg = games[gi];
+                    if (lib.Games.ContainsKey(xg.Id.ToString())) continue;
+                    if (libByName.TryGetValue(NormName(xg.Name), out var lg2)) { games[gi] = lg2; continue; }
+                    if (excl.Contains(NormName(xg.Name))) continue;          // retiré à la main : reste caché
+                    var ng = xg.CloneForLibrary(); ng.Status = "owned"; ng.Added = Fr.Now + addedX;
+                    lib.Games[ng.Id.ToString()] = ng; libByName[NormName(ng.Name)] = ng; addedX++;
+                }
+            }
+            if (addedX > 0) { lib.Save(); LogAdd("Xbox PC : " + addedX + " jeux ajoutés à la bibliothèque."); }
             var col = NewCollection("Xbox PC");
             if (col != null)
             {
                 if (MyXboxList || forced != null) { var keep = games.Select(g => g.Id).ToHashSet(); col.Games.RemoveAll(g => !keep.Contains(g.Id)); colStore.Updated = Fr.Now; colStore.Save(); }          // exactement ma liste : tout le reste est retiré
                 BulkAddToCollection(col, games); BuildColList(); RefreshLibrary();
             }
-            try { File.WriteAllText(Path.Combine(Paths.Data, "xboxpc_seed4.ok"), DateTime.Now.ToString("s")); } catch { }
+            try { File.WriteAllText(Path.Combine(Paths.Data, "xboxpc_seed5.ok"), DateTime.Now.ToString("s")); } catch { }
             XboxOwnedLabel.Text = $"✔ {games.Count} jeux dans la collection « Xbox PC ».";
             _ = XboxRefreshAsync();
             SetStatus($"✔ Xbox PC : {games.Count} jeux de ton compte.");
