@@ -1075,7 +1075,7 @@ public partial class DetailWindow : Window
     static string AchItemsFile => System.IO.Path.Combine(Paths.Data, "ach_items.json");
     static readonly object achFileGate = new();
 
-    bool achExpanded;
+    bool achExpanded, achExpandedNo;          // dépliage séparé : débloqués / verrouillés
     int steamAppId;
     async Task InitSteamAsync()
     {
@@ -1476,7 +1476,7 @@ public partial class DetailWindow : Window
                 Background = achFilter == key ? (Brush)FindResource("AccentBrush") : (Brush)FindResource("CardBrush"),
                 Child = new TextBlock { Text = label, FontSize = 12, Foreground = (Brush)FindResource("TextBrush") },
             };
-            b.MouseLeftButtonUp += (_, _) => { achFilter = key; achExpanded = false; RenderAchList(note); };
+            b.MouseLeftButtonUp += (_, _) => { achFilter = key; achExpanded = false; achExpandedNo = false; RenderAchList(note); };
             AchFilters.Children.Add(b);
         }
         Chip("all", "Tous"); Chip("yes", "✔ Débloqués"); Chip("no", "🔒 À débloquer");
@@ -1485,7 +1485,8 @@ public partial class DetailWindow : Window
         var shown = achItems.Where(x => achFilter == "all" || (achFilter == "yes" ? x.Earned == true : x.Earned != true)).ToList();
         var yesList = shown.Where(x => x.Earned == true).OrderByDescending(x => x.Date).ToList();
         var noList = shown.Where(x => x.Earned != true).ToList();
-        AchHeadYes.Visibility = Visibility.Collapsed; AchHeadNo.Visibility = Visibility.Collapsed;          // une seule grille de tuiles, sans titres de groupes
+        AchHeadYes.Visibility = yesList.Count > 0 ? Visibility.Visible : Visibility.Collapsed; AchHeadNo.Visibility = noList.Count > 0 ? Visibility.Visible : Visibility.Collapsed;          // comme Steam : débloqués en haut, verrouillés en bas
+        AchHeadYesText.Text = $"✔ Débloqués ({yesList.Count})"; AchHeadNoText.Text = $"🔒 Verrouillés ({noList.Count})";
         if (known > 0 && known == achItems.Count)          // en-tête « Mes succès : x / y (z %) », barre et ligne de détail
         {
             int pc0 = (int)Math.Round(100.0 * got / achItems.Count);
@@ -1496,7 +1497,8 @@ public partial class DetailWindow : Window
         var toTranslate = new List<(AchItem Item, TextBlock Title, TextBlock Body)>();
         void Tiles(List<AchItem> list, WrapPanel panel, int limit)
         {
-        foreach (var it in list.Take(achExpanded ? int.MaxValue : limit))
+        bool exp = panel == AchLocked ? achExpandedNo : achExpanded;
+        foreach (var it in list.Take(exp ? int.MaxValue : limit))
         {
             // tuile-icône horizontale ; le détail (titre, description, date) s'affiche au survol
             var tile = new Grid { Width = 46, Height = 46, Margin = new Thickness(0, 0, 5, 5), Cursor = Cursors.Help };
@@ -1543,7 +1545,7 @@ public partial class DetailWindow : Window
             panel.Children.Add(tile);
             if (it.Lang != "fr") toTranslate.Add((it, t, d));
         }
-        if (!achExpanded && list.Count > limit)
+        if (!exp && list.Count > limit)
         {
             var more = new Border
             {
@@ -1552,11 +1554,23 @@ public partial class DetailWindow : Window
                 ToolTip = $"Afficher les {list.Count - limit} autres succès",
                 Child = new TextBlock { Text = "+" + (list.Count - limit), FontSize = 14, FontWeight = FontWeights.Bold, Foreground = (Brush)FindResource("TextBrush"), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center },
             };
-            more.MouseLeftButtonUp += (_, _) => { achExpanded = true; RenderAchList(note); };
+            more.MouseLeftButtonUp += (_, _) => { if (panel == AchLocked) achExpandedNo = true; else achExpanded = true; RenderAchList(note); };
             panel.Children.Add(more);
         }
+        else if (exp && list.Count > limit)          // tout est affiché : une tuile « − » permet de replier
+        {
+            var less = new Border
+            {
+                Width = 46, Height = 46, Margin = new Thickness(0, 0, 5, 5), CornerRadius = new CornerRadius(4), Cursor = Cursors.Hand,
+                Background = (Brush)FindResource("CardBrush"), BorderBrush = (Brush)FindResource("AccentBrush"), BorderThickness = new Thickness(2), ToolTip = "Replier",
+                Child = new TextBlock { Text = "−", FontSize = 20, FontWeight = FontWeights.Bold, Foreground = (Brush)FindResource("TextBrush"), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center },
+            };
+            less.MouseLeftButtonUp += (_, _) => { if (panel == AchLocked) achExpandedNo = false; else achExpanded = false; RenderAchList(note); };
+            panel.Children.Add(less);
         }
-        Tiles(yesList.Concat(noList).ToList(), AchItems, 14);          // une rangée d'icônes, puis la tuile « +N » affiche tous les autres (comme sur Steam)
+        }
+        Tiles(yesList, AchItems, 14);          // une rangée d'icônes, puis la tuile « +N » affiche tous les autres (comme sur Steam)
+        Tiles(noList, AchLocked, 14);
         if (main.Cfg.Translate) _ = TranslateAchAsync(toTranslate);
     }
 

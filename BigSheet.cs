@@ -517,6 +517,13 @@ public class BigSheet : Grid
         host.Children.Add(wrap);
         int shown = 0;
         Border plus = null;
+        void Collapse()
+        {
+            foreach (var c in wrap.Children.OfType<FrameworkElement>().ToList()) Unregister(c);
+            wrap.Children.Clear(); plus = null; shown = 0;
+            More();
+            if (nav.Count > 0 && wrap.Children.Count > 0 && wrap.Children[0] is FrameworkElement f0) { int k = nav.IndexOf(f0); if (k >= 0) SetFocus(k); }
+        }
         void More(bool focusNew = false)
         {
             if (plus != null) { wrap.Children.Remove(plus); Unregister(plus); }
@@ -533,7 +540,18 @@ public class BigSheet : Grid
                 plus.MouseLeftButtonUp += (_, _) => More(true);
                 wrap.Children.Add(plus); Register(plus);
             }
-            else plus = null;
+            else
+            {
+                plus = null;
+                if (revealAll && items.Count > page)          // tout est affiché : une tuile « − » permet de replier
+                {
+                    var less = new Border { Width = 56, Height = 56, CornerRadius = new CornerRadius(10), Margin = new Thickness(0, 0, 8, 8), Cursor = Cursors.Hand, VerticalAlignment = VerticalAlignment.Top,
+                        Background = new SolidColorBrush(Color.FromArgb(0x50, 255, 255, 255)), BorderBrush = Brushes.White, BorderThickness = new Thickness(1.5), ToolTip = "Replier",
+                        Child = new TextBlock { Text = "−", FontSize = 30, FontWeight = FontWeights.Bold, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center } };
+                    less.MouseLeftButtonUp += (_, _) => Collapse();
+                    wrap.Children.Add(less); Register(less);
+                }
+            }
             if (focusNew && firstNew < nav.Count) SetFocus(firstNew);
         }
         More();
@@ -712,8 +730,17 @@ public class BigSheet : Grid
                 b.MouseLeftButtonUp += (_, _) => new AchGuideWindow(owner, game.Name, itRef.Title, itRef.Url, MainWindow.AchKind(string.Join(" ", game.Platforms ?? new List<string>()))).Show();
                 return b;
             };
-            var allAch = unlocked.Concat(locked).ToList();          // débloqués d'abord (les plus récents en tête), puis les verrouillés
-            PagedStrip(achBox, allAch, cell, 14, true);          // une rangée, puis la tuile « +N » affiche tous les autres
+            // comme Steam : débloqués en haut, verrouillés en bas ; chaque groupe = une rangée, puis « +N » (tout afficher) et « − » (replier)
+            if (unlocked.Count > 0)
+            {
+                achBox.Children.Add(new TextBlock { Text = $"✔ Débloqués ({unlocked.Count})", FontSize = 14, FontWeight = FontWeights.SemiBold, Foreground = Brushes.White, Margin = new Thickness(0, 0, 0, 6) });
+                PagedStrip(achBox, unlocked, cell, 14, true);
+            }
+            if (locked.Count > 0)
+            {
+                achBox.Children.Add(new TextBlock { Text = $"🔒 Verrouillés ({locked.Count})", FontSize = 14, FontWeight = FontWeights.SemiBold, Foreground = Brushes.White, Margin = new Thickness(0, 8, 0, 6) });
+                PagedStrip(achBox, locked, cell, 14, true);
+            }
             achBox.Children.Add(achDetail);
         }
         catch (Exception ex) { try { main.LogAdd("Fiche Big Picture, succès : " + ex.Message); } catch { } }
