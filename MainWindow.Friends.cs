@@ -388,7 +388,17 @@ public partial class MainWindow
     }
 
     /// <summary>Amis Xbox via OpenXBL (xbl.io) : clé gratuite après connexion avec le compte Microsoft.</summary>
+    List<JsonNode> xfCache; DateTime xfAt = DateTime.MinValue, xfBlockUntil = DateTime.MinValue;
     async Task<List<JsonNode>> XboxFriendsAsync()
+    {
+        // OpenXBL limite le nombre de requêtes (429 au-delà de 60 par 5 min) : résultat gardé 3 min ; après un refus, pause de 5 min
+        if (xfCache != null && (DateTime.Now - xfAt).TotalSeconds < 180) return xfCache;
+        if (DateTime.Now < xfBlockUntil) return xfCache ?? new List<JsonNode>();
+        try { var l = await XboxFriendsFetchAsync(); xfCache = l; xfAt = DateTime.Now; return l; }
+        catch (Exception ex) when (ex.Message.Contains("429") || ex.Message.Contains("504")) { xfBlockUntil = DateTime.Now.AddMinutes(5); return xfCache ?? new List<JsonNode>(); }
+    }
+
+    async Task<List<JsonNode>> XboxFriendsFetchAsync()
     {
         using var http = EmuHttp(); http.Timeout = TimeSpan.FromSeconds(30);
         var req = new HttpRequestMessage(HttpMethod.Get, "https://xbl.io/api/v2/friends");

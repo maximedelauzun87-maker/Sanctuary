@@ -34,7 +34,7 @@ public partial class MainWindow
         try
         {
             if (!MyXboxList) return;
-            var mark = Path.Combine(Paths.Data, "xboxpc_seed7.ok");
+            var mark = Path.Combine(Paths.Data, "xboxpc_seed8.ok");
             if (File.Exists(mark) && (MyXboxList || (DateTime.Now - File.GetLastWriteTime(mark)).TotalHours < 24)) return;
             await Dispatcher.InvokeAsync(() => XboxOwnedAsync());
         }
@@ -75,11 +75,12 @@ public partial class MainWindow
             else if (MyXboxList)          // ma bibliothèque Xbox (app Xbox, « Propriétaire ») : liste fixe, sans clé
                 names = XboxOwnedSeed.ToList();
             else return;          // plus d'import OpenXBL : seulement ma liste ou la lecture de l'app Xbox
+            if (MyXboxList && forced != null) foreach (var sn in XboxOwnedSeed) if (!names.Any(nx => NormName(nx) == NormName(sn))) names.Add(sn);          // ma liste fixe est toujours complète, même avec la lecture de l'app Xbox
             if (names.Count == 0) { XboxOwnedLabel.Text = "✖ Aucun jeu PC trouvé dans ton historique Xbox (voir le Journal)."; return; }
             // seuls les jeux installables sur PC (version Windows chez Microsoft) ; console seulement = écartés
             XboxOwnedLabel.Text = $"{names.Count} jeux lus, tri des jeux installables sur PC…";
             var pcNames = new List<string>(); int consoleDropped = 0;
-            var fk = XboxForceKeys(); fk.Add(NormName("Darwin's Paradox!")); foreach (var nm in names) { if (fk.Contains(NormName(nm)) || await XboxPcTitleOkAsync(nm) != false) pcNames.Add(nm); else consoleDropped++; }          // écartés seulement si Microsoft dit « pas de version Windows »
+            var fk = XboxForceKeys(); fk.Add(NormName("Darwin's Paradox!")); foreach (var nm in names) { if (MyXboxList || fk.Contains(NormName(nm)) || await XboxPcTitleOkAsync(nm) != false) pcNames.Add(nm); else consoleDropped++; }          // écartés seulement si Microsoft dit « pas de version Windows »
             try { Json.Write(XboxPcOkFile, xboxPcOk); } catch { }
             if (consoleDropped > 0) LogAdd($"Xbox : {consoleDropped} jeux non Windows écartés (console seulement ou non confirmés).");
             try { var sc0 = await ScanLaunchers(); foreach (var xo in sc0.Other.Where(x0 => x0.Store == "Xbox" && !string.IsNullOrWhiteSpace(x0.Name))) if (!pcNames.Any(pn0 => NormName(pn0) == NormName(xo.Name))) pcNames.Add(xo.Name); } catch { }          // jeux Xbox installés : toujours dans la collection, même hors de la liste
@@ -108,7 +109,7 @@ public partial class MainWindow
                 finally { gate.Release(); }
             }));
             for (int i = 0; i < found.Length; i++)          // trouvé sur IGDB sans aucune version PC (et pas installé) : pas compatible PC, on l'enlève
-                if (found[i] != null && !installedXb.Contains(NormName(names[i])) && !installedXb.Contains(NormName(found[i].Name)) && !(found[i].Platforms ?? new()).Any(p => p != null && (p.Contains("PC", StringComparison.OrdinalIgnoreCase) || p.Contains("Windows", StringComparison.OrdinalIgnoreCase))))
+                if (!MyXboxList && found[i] != null && !installedXb.Contains(NormName(names[i])) && !installedXb.Contains(NormName(found[i].Name)) && !(found[i].Platforms ?? new()).Any(p => p != null && (p.Contains("PC", StringComparison.OrdinalIgnoreCase) || p.Contains("Windows", StringComparison.OrdinalIgnoreCase))))
                 { LogAdd("Xbox PC : « " + names[i] + " » n'est pas compatible PC, retiré."); consoleOnly[i] = true; }
             for (int i = 0; i < found.Length; i++)
                 if (found[i] == null) { var id = LocalId(names[i] + "|xboxpc"); found[i] = new Game { Id = id, Name = names[i], Slug = "loc-" + Math.Abs(id), Platforms = new List<string> { "PC" } }; }
@@ -136,7 +137,7 @@ public partial class MainWindow
                 if (MyXboxList || forced != null) { var keep = games.Select(g => g.Id).ToHashSet(); col.Games.RemoveAll(g => !keep.Contains(g.Id)); colStore.Updated = Fr.Now; colStore.Save(); }          // exactement ma liste : tout le reste est retiré
                 BulkAddToCollection(col, games); BuildColList(); RefreshLibrary();
             }
-            try { File.WriteAllText(Path.Combine(Paths.Data, "xboxpc_seed7.ok"), DateTime.Now.ToString("s")); } catch { }
+            try { File.WriteAllText(Path.Combine(Paths.Data, "xboxpc_seed8.ok"), DateTime.Now.ToString("s")); } catch { }
             XboxOwnedLabel.Text = $"✔ {games.Count} jeux dans la collection « Xbox PC ».";
             _ = XboxRefreshAsync();
             SetStatus($"✔ Xbox PC : {games.Count} jeux de ton compte.");
