@@ -1726,20 +1726,22 @@ public partial class BigPictureWindow : Window
         _ = LoadTrailerAsync(g, v);      // vidéos IGDB (puis Steam / recherche par nom à défaut)
     }
 
-    readonly Dictionary<int, List<AchItem>> emuAchSeen = new();
+    readonly Dictionary<int, (List<AchItem> Items, long At)> emuAchSeen = new();          // liste lue + instant de lecture (relue après 45 s)
     /// <summary>Jeu émulé (PCSX2, DuckStation…) : barre de progression des succès RetroAchievements, comme pour les autres jeux.</summary>
     async Task LoadEmuAchAsync(Game g, int v)
     {
         try
         {
-            if (!emuAchSeen.TryGetValue(g.Id, out var items))
+            List<AchItem> items = null;
+            if (emuAchSeen.TryGetValue(g.Id, out var seen) && Environment.TickCount64 - seen.At < 45000) items = seen.Items;
+            if (items == null)
             {
                 await Task.Delay(450);          // on attend que la sélection se stabilise (défilement dans la liste)
                 if (v != sideVer) return;
                 var ra = main.RaEmuGame(g); if (ra == null) return;
                 items = await main.LoadAchItemsAsync(ra);
                 if (items == null || items.Count == 0) return;
-                emuAchSeen[g.Id] = items;
+                emuAchSeen[g.Id] = (items, Environment.TickCount64);
             }
             if (v != sideVer) return;
             var r = (Earned: items.Count(x => x.Earned == true), Total: items.Count);
