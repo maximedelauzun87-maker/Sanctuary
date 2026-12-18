@@ -922,19 +922,53 @@ public static class LauncherLocal
         xboxCache = null; return new List<LaunchOption>();
     }
 
+    /// <summary>Jeux Xbox / Game Pass installés, lus dans le registre (dépôt des paquets Windows) : rapide, sans PowerShell ni droits administrateur.</summary>
+    static List<(string pfn, string loc)> XboxFromRegistry()
+    {
+        var res = new List<(string pfn, string loc)>();
+        using var k = Microsoft.Win32.Registry.ClassesRoot.OpenSubKey(@"Local Settings\Software\Microsoft\Windows\CurrentVersion\AppModel\Repository\Packages");
+        if (k == null) return res;
+        foreach (var name in k.GetSubKeyNames())
+        {
+            try
+            {
+                var parts = name.Split('_');          // Editeur.Jeu_1.2.3.4_x64__8wekyb3d8bbwe
+                if (parts.Length < 5 || parts[3].Length > 0) continue;          // paquets de ressources ignorés
+                using var sk = k.OpenSubKey(name);
+                var loc = sk?.GetValue("PackageRootFolder") as string;
+                if (string.IsNullOrWhiteSpace(loc)) continue;
+                bool xg = loc.IndexOf("XboxGames", StringComparison.OrdinalIgnoreCase) >= 0;
+                bool game = xg || (loc.IndexOf("WindowsApps", StringComparison.OrdinalIgnoreCase) >= 0 && File.Exists(Path.Combine(loc, "MicrosoftGame.config")));
+                if (game) res.Add((parts[0] + "_" + parts[^1], loc));
+            }
+            catch { }
+        }
+        return res;
+    }
+
     static IEnumerable<LaunchOption> XboxScanOnce()
     {
         Dictionary<string, string> startApps = null;
         var psi = new ProcessStartInfo("powershell", "-NoProfile -NonInteractive -Command \"Get-AppxPackage | Where-Object { $_.InstallLocation -like '*XboxGames*' -or ($_.InstallLocation -like '*WindowsApps*' -and -not $_.IsFramework -and (Test-Path (Join-Path $_.InstallLocation 'MicrosoftGame.config'))) } | ForEach-Object { $_.PackageFamilyName + '|' + $_.InstallLocation }\"")
         { RedirectStandardOutput = true, UseShellExecute = false, CreateNoWindow = true, StandardOutputEncoding = System.Text.Encoding.UTF8 };
-        using var p = Process.Start(psi);
-        var output = p.StandardOutput.ReadToEnd();
-        if (!p.WaitForExit(20000)) { try { p.Kill(); } catch { } yield break; }
-        foreach (var line in output.Split('\n', StringSplitOptions.RemoveEmptyEntries))
+        var items = new List<(string pfn, string loc)>(); var seenPfn = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        try
         {
-            var parts = line.Trim().Split('|', 2);
-            if (parts.Length < 2) continue;
-            string pfn = parts[0], loc = parts[1];
+            using var p = Process.Start(psi);
+            var rd = p.StandardOutput.ReadToEndAsync();
+            if (!p.WaitForExit(30000)) { try { p.Kill(); } catch { } }          // PowerShell trop lent : on se rabat sur le registre ci-dessous
+            string output = ""; try { if (rd.Wait(3000)) output = rd.Result; } catch { }
+            foreach (var line in output.Split('\n', StringSplitOptions.RemoveEmptyEntries))
+            {
+                var parts = line.Trim().Split('|', 2);
+                if (parts.Length < 2 || string.IsNullOrWhiteSpace(parts[1])) continue;
+                if (seenPfn.Add(parts[0])) items.Add((parts[0], parts[1]));
+            }
+        }
+        catch { }
+        try { foreach (var it in XboxFromRegistry()) if (seenPfn.Add(it.pfn)) items.Add(it); } catch { }          // registre des paquets installés : complète (ou remplace) la liste de PowerShell
+        foreach (var (pfn, loc) in items)
+        {
             string appId = "Game";
             try
             {

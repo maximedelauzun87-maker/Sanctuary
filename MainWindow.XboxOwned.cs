@@ -58,6 +58,7 @@ public partial class MainWindow
             var fk = XboxForceKeys(); foreach (var nm in names) { if (fk.Contains(NormName(nm)) || await XboxPcTitleOkAsync(nm) != false) pcNames.Add(nm); else consoleDropped++; }          // écartés seulement si Microsoft dit « pas de version Windows »
             try { Json.Write(XboxPcOkFile, xboxPcOk); } catch { }
             if (consoleDropped > 0) LogAdd($"Xbox : {consoleDropped} jeux non Windows écartés (console seulement ou non confirmés).");
+            try { var sc0 = await ScanLaunchers(); foreach (var xo in sc0.Other.Where(x0 => x0.Store == "Xbox" && !string.IsNullOrWhiteSpace(x0.Name))) if (!pcNames.Any(pn0 => NormName(pn0) == NormName(xo.Name))) pcNames.Add(xo.Name); } catch { }          // jeux Xbox installés : toujours dans la collection, même hors de la liste
             names = pcNames;
             if (names.Count == 0) { XboxOwnedLabel.Text = "✖ Aucun jeu installable sur PC trouvé."; return; }
             XboxOwnedLabel.Text = $"{names.Count} jeux PC trouvés, liaison avec IGDB…";

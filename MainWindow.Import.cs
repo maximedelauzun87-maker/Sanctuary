@@ -92,7 +92,6 @@ public partial class MainWindow
         foreach (var kv in StoreCollections)
         {
             if (only != null && kv.Key != only) continue;
-            if (kv.Key == "Xbox" && MyXboxList) continue;          // « Xbox PC » : exactement ma liste fixe
             var grp = found.Where(f => f.Store == kv.Key && !string.IsNullOrWhiteSpace(f.Name)).ToList();
             if (grp.Count > 0)
             {
