@@ -498,21 +498,25 @@ public partial class MainWindow : Window
             foreach (var c in colStore.Collections)
             {
                 if (PlatformIcons.KeyOf(c.Name) == "pad") continue;
+                bool wiiCol = PlatformIcons.KeyOf(c.Name) == "wii";
                 foreach (var x in c.Games)
                 {
+                    if (wiiCol && IsGcGame(x)) continue;          // un jeu GameCube n'a pas la pastille Wii
                     if (!platKeyMap.TryGetValue(x.Id, out var l)) platKeyMap[x.Id] = l = new();
                     if (!l.Any(n => PlatformIcons.KeyOf(n) == PlatformIcons.KeyOf(c.Name))) l.Add(c.Name);
                 }
             }
         }
         var list = platKeyMap.TryGetValue(g.Id, out var v) ? v : new List<string>();
+        if (IsGcGame(g)) list = list.Where(n => PlatformIcons.KeyOf(n) != "wii").ToList();          // jamais Wii + GameCube sur la même jaquette
         // jeu d'émulation reconnu par son nom (fiche IGDB d'un autre numéro que celle de la collection) : logo de sa console quand même
         try
         {
             var ee = EmuEntryOf(g);
-            if (ee != null && !list.Any(n => PlatformIcons.KeyOf(n) == ee.Console))
+            string eeKey = ee == null ? null : (ee.Console == "wii" && IsGameCubeFile(ee.Path) ? "gc" : ee.Console);          // Dolphin : un jeu GameCube a la pastille GameCube, pas Wii
+            if (ee != null && !list.Any(n => PlatformIcons.KeyOf(n) == eeKey))
             {
-                var cn = colStore.Collections.FirstOrDefault(k => PlatformIcons.KeyOf(k.Name) == ee.Console)?.Name;
+                var cn = colStore.Collections.FirstOrDefault(k => PlatformIcons.KeyOf(k.Name) == eeKey)?.Name;
                 if (cn != null) { list = list.ToList(); list.Add(cn); }
             }
         }

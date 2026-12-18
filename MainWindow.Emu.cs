@@ -196,6 +196,12 @@ public partial class MainWindow
     static readonly Dictionary<string, bool> gcCache = new();
     static readonly System.Text.RegularExpressions.Regex GcTitles = new(@"super mario sunshine|wind waker|smash bros\.? melee|double dash|luigi'?s mansion|thousand[- ]year door|path of radiance|star fox (adventures|assault)|f-?zero gx|eternal darkness|skies of arcadia|tales of symphonia|killer ?7|pok[eé]mon (colosseum|xd)|sonic adventure 2|twin snakes|mario party [4567]|super mario strikers", System.Text.RegularExpressions.RegexOptions.IgnoreCase);          // jeux connus uniquement sur GameCube : repli si le fichier ne se lit pas
 
+    /// <summary>Vrai si la fiche est un jeu GameCube (fichier lu par Dolphin ou titre connu uniquement GameCube).</summary>
+    internal bool IsGcGame(Game g)
+    {
+        try { var e = EmuEntryOf(g); if (e != null && e.Console == "wii") return IsGameCubeFile(e.Path); return g != null && GcTitles.IsMatch(g.Name ?? ""); } catch { return false; }
+    }
+
     /// <summary>Un jeu GameCube n'est pas un jeu Wii : sa plateforme devient « GameCube ».</summary>
     static void FixGcPlatform(Game g)
     {
