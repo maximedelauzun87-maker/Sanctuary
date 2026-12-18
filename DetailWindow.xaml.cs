@@ -918,7 +918,7 @@ public partial class DetailWindow : Window
         var spin = new System.Windows.Media.RotateTransform(0);
         AchRefreshBtn.RenderTransformOrigin = new Point(0.5, 0.5); AchRefreshBtn.RenderTransform = spin;
         spin.BeginAnimation(System.Windows.Media.RotateTransform.AngleProperty, new System.Windows.Media.Animation.DoubleAnimation(0, 360, TimeSpan.FromSeconds(1)) { RepeatBehavior = System.Windows.Media.Animation.RepeatBehavior.Forever });
-        AchListInfo.Text = "Actualisation des succès…";
+        AchInfo("Actualisation des succès…");
         try { await main.RefreshAchNowAsync(); }
         catch (Exception ex) { main.LogAdd("Actualisation des succès : " + ex.Message); }
         if (!IsLoaded) return;
@@ -1403,7 +1403,7 @@ public partial class DetailWindow : Window
         {
             achItems = cached; RenderAchList("Mise à jour…");
         }
-        else AchListInfo.Text = g.Source == "rpcs3" ? "Lecture des trophées dans RPCS3…" : "Lecture de vos succès sur Exophase…";
+        else AchInfo(g.Source == "rpcs3" ? "Lecture des trophées dans RPCS3…" : "Lecture de vos succès sur Exophase…");
         try
         {
             var fresh = await main.LoadAchItemsAsync(g);
@@ -1426,10 +1426,10 @@ public partial class DetailWindow : Window
             if (g.Source == "rpcs3")          // RPCS3 ne trouve pas de trophées pour ce jeu : on n'affiche plus l'ancienne liste en cache (elle venait d'un autre jeu)
             {
                 try { cache.Remove(key); lock (achFileGate) Json.Write(AchItemsFile, cache); } catch { }
-                if (IsLoaded) { achItems = new(); try { RenderAchList(null); } catch { } AchBar.Visibility = Visibility.Collapsed; AchTitle.Text = "🏆 Trophées PS3 (RPCS3)"; AchListInfo.Text = "✖ " + ex.Message; }
+                if (IsLoaded) { achItems = new(); try { RenderAchList(null); } catch { } AchBar.Visibility = Visibility.Collapsed; AchTitle.Text = "🏆 Trophées PS3 (RPCS3)"; AchInfo("✖ " + ex.Message); }
                 return;
             }
-            if (IsLoaded) { if (achItems.Count > 0) RenderAchList("(mise à jour impossible : " + ex.Message + ")"); else AchListInfo.Text = "✖ " + ex.Message; }
+            if (IsLoaded) { if (achItems.Count > 0) RenderAchList("(mise à jour impossible : " + ex.Message + ")"); else AchInfo("✖ " + ex.Message); }
         }
     }
 
@@ -1460,12 +1460,16 @@ public partial class DetailWindow : Window
         catch { return null; }
     }
 
+    void AchInfo(string text)
+    {
+        AchListInfo.Text = text ?? "";
+        AchListInfo.Visibility = string.IsNullOrEmpty(text) ? Visibility.Collapsed : Visibility.Visible;
+    }
+
     void RenderAchList(string note)
     {
         int got = achItems.Count(x => x.Earned == true), known = achItems.Count(x => x.Earned != null);
-        AchListInfo.Text = $"{achItems.Count} succès"
-            + (known > 0 ? $" · ✔ {got} débloqué(s) · 🔒 {known - got} à débloquer" + (known < achItems.Count ? $" · {achItems.Count - known} d'état inconnu" : "") : " · état débloqué/verrouillé non indiqué par la source")
-            + (achSource != null ? "  ·  Source : " + achSource : "") + (note != null ? "  ·  " + note : "");
+        AchInfo(note);          // la source et les compteurs sont déjà dans le titre et sous la barre : on n'affiche ici que les messages (erreur, mise à jour impossible)
 
         AchFilters.Children.Clear();
         void Chip(string key, string label)
@@ -1479,7 +1483,7 @@ public partial class DetailWindow : Window
             b.MouseLeftButtonUp += (_, _) => { achFilter = key; achExpanded = false; achExpandedNo = false; RenderAchList(note); };
             AchFilters.Children.Add(b);
         }
-        Chip("all", "Tous"); Chip("yes", "✔ Débloqués"); Chip("no", "🔒 À débloquer");
+        achFilter = "all"; AchFilters.Visibility = Visibility.Collapsed;          // les deux groupes sont déjà séparés : plus de filtres
 
         AchItems.Children.Clear(); AchLocked.Children.Clear();
         var shown = achItems.Where(x => achFilter == "all" || (achFilter == "yes" ? x.Earned == true : x.Earned != true)).ToList();
