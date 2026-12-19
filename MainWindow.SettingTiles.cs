@@ -14,7 +14,7 @@ public partial class MainWindow
     };
     static readonly (string Key, string Name, string Plat, string Emoji)[] AchTileDefs =
     {
-        ("xbox", "Xbox", "Xbox", "🎮"), ("exo", "Exophase", "", "📊"), ("ra", "RetroAchievements", "", "🏆"),
+        ("xbox", "Xbox", "Xbox", "🎮"), ("exo", "Exophase", "", "📊"), ("ra", "RetroAchievements", "", "🏆"), ("meta", "Meta Achievements", "Meta Quest 3", "🥽"),
     };
     string keySel, achSel;
     readonly Dictionary<string, Border> keyTileBoxes = new();

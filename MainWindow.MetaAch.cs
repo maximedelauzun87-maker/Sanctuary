@@ -1,4 +1,5 @@
 ﻿using System.IO;
+using System.Windows;
 
 namespace RAWGame;
 
@@ -20,6 +21,39 @@ public partial class MainWindow
         }
         catch { return null; }
     }
+
+    void MetaSet_Loaded(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            MetaAchUrl();          // crée le fichier avec le pseudo par défaut s'il n'existe pas
+            var l = File.ReadAllLines(MetaAchFile).Select(x => x.Trim()).FirstOrDefault(x => x.Length > 0 && !x.StartsWith("#"));
+            MetaAchBox.Text = l ?? "";
+            MetaAchInfoRefresh();
+        }
+        catch { }
+    }
+
+    void MetaAchInfoRefresh()
+    {
+        var n = achStore.Meta?.Count ?? 0;
+        MetaAchInfo.Text = n == 0 ? "Pas encore synchronisé." : $"{n} jeu(x), {achStore.Meta.Sum(g => g.Earned)}/{achStore.Meta.Sum(g => g.Total)} succès débloqués · dernière lecture : {DateTimeOffset.FromUnixTimeSeconds((long)achStore.MetaUpdated).LocalDateTime:dd/MM/yyyy HH:mm}";
+    }
+
+    void MetaAchBox_LostFocus(object sender, RoutedEventArgs e)
+    {
+        try { var v = MetaAchBox.Text.Trim(); if (v.Length > 0) File.WriteAllText(MetaAchFile, "# Pseudo (ou adresse complète) de ton profil sur meta-achievements.org\r\n" + v + "\r\n", new System.Text.UTF8Encoding(true)); } catch { }
+    }
+
+    async void MetaSync_Click(object sender, RoutedEventArgs e)
+    {
+        MetaAchBox_LostFocus(null, null);
+        MetaAchInfo.Text = "Lecture du profil… (une fenêtre s'ouvre ; connecte-toi au site si besoin)";
+        bool ok = await SyncMetaAchAsync(true);
+        if (ok) MetaAchInfoRefresh(); else MetaAchInfo.Text = "Aucun jeu lu. Vérifie le pseudo et que ton casque est bien associé sur meta-achievements.org (voir le Journal).";
+    }
+
+    void MetaOpen_Click(object sender, RoutedEventArgs e) { var u = MetaAchUrl(); if (u != null) OpenUrl(u); }
 
     /// <summary>Jeux Meta Quest et succès (débloqués / total) lus sur le profil meta-achievements.org : ajoutés aux succès, à la bibliothèque et à la collection « Meta Quest 3 ».</summary>
     internal async Task<bool> SyncMetaAchAsync(bool visible)

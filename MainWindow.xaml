@@ -811,6 +811,17 @@
                 <TextBlock Text="Clé API" Style="{StaticResource Hint}" Margin="0,6,0,2"/>
                 <TextBox x:Name="RaKeyBox" Margin="0,0,0,8"/>
                 </StackPanel>
+                <StackPanel x:Name="LK_meta" Visibility="Collapsed" Margin="0,4,0,0" Loaded="MetaSet_Loaded">
+                <TextBlock Text="Meta Achievements (Meta Quest)" Style="{StaticResource SubTitle}" Margin="0,12,0,2"/>
+                <TextBlock Style="{StaticResource Hint}" Text="Crée un compte sur meta-achievements.org, installe l'app « Meta Achievements Tracker » dans ton casque et associe-la. Sanctuary lit ensuite ton profil public : jeux Quest et progression (débloqués / total)."/>
+                <TextBlock Text="Pseudo (ou adresse du profil)" Style="{StaticResource Hint}" Margin="0,6,0,2"/>
+                <TextBox x:Name="MetaAchBox" LostFocus="MetaAchBox_LostFocus"/>
+                <WrapPanel Margin="0,8,0,0">
+                  <Button Content="🔄  Synchroniser maintenant" Margin="0,0,8,8" Click="MetaSync_Click"/>
+                  <Button Content="🌐  Ouvrir mon profil" Margin="0,0,8,8" Click="MetaOpen_Click"/>
+                </WrapPanel>
+                <TextBlock x:Name="MetaAchInfo" Style="{StaticResource Hint}" Margin="0,2,0,8"/>
+                </StackPanel>
 
               </StackPanel>
             </Border>
