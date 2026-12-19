@@ -717,6 +717,41 @@ public partial class MainWindow
         }
     }
 
+    CancellationTokenSource calSearchCts = new();
+
+    void CalSearchBox_KeyDown(object sender, KeyEventArgs e) { if (e.Key == Key.Enter) _ = CalSearchAsync(); }
+    void CalSearch_Click(object sender, RoutedEventArgs e) => _ = CalSearchAsync();
+    void CalSearchClear_Click(object sender, RoutedEventArgs e)
+    {
+        calSearchCts.Cancel();
+        CalSearchBox.Text = ""; CalSearchItems.ItemsSource = null; CalSearchRes.Visibility = Visibility.Collapsed;
+    }
+
+    /// <summary>Recherche d'un jeu par son nom dans IGDB (toutes dates) : les sorties à venir d'abord, puis les jeux déjà sortis.</summary>
+    async Task CalSearchAsync()
+    {
+        var q = (CalSearchBox.Text ?? "").Trim();
+        if (q.Length < 2) return;
+        CalSearchRes.Visibility = Visibility.Visible;
+        if (!igdb.HasIgdb) { CalSearchInfo.Text = "Ajoutez vos identifiants IGDB dans Paramètres."; return; }
+        calSearchCts.Cancel(); calSearchCts = new CancellationTokenSource();
+        var tok = calSearchCts.Token;
+        CalSearchInfo.Text = "Recherche de « " + q + " »…";
+        try
+        {
+            var (res, _, _) = await igdb.SearchAsync(q, 1, "", "", "");
+            if (tok.IsCancellationRequested) return;
+            DateTime D(Game g) => DateTime.TryParse(g.Released, Inv, DateTimeStyles.None, out var d) ? d.Date : DateTime.MinValue;
+            var up = res.Where(g => D(g) >= DateTime.Today).OrderBy(D).ToList();
+            var past = res.Where(g => D(g) < DateTime.Today).OrderByDescending(D).ToList();
+            var list = up.Concat(past).ToList();
+            foreach (var g in list) { RefreshStatus(g); StartCover(g, tok); }
+            CalSearchItems.ItemsSource = list;
+            CalSearchInfo.Text = list.Count == 0 ? "Aucun jeu trouvé pour « " + q + " »." : $"{list.Count} résultat(s) pour « {q} » · {up.Count} à venir, {past.Count} déjà sorti(s)";
+        }
+        catch (Exception ex) { if (!tok.IsCancellationRequested) CalSearchInfo.Text = "Erreur IGDB : " + ex.Message; }
+    }
+
     async Task LoadCalendarAsync()
     {
         CalTitle.Text = PeriodTitle();

@@ -328,6 +328,13 @@ tb.Text = string.IsNullOrWhiteSpace(txt)
             var fresh3 = gotAll.Where(x => x.Date > 0 && Fr.Now - x.Date < 10800).ToList();          // débloqués dans les 3 dernières heures : tout en haut
             var got = gotAll.Except(fresh3).ToList();          // tous les succès débloqués restent dans la liste (plus seulement les 5 derniers)
             var todo = list.Where(x => x.Earned != true).OrderByDescending(x => x.Rarity ?? -1).ToList();
+            var near = todo.Where(x => x.Rarity.HasValue && x.Rarity.Value > 0 && !string.IsNullOrWhiteSpace(x.Title)).Take(3).ToList();          // les plus faciles : ceux que le plus de joueurs ont débloqués
+            if (near.Count > 0)
+            {
+                achHead.Children.Add(T("🎯 À PORTÉE  ·  les plus faciles à débloquer", 12, true, Br(cyan)));
+                foreach (var nx in near) achHead.Children.Add(new TextBlock { Text = "•  " + nx.Title + "   ·   " + nx.Rarity.Value.ToString("0.#") + " % des joueurs", FontSize = 14, Foreground = txtBr, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 4, 0, 0) });
+                achHead.Children.Add(new Border { Height = 14 });
+            }
             if (fresh3.Count > 0) { achList.Children.Add(T("🆕 DÉBLOQUÉS À L'INSTANT", 12, true, Br(cyan))); achList.Children.Add(new Border { Height = 8 }); foreach (var it in fresh3) AchRow(it); achList.Children.Add(new Border { Height = 10 }); }
             if (todo.Count > 0) { achList.Children.Add(T("À DÉBLOQUER  ·  ✚ + Ⓐ : astuce  ·  Ⓧ : guide web", 12, true, grey)); achList.Children.Add(new Border { Height = 8 }); foreach (var it in todo) AchRow(it); }
             if (got.Count > 0) { achList.Children.Add(T("DÉBLOQUÉS", 12, true, Br(cyan))); achList.Children.Add(new Border { Height = 8 }); foreach (var it in got) AchRow(it); }

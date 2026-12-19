@@ -398,6 +398,21 @@
         <!-- Calendrier des sorties -->
         <ScrollViewer x:Name="PageCal" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
           <StackPanel Margin="20,16,20,20">
+            <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
+              <TextBox x:Name="CalSearchBox" Width="320" Height="34" VerticalContentAlignment="Center" ToolTip="Rechercher un jeu (sorties à venir et déjà sorties)" KeyDown="CalSearchBox_KeyDown"/>
+              <Button Content="🔍  Rechercher" Click="CalSearch_Click" Margin="8,0,0,0" Padding="14,0"/>
+              <Button Content="✕" Click="CalSearchClear_Click" Margin="6,0,0,0" Padding="10,0" ToolTip="Fermer la recherche"/>
+            </StackPanel>
+            <StackPanel x:Name="CalSearchRes" Visibility="Collapsed" Margin="0,0,0,18">
+              <TextBlock x:Name="CalSearchInfo" Foreground="{StaticResource MutedBrush}" Margin="0,0,0,8" TextWrapping="Wrap"/>
+              <ItemsControl x:Name="CalSearchItems" ItemTemplate="{StaticResource GameCard}">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate>
+                    <WrapPanel HorizontalAlignment="Left"/>
+                  </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+              </ItemsControl>
+            </StackPanel>
             <WrapPanel>
               <ComboBox x:Name="CalPlat" MinWidth="170" SelectionChanged="CalPlat_Changed" Margin="0,0,12,6"/>
               <StackPanel x:Name="CalModes" Orientation="Horizontal" Margin="0,0,12,6">
