@@ -724,6 +724,21 @@
                 <Border Height="1" Background="{StaticResource LineBrush}" Margin="0,4,0,0"/>
                 </StackPanel>
 
+                <StackPanel x:Name="LP_quest" Visibility="Collapsed" Margin="0,4,0,0">
+                <TextBlock Text="Meta Quest 3" Style="{StaticResource SubTitle}" Margin="0,12,0,2"/>
+                <TextBlock Style="{StaticResource Hint}" Text="Les jeux installés sur le casque sont lus par ADB et rangés dans la collection « Meta Quest 3 ». Il faut le mode développeur sur le casque, le casque branché en USB, et accepter « Autoriser le débogage USB » dans le casque."/>
+                <WrapPanel Margin="0,4,0,4">
+                  <Button Content="🥽  Lire mon casque" Click="QuestScan_Click" Padding="14,7" Margin="0,0,8,8"/>
+                  <Button Content="⬇  Installer ADB" Click="QuestInstallAdb_Click" Padding="14,7" Margin="0,0,8,8" ToolTip="Télécharge les outils Android officiels de Google (platform-tools) dans le dossier de données de Sanctuary"/>
+                </WrapPanel>
+                <TextBlock x:Name="QuestLabel" Text="" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,2,0,6"/>
+                <TextBlock Text="Ou colle ta liste de jeux (un titre par ligne) :" Margin="0,8,0,2"/>
+                <TextBlock Style="{StaticResource Hint}" Text="Meta n'a pas d'accès automatique à ta bibliothèque : ouvre ta bibliothèque sur meta.com (ou dans l'app Meta Horizon), copie les titres et colle-les ici."/>
+                <TextBox x:Name="QuestPasteBox" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="110" MaxHeight="260" VerticalScrollBarVisibility="Auto" Padding="8" Margin="0,4,0,6"/>
+                <Button Content="➕  Ajouter ces jeux à « Meta Quest 3 »" Click="QuestPaste_Click" Padding="14,7" HorizontalAlignment="Left" Margin="0,0,0,8"/>
+                <Border Height="1" Background="{StaticResource LineBrush}" Margin="0,4,0,0"/>
+                </StackPanel>
+
               </StackPanel>
             </Border>
 
