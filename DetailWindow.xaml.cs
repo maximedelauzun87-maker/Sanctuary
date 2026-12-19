@@ -1206,7 +1206,7 @@ public partial class DetailWindow : Window
         try
         {
             var items = new List<(PlatInfo Info, Button Btn)>();
-            if (SteamBtn.Visibility == Visibility.Visible) items.Add((new PlatInfo { Store = "Steam", From = "#00c853", To = "#00acc1", Action = SteamBtn.Tag as string ?? "JOUER", Label = "Steam" }, SteamBtn));
+            if (SteamBtn.Visibility == Visibility.Visible) items.Add((new PlatInfo { Store = "Steam", From = "#00c853", To = "#00acc1", Action = SteamBtn.Tag as string ?? "JOUER", Label = game.Vr && game.VrOnly && game.SteamLaunchId > 0 ? "STEAM VR" : "Steam" }, SteamBtn));
             if (EpicBtn.Visibility == Visibility.Visible) items.Add((new PlatInfo { Store = "Epic", From = "#4b5563", To = "#1f2430", Action = EpicBtn.Tag as string ?? "JOUER", Label = "Epic Games" }, EpicBtn));
             foreach (var ch in ExtraBtns.Children) if (ch is Button eb && eb.Tag is PlatInfo pi && eb.Visibility == Visibility.Visible) items.Add((pi, eb));
             var sig = items.Count < 1 ? "" : string.Join("|", items.Select(i => i.Info.Store + ":" + i.Info.Action + ":" + i.Info.Label));
