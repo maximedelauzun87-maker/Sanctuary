@@ -326,6 +326,26 @@ public partial class MainWindow
         List<AchGame> exoGames = (achStore.Exo ?? new()).Concat(achStore.Ra ?? new()).ToList();      // Exophase (dont Google Play) + RetroAchievements
         if (exoGames == null || exoGames.Count == 0) return;
         exoGames = exoGames.Where(a => !IsJunkName(a.Name)).ToList();
+        // jeux de console Xbox jamais joués (aucun succès, aucun temps de jeu) : essais, démos, Game Pass, jeux d'amis… absents de ce que tu possèdes : non ajoutés
+        var unplayedXbox = new HashSet<string>(exoGames.Where(a => (a.Detail ?? "").Contains("xbox", StringComparison.OrdinalIgnoreCase) && StoreOfExophase(a.Detail) == null && a.Earned <= 0 && a.Minutes <= 0).Select(a => NormName(a.Name)));
+        var playedXbox = new HashSet<string>(exoGames.Where(a => (a.Detail ?? "").Contains("xbox", StringComparison.OrdinalIgnoreCase) && (a.Earned > 0 || a.Minutes > 0)).Select(a => NormName(a.Name)));
+        unplayedXbox.ExceptWith(playedXbox);
+        try
+        {
+            int rm = 0;
+            lock (lib.Lock)
+                foreach (var k in lib.Games.Where(kv => unplayedXbox.Contains(NormName(kv.Value.Name)) && kv.Value.Slug != null && kv.Value.Slug.StartsWith("loc-") && kv.Value.Status == "owned" && kv.Value.MyRating == 0
+                    && (kv.Value.Platforms ?? new()).Count > 0 && (kv.Value.Platforms ?? new()).All(p => PlatformIcons.KeyOf(p ?? "") == "xbox") && PlayMinutesTotal(kv.Value) < 1).Select(kv => kv.Key).ToList()) { lib.Games.Remove(k); rm++; }
+            if (rm > 0)
+            {
+                lib.Save();
+                foreach (var c in colStore.Collections) c.Games.RemoveAll(x => unplayedXbox.Contains(NormName(x.Name)) && (x.Platforms ?? new()).All(p => PlatformIcons.KeyOf(p ?? "") == "xbox") && !lib.Games.ContainsKey(x.Id.ToString()));
+                colStore.Save(); BuildColList();
+                LogAdd("Xbox : " + rm + " jeu(x) de console jamais joué(s) retiré(s) de la bibliothèque (ni succès ni temps de jeu).");
+            }
+        }
+        catch { }
+        exoGames = exoGames.Where(a => !unplayedXbox.Contains(NormName(a.Name))).ToList();
         var items = exoGames.Select(g => (g.Name, g.Icon, Store: StoreOfExophase(g.Detail), Plat: g.Detail != null && g.Detail.Contains('·') ? g.Detail[(g.Detail.LastIndexOf('·') + 1)..].Trim() : g.Detail)).Where(x => !string.IsNullOrWhiteSpace(x.Name)).ToList();
         if (items.Count == 0) return;
         int added = 0; var addedNames = new List<string>();
