@@ -41,10 +41,15 @@ public partial class MainWindow
                 if (g == null)
                 {
                     int id = LocalId(nm + "|quest3");
-                    g = new Game { Id = id, Name = nm, Slug = "loc-" + Math.Abs(id), Platforms = new List<string> { "PC" }, Status = "owned", Added = Fr.Now, Vr = true, VrChecked = true };
+                    g = new Game { Id = id, Name = nm, Slug = "loc-" + Math.Abs(id), Platforms = new List<string> { QuestColName }, Status = "owned", Added = Fr.Now, Vr = true, VrChecked = true };
                     lib.Games[id.ToString()] = g; libChanged = true;
                 }
-                else if (!g.Vr) { g.Vr = true; g.VrChecked = true; libChanged = true; }
+                else
+                {
+                    if (!g.Vr) { g.Vr = true; g.VrChecked = true; libChanged = true; }
+                    g.Platforms ??= new List<string>();
+                    if (!g.Platforms.Any(pl => FamilyOf(pl) == "Réalité virtuelle")) { g.Platforms.Add(QuestColName); libChanged = true; }          // compte dans la famille « Réalité virtuelle » (liste des consoles)
+                }
                 col ??= colStore.Collections.FirstOrDefault(c => c.Name.Trim().Equals(QuestColName, StringComparison.OrdinalIgnoreCase));
                 if (col == null) { col = new CollectionData { Id = -Math.Abs(Guid.NewGuid().GetHashCode()) - 1, Name = QuestColName, Slug = "loc-" + Guid.NewGuid().ToString("N").Substring(0, 8) }; colStore.Collections.Add(col); colChanged = true; }
                 if (!col.Games.Any(x => x.Id == g.Id || NormName(x.Name) == k)) { col.Games.Add(g.CloneForLibrary()); col.GamesCount = Math.Max(col.GamesCount + 1, col.Games.Count); colChanged = true; }
