@@ -4,6 +4,40 @@ public partial class MainWindow
 {
     bool vrRunning;
 
+    /// <summary>Jeux VR de Steam : la fiche du magasin dit « VR Only » (uniquement VR) ou « VR Supported » (jouable aussi sans casque). Plus fiable qu'IGDB (Half-Life: Alyx y est aussi listé sur PC).</summary>
+    async Task BackfillVrSteamAsync()
+    {
+        try
+        {
+            List<Game> todo;
+            lock (lib.Lock) todo = lib.Games.Values.Where(g => g.Vr && !g.VrSteamChecked && (g.SteamApp > 0 || g.SteamLaunchId > 0)).ToList();
+            int fails = 0, changed = 0;
+            foreach (var g in todo)
+            {
+                int app = g.SteamLaunchId > 0 ? g.SteamLaunchId : g.SteamApp;
+                try
+                {
+                    var txt = await igdb.Http.GetStringAsync($"https://store.steampowered.com/api/appdetails?appids={app}&filters=categories&l=english");
+                    var cats = System.Text.Json.Nodes.JsonNode.Parse(txt)?[app.ToString()]?["data"]?["categories"] as System.Text.Json.Nodes.JsonArray;
+                    if (cats != null)
+                    {
+                        var ds = cats.Select(c => c?["description"]?.ToString() ?? "").ToList();
+                        bool only = ds.Any(d => d.Contains("VR Only", StringComparison.OrdinalIgnoreCase));
+                        bool sup = ds.Any(d => d.Contains("VR Support", StringComparison.OrdinalIgnoreCase));
+                        if (only && !g.VrOnly) { g.VrOnly = true; changed++; }
+                        else if (!only && sup && g.VrOnly) { g.VrOnly = false; changed++; }
+                    }
+                    g.VrSteamChecked = true; fails = 0;
+                }
+                catch { if (++fails >= 4) break; }
+                await Task.Delay(1500);
+            }
+            if (todo.Count > 0) lib.Save();
+            if (changed > 0) { LogAdd($"Réalité virtuelle : {changed} jeu(x) corrigé(s) d'après la fiche Steam (uniquement VR ou non)."); RefreshInstalled(); }
+        }
+        catch (Exception ex) { LogAdd("Réalité virtuelle (Steam) : " + ex.Message); }
+    }
+
     /// <summary>Jeux de réalité virtuelle : une requête IGDB pour 100 jeux, en tâche de fond. Les jeux VR sont repérés (filtre « Réalité virtuelle » de la bibliothèque) et rangés dans la collection « Jeux VR ».</summary>
     async Task BackfillVrAsync()
     {
