@@ -31,6 +31,7 @@ public class LaunchOption
 
     bool LaunchNow()
     {
+        if (Store == "Quest" && Target.StartsWith("quest://")) { QuestAdb.Launch(Target.Substring(8), Name); return true; }
         try
         {
             var psi = new ProcessStartInfo(Target) { UseShellExecute = true };
@@ -54,6 +55,7 @@ public class LaunchOption
         "Amazon" => ("AMAZON GAMES (NILE)", "#ff9900", "#a85500"),
         "Xbox" => ("XBOX PC", "#1fa51f", "#0a4d0a"),
         "Stove" => ("STOVE", "#ff6a2b", "#8a2a00"),
+        "Quest" => ("META QUEST 3 (CASQUE)", "#0a7cff", "#05306b"),
         "Oculus" => ("META HORIZON PC", "#0a7cff", "#05306b"),
         "IndieGala" => ("INDIEGALA", "#e5383b", "#7a1217"),
         "Rockstar" => ("ROCKSTAR GAMES", "#fcaf17", "#8a5a00"),
@@ -91,7 +93,7 @@ public static class LauncherLocal
                 catch (Exception ex) { log?.Invoke($"{store} (jeux installés) : {ex.Message}"); }
             }));
         }
-        Run("Xbox", Xbox); Run("Ubisoft", Ubisoft); Run("EA", Ea); Run("GOG", Gog); Run("Amazon", Amazon); Run("Rockstar", Rockstar); Run("Stove", Stove); Run("IndieGala", IndieGalaInstalled); Run("Oculus", Oculus);
+        Run("Xbox", Xbox); Run("Ubisoft", Ubisoft); Run("EA", Ea); Run("GOG", Gog); Run("Amazon", Amazon); Run("Rockstar", Rockstar); Run("Stove", Stove); Run("IndieGala", IndieGalaInstalled); Run("Oculus", Oculus); Run("Quest", QuestInstalled);
         Task.WaitAll(tasks.ToArray());
         return res;
     }
@@ -393,6 +395,13 @@ public static class LauncherLocal
                 if (o != null) yield return o;
             }
         }
+    }
+
+    // Jeux du casque Quest : paquets associés par QuestAdb (quest_pkgs.json) ; lancement par ADB
+    static IEnumerable<LaunchOption> QuestInstalled()
+    {
+        foreach (var kv in QuestAdb.Mapping())
+            yield return new LaunchOption { Store = "Quest", Name = kv.Key, Target = "quest://" + kv.Value };
     }
 
     static IEnumerable<LaunchOption> Stove()

@@ -1351,6 +1351,7 @@ public partial class MainWindow : Window
     void RefreshLibrary()
     {
         if (!ready) return;
+        try { EnsureQuestList(); } catch { }
         try { EnsureXboxPinned(); SyncXboxColToLib(); } catch { }          // les jeux de la collection « Xbox PC » sont toujours dans la bibliothèque
         List<Game> all, hiddenAll;
         lock (lib.Lock) { hiddenAll = lib.Games.Values.Where(g => g.Hidden).ToList(); all = lib.Games.Values.Where(g => !g.Hidden).ToList(); }

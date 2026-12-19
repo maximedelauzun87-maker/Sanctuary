@@ -1,0 +1,54 @@
+﻿using System.IO;
+
+namespace RAWGame;
+
+public partial class MainWindow
+{
+    bool questSyncStarted;
+    const string QuestColName = "Meta Quest 3";
+
+    /// <summary>Jeux du casque : un titre par ligne dans jeux_quest.txt (dossier de données de Sanctuary). Ils vont dans la bibliothèque (Pas joué) et dans la collection « Meta Quest 3 », marqués VR.</summary>
+    void EnsureQuestList()
+    {
+        var p = Path.Combine(Paths.Data, "jeux_quest.txt");
+        if (!File.Exists(p))
+        {
+            try { File.WriteAllText(p, "# Écris ici les jeux de ton casque Meta Quest, un titre par ligne (les lignes qui commencent par # sont ignorées).\r\n", new System.Text.UTF8Encoding(true)); } catch { }
+            return;
+        }
+        List<string> names;
+        try { names = File.ReadAllLines(p).Where(x => !x.TrimStart().StartsWith("#")).Select(x => x.Contains('=') ? x.Substring(0, x.IndexOf('=')).Trim() : x.Trim()).Where(x => x.Length > 1).ToList(); } catch { return; }
+        if (names.Count == 0) return;
+        if (!questSyncStarted)
+        {
+            questSyncStarted = true;
+            QuestAdb.Status = s => Dispatcher.BeginInvoke(new Action(() => SetStatusText(s)));
+            var nl = names.ToList();
+            _ = Task.Run(async () => { try { await Task.Delay(20000); await QuestAdb.SyncAsync(nl, LogAdd); await ScanLaunchers(true); Dispatcher.Invoke(RefreshInstalled); } catch { } });
+        }
+        bool libChanged = false, colChanged = false, cfgChanged = false;
+        CollectionData col = null;
+        lock (lib.Lock)
+        {
+            foreach (var nm in names.GroupBy(NormName).Select(x => x.First()))
+            {
+                var k = NormName(nm); if (k.Length < 2) continue;
+                if (cfg.Excluded.RemoveAll(x => NormName(x) == k) > 0) cfgChanged = true;
+                var g = lib.Games.Values.FirstOrDefault(x => NormName(x.Name) == k);
+                if (g == null)
+                {
+                    int id = LocalId(nm + "|quest3");
+                    g = new Game { Id = id, Name = nm, Slug = "loc-" + Math.Abs(id), Platforms = new List<string> { "PC" }, Status = "owned", Added = Fr.Now, Vr = true, VrChecked = true };
+                    lib.Games[id.ToString()] = g; libChanged = true;
+                }
+                else if (!g.Vr) { g.Vr = true; g.VrChecked = true; libChanged = true; }
+                col ??= colStore.Collections.FirstOrDefault(c => c.Name.Trim().Equals(QuestColName, StringComparison.OrdinalIgnoreCase));
+                if (col == null) { col = new CollectionData { Id = -Math.Abs(Guid.NewGuid().GetHashCode()) - 1, Name = QuestColName, Slug = "loc-" + Guid.NewGuid().ToString("N").Substring(0, 8) }; colStore.Collections.Add(col); colChanged = true; }
+                if (!col.Games.Any(x => x.Id == g.Id || NormName(x.Name) == k)) { col.Games.Add(g.CloneForLibrary()); col.GamesCount = Math.Max(col.GamesCount + 1, col.Games.Count); colChanged = true; }
+            }
+        }
+        if (cfgChanged) cfg.Save();
+        if (libChanged) lib.Save();
+        if (colChanged) { colStore.Updated = Fr.Now; colStore.Save(); platKeyMap = null; LogAdd("Meta Quest 3 : jeux de jeux_quest.txt ajoutés à la collection."); }
+    }
+}
