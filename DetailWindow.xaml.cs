@@ -765,7 +765,7 @@ public partial class DetailWindow : Window
         Border Row(CollectionData c, string fam)
         {
             bool emuCol = fam == "Émulation"; var gnm = MainWindow.NormName(game.Name);
-            bool on = c.Games.Any(x => x.Id == game.Id) || (emuCol && gnm.Length > 2 && c.Games.Any(x => MainWindow.NormName(x.Name) == gnm));          // émulation : reconnu aussi par le nom
+            bool on = c.Games.Any(x => x.Id == game.Id) || (gnm.Length > 2 && c.Games.Any(x => MainWindow.NormName(x.Name) == gnm));          // reconnu aussi par le nom (même jeu, fiche locale ou IGDB)
             var dock = new DockPanel { LastChildFill = true };
             var logo = PlatformIcons.Create(PlatformIcons.KeyOf(c.Name) != "pad" ? c.Name : (fam == "Rétro" ? "sega" : fam), 18, text);
             logo.Margin = new Thickness(0, 0, 9, 0); logo.VerticalAlignment = VerticalAlignment.Center;
@@ -812,15 +812,17 @@ public partial class DetailWindow : Window
             flow.Children.Add(search);
             flow.Children.Add(new TextBlock { Text = "🔎  Tape pour filtrer les plateformes", FontSize = 10.5, Foreground = muted, Margin = new Thickness(2, 0, 0, 2) });
         }
+        var gnAll = MainWindow.NormName(game.Name);
+        bool InCol(CollectionData cc) => cc.Games.Any(g => g.Id == game.Id) || (gnAll.Length > 2 && cc.Games.Any(g => MainWindow.NormName(g.Name) == gnAll));
         // chaque famille a son titre ; les collections qui contiennent déjà ce jeu passent en premier
         void Section(string emoji, string title, IEnumerable<(CollectionData C, string Fam)> items)
         {
             var list = items.ToList();
             if (list.Count == 0) return;
-            var head = new TextBlock { Text = $"{emoji} {title}  ·  {list.Count(x => x.C.Games.Any(g => g.Id == game.Id))}/{list.Count}", FontSize = 11, FontWeight = FontWeights.Bold, Foreground = muted, Margin = new Thickness(0, 10, 0, 6) };
+            var head = new TextBlock { Text = $"{emoji} {title}  ·  {list.Count(x => InCol(x.C))}/{list.Count}", FontSize = 11, FontWeight = FontWeights.Bold, Foreground = muted, Margin = new Thickness(0, 10, 0, 6) };
             flow.Children.Add(head);
             var sp = new StackPanel();
-            foreach (var x in list.OrderByDescending(x => x.C.Games.Any(g => g.Id == game.Id))) sp.Children.Add(Row(x.C, x.Fam));
+            foreach (var x in list.OrderByDescending(x => InCol(x.C))) sp.Children.Add(Row(x.C, x.Fam));
             flow.Children.Add(sp);
             sections.Add((head, sp));
         }
@@ -850,7 +852,7 @@ public partial class DetailWindow : Window
         {
             CollSummary.Children.Clear();
             var text = (Brush)FindResource("TextBrush"); var muted = (Brush)FindResource("MutedBrush");
-            var gn = MainWindow.NormName(game.Name); var mine = main.CollectionsData.Collections.Where(c => c.Games.Any(x => x.Id == game.Id) || (MainWindow.FamilyOf(c.Name) == "Émulation" && gn.Length > 2 && c.Games.Any(x => MainWindow.NormName(x.Name) == gn))).OrderBy(c => c.Name, StringComparer.CurrentCultureIgnoreCase).ToList();          // collection d'émulation reconnue aussi par le nom du jeu (fiche IGDB d'un autre numéro)
+            var gn = MainWindow.NormName(game.Name); var mine = main.CollectionsData.Collections.Where(c => c.Games.Any(x => x.Id == game.Id) || (gn.Length > 2 && c.Games.Any(x => MainWindow.NormName(x.Name) == gn))).OrderBy(c => c.Name, StringComparer.CurrentCultureIgnoreCase).ToList();          // collection d'émulation reconnue aussi par le nom du jeu (fiche IGDB d'un autre numéro)
             if (mine.Count == 0) { CollSummary.Children.Add(new TextBlock { Text = "Aucune plateforme choisie : clique sur « Modifier ».", Foreground = muted, FontSize = 13 }); return; }
             foreach (var c in mine)
             {
@@ -874,9 +876,8 @@ public partial class DetailWindow : Window
         {
             TtbInfo.Text = "Recherche de la durée…";
             var r = await main.Igdb.TimeToBeatAsync(game.Id);
-            if (!IsLoaded) return;
             TtbGrid.Children.Clear();
-            if (r == null) { TtbInfo.Text = "Pas de durée connue pour ce jeu."; return; }
+            if (r == null) { TtbInfo.Text = "Pas de durée connue chez IGDB pour ce jeu (trop récent ?) : clique ici pour la chercher sur HowLongToBeat."; return; }
             static string F(int sec) => sec <= 0 ? "—" : sec < 3600 ? $"{Math.Max(1, sec / 60)} min" : $"{Math.Round(sec / 3600.0 * 2) / 2:0.#} h";
             void Tile(string value, string label)
             {
@@ -890,7 +891,7 @@ public partial class DetailWindow : Window
             Tile(F(r.Value.Full), "100 % (complétiste)");
             TtbInfo.Text = "Durées moyennes des joueurs (source IGDB).";
         }
-        catch { }
+        catch (Exception ex) { TtbInfo.Text = "Durée indisponible (" + ex.Message + ") : clique ici pour la chercher sur HowLongToBeat."; }
     }
 
     void Ttb_Click(object sender, System.Windows.Input.MouseButtonEventArgs e) => MainWindow.OpenUrl("https://howlongtobeat.com/?q=" + Uri.EscapeDataString(game.Name));
@@ -1025,6 +1026,14 @@ public partial class DetailWindow : Window
             AchBar.Visibility = Visibility.Collapsed; AchSub.Text = "";
             AchBox.Visibility = Visibility.Visible; AchListBox.Visibility = Visibility.Visible;
             _ = LoadAchListAsync(raGame);
+            return;
+        }
+        if (hits.Count == 0 && main.XboxPcAchGame(game) is { } xbGame)
+        {
+            AchTitle.Text = "🏆 Succès Xbox";
+            AchBar.Visibility = Visibility.Collapsed; AchSub.Text = "";
+            AchBox.Visibility = Visibility.Visible; AchListBox.Visibility = Visibility.Visible;
+            _ = LoadAchListAsync(xbGame);
             return;
         }
         if (hits.Count == 0)

@@ -80,6 +80,19 @@ public partial class MainWindow : Window
     internal Task<List<AchItem>> LoadAchItemsAsync(AchGame g) => Sources.GetAsync(g);
 
     /// <summary>Jeu émulé (PS1, PS2, PSP, SNES) : fiche RetroAchievements à chercher même si le jeu n'est pas encore dans ton compte RA ; null sinon (ou sans clé RA).</summary>
+    /// <summary>Jeu de la collection « Xbox PC » absent d'Exophase : succès lus directement chez Xbox (OpenXBL), par son nom.</summary>
+    internal AchGame XboxPcAchGame(Game g)
+    {
+        try
+        {
+            if (string.IsNullOrWhiteSpace(cfg.XblKey) || g == null) return null;
+            var gn = NormName(g.Name); if (gn.Length < 3) return null;
+            bool inCol = colStore.Collections.Any(c => PlatformIcons.KeyOf(c.Name) == "xbox" && c.Name.IndexOf("PC", StringComparison.OrdinalIgnoreCase) >= 0 && c.Games.Any(x => x.Id == g.Id || NormName(x.Name) == gn));
+            return inCol ? new AchGame { Source = "xbox", Name = g.Name, Detail = "Xbox PC" } : null;
+        }
+        catch { return null; }
+    }
+
     internal AchGame RaEmuGame(Game g)
     {
         try
@@ -492,11 +505,12 @@ public partial class MainWindow : Window
     }
 
     Dictionary<int, List<string>> platKeyMap;
+    Dictionary<string, List<string>> platNameMap;          // même jeu sous un autre numéro (fiche locale / fiche IGDB) : reconnu par son nom
     internal void ApplyPlats(Game g)
     {
         if (platKeyMap == null)
         {
-            platKeyMap = new();
+            platKeyMap = new(); platNameMap = new();
             foreach (var c in colStore.Collections)
             {
                 if (PlatformIcons.KeyOf(c.Name) == "pad") continue;
@@ -506,10 +520,12 @@ public partial class MainWindow : Window
                     if (wiiCol && IsGcGame(x)) continue;          // un jeu GameCube n'a pas la pastille Wii
                     if (!platKeyMap.TryGetValue(x.Id, out var l)) platKeyMap[x.Id] = l = new();
                     if (!l.Any(n => PlatformIcons.KeyOf(n) == PlatformIcons.KeyOf(c.Name))) l.Add(c.Name);
+                    var nk = NormName(x.Name);
+                    if (nk.Length > 2) { if (!platNameMap.TryGetValue(nk, out var ln)) platNameMap[nk] = ln = new(); if (!ln.Any(n => PlatformIcons.KeyOf(n) == PlatformIcons.KeyOf(c.Name))) ln.Add(c.Name); }
                 }
             }
         }
-        var list = platKeyMap.TryGetValue(g.Id, out var v) ? v : new List<string>();
+        var list = platKeyMap.TryGetValue(g.Id, out var v) ? v : (platNameMap != null && platNameMap.TryGetValue(NormName(g.Name), out var vn) ? vn : new List<string>());
         if (IsGcGame(g)) list = list.Where(n => PlatformIcons.KeyOf(n) != "wii").ToList();          // jamais Wii + GameCube sur la même jaquette
         // jeu d'émulation reconnu par son nom (fiche IGDB d'un autre numéro que celle de la collection) : logo de sa console quand même
         try

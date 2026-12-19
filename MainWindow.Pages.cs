@@ -99,16 +99,19 @@ public partial class MainWindow
         await Task.CompletedTask;        // mode local : plus de synchronisation avec IGDB
         if (add)
         {
-            if (!c.Games.Any(x => x.Id == g.Id)) c.Games.Add(g.CloneForLibrary());
+            var gnA = NormName(g.Name);
+            if (!c.Games.Any(x => x.Id == g.Id || (gnA.Length > 2 && NormName(x.Name) == gnA))) c.Games.Add(g.CloneForLibrary());
             c.GamesCount = Math.Max(c.GamesCount + 1, c.Games.Count);
         }
         else
         {
-            c.Games.RemoveAll(x => x.Id == g.Id);
+            var gnR = NormName(g.Name);
+            c.Games.RemoveAll(x => x.Id == g.Id || (gnR.Length > 2 && NormName(x.Name) == gnR));
             c.GamesCount = Math.Max(0, c.GamesCount - 1);
         }
         colStore.Save();
         BuildColList();
+        platKeyMap = null;
         foreach (var vg in bibGames.Concat(colGames).Concat(decGames)) ApplyPlats(vg);
         if (colSelected == "c:" + c.Slug) SelectCollection(colSelected);
         SetStatus(add ? $"« {g.Name} » ajouté à la collection « {c.Shown} »." : $"« {g.Name} » retiré de « {c.Shown} ».");

@@ -668,6 +668,7 @@ public class BigSheet : Grid
             { a = new AchGame { Source = "rpcs3", Name = main.Ps3TrophyName(game), Detail = "PS3" }; ps3Only = true; }
             main.LogAdd($"Fiche Big Picture, succès : « {game.Name} » → " + (ps3Only ? "RPCS3 (« " + a?.Name + " »)" : a == null ? "rien" : "fiche « " + a.Name + " » (" + a.Source + ")") + $" · Rpcs3Ready={main.Rpcs3Ready}");
             if (a == null) a = main.RaEmuGame(game);          // jeu émulé : succès RetroAchievements cherchés par nom
+            if (a == null) a = main.XboxPcAchGame(game);          // jeu Xbox PC : succès lus chez Xbox (OpenXBL)
             if (a == null) { achBox.Children.Add(new TextBlock { Text = "Aucun succès enregistré pour ce jeu (page Succès de Sanctuary).", Foreground = Muted }); return; }
 
             var headHost = new StackPanel();
