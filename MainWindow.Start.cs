@@ -10,7 +10,8 @@ namespace RAWGame;
 /// <summary>Page d'accueil au démarrage : horloge, derniers succès débloqués, jeux joués et ajoutés récemment.</summary>
 public partial class MainWindow
 {
-    readonly TextBlock homeClock = new(), homeDate = new();
+    readonly TextBlock homeClock = new(), homeDate = new(), homeResumeTxt = new();
+    Border homeResume; Game homeResumeGame;
     readonly StackPanel homeAch = new() { Width = 400, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 24, 40, 0) };
     readonly List<ScrollViewer> homeSvs = new();
     readonly StackPanel[] homeRows = { new() { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Left }, new() { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Left } };
@@ -34,6 +35,12 @@ public partial class MainWindow
         homeClock.Effect = new DropShadowEffect { BlurRadius = 24, ShadowDepth = 0, Opacity = 0.35 };
         homeDate.FontSize = 18; homeDate.Foreground = Brushes.White; homeDate.HorizontalAlignment = HorizontalAlignment.Center; homeDate.Margin = new Thickness(0, -6, 0, 0);
         ck.Children.Add(homeClock); ck.Children.Add(homeDate);
+        homeResumeTxt.FontSize = 16; homeResumeTxt.FontWeight = FontWeights.SemiBold; homeResumeTxt.Foreground = Brushes.White; homeResumeTxt.TextTrimming = TextTrimming.CharacterEllipsis; homeResumeTxt.MaxWidth = 520;
+        homeResume = new Border { Visibility = Visibility.Collapsed, CornerRadius = new CornerRadius(24), Padding = new Thickness(26, 10, 26, 11), Margin = new Thickness(0, 24, 0, 0), HorizontalAlignment = HorizontalAlignment.Center, Cursor = Cursors.Hand,
+            Background = new LinearGradientBrush(Color.FromRgb(124, 92, 255), Color.FromRgb(86, 60, 200), 0), BorderBrush = new SolidColorBrush(Color.FromArgb(0x66, 255, 255, 255)), BorderThickness = new Thickness(1),
+            Effect = new DropShadowEffect { Color = Color.FromRgb(124, 92, 255), BlurRadius = 22, ShadowDepth = 0, Opacity = 0.5 }, Child = homeResumeTxt };
+        homeResume.MouseLeftButtonUp += (_, _) => { var g = homeResumeGame; if (g == null) return; try { if (!LaunchGame(g)) OpenDetail(g); } catch { OpenDetail(g); } };
+        ck.Children.Add(homeResume);
         PageHome.Children.Add(ck);
         ApplyHomeWallpaper(true);
 
@@ -44,20 +51,17 @@ public partial class MainWindow
         for (int r = 0; r < 1; r++)
         {
             // une section = le titre à la verticale sur le côté gauche, puis la rangée de jaquettes
-            var sec = new Grid { Margin = new Thickness(0, 0, 0, 6), HorizontalAlignment = HorizontalAlignment.Center };          // titre collé à la première jaquette, l'ensemble centré
-            sec.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            sec.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            var ttl = new TextBlock { Text = labels[r].ToUpperInvariant(), FontSize = 13, FontWeight = FontWeights.Bold, Foreground = HomeMuted, VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center,
-                LayoutTransform = new RotateTransform(-90), Margin = new Thickness(0, 0, 2, 0), Effect = new DropShadowEffect { BlurRadius = 6, ShadowDepth = 0, Opacity = 0.8, Color = Colors.Black } };
-            Grid.SetColumn(ttl, 0); sec.Children.Add(ttl);
+            var sec = new StackPanel { Margin = new Thickness(0, 0, 0, 6), HorizontalAlignment = HorizontalAlignment.Center };          // titre au-dessus de la rangée, l'ensemble centré
+            var ttl = new TextBlock { Text = labels[r].ToUpperInvariant(), FontSize = 16, FontWeight = FontWeights.Bold, Foreground = HomeMuted, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(10, 0, 0, 2), Effect = new DropShadowEffect { BlurRadius = 6, ShadowDepth = 0, Opacity = 0.8, Color = Colors.Black } };
+            sec.Children.Add(ttl);
             var sv = new ScrollViewer { HorizontalScrollBarVisibility = ScrollBarVisibility.Hidden, VerticalScrollBarVisibility = ScrollBarVisibility.Disabled, Content = homeRows[r], Padding = new Thickness(0, 6, 0, 6), HorizontalAlignment = HorizontalAlignment.Left };
             homeSvs.Add(sv);
             sv.PreviewMouseWheel += (_, e) => { sv.ScrollToHorizontalOffset(sv.HorizontalOffset - e.Delta); e.Handled = true; };
             homeRows[r].HorizontalAlignment = HorizontalAlignment.Left;
-            Grid.SetColumn(sv, 1); sec.Children.Add(sv);
+            sec.Children.Add(sv);
             rows.Children.Add(sec);
         }
-        PageHome.SizeChanged += (_, _) => { ApplyHomeSize(); foreach (var v in homeSvs) v.MaxWidth = Math.Max(200, PageHome.ActualWidth - 90); };
+        PageHome.SizeChanged += (_, _) => { ApplyHomeSize(); foreach (var v in homeSvs) v.MaxWidth = Math.Max(200, PageHome.ActualWidth - 56); };
         homeTimer.Tick += (_, _) => UpdateHomeClock();
         homeTimer.Start();
         UpdateHomeClock();
@@ -66,7 +70,7 @@ public partial class MainWindow
     /// <summary>Adapte la taille des jaquettes à la hauteur disponible pour qu'elles ne soient jamais coupées en bas.</summary>
     void ApplyHomeSize()
     {
-        double h = Math.Clamp(PageHome.ActualHeight - 340, 100, 270);
+        double h = Math.Clamp(PageHome.ActualHeight - 430, 100, 270);
         foreach (var f in homeFrames) { f.Height = h; f.Width = h * 2 / 3; }
     }
 
@@ -105,6 +109,18 @@ public partial class MainWindow
         if (played.Count == 0) played = all.Where(g => g.Status == "playing").Take(10).Select(g => (g, g.Added)).ToList();
         FillHomeRow(0, played, played.Select(x => x.G).ToList());
         ApplyHomeSize();
+        try
+        {
+            homeResumeGame = played.Count > 0 ? played[0].G : null;
+            if (homeResumeGame == null) homeResume.Visibility = Visibility.Collapsed;
+            else
+            {
+                string rpt = null; try { rpt = PlayTimeText(homeResumeGame); } catch { }
+                homeResumeTxt.Text = "▶  Reprendre · " + homeResumeGame.Name + (string.IsNullOrWhiteSpace(rpt) ? "" : "   ⏱ " + rpt);
+                homeResume.Visibility = Visibility.Visible;
+            }
+        }
+        catch { }
     }
 
     List<Game> homeRel; DateTime homeRelAt = DateTime.MinValue; bool homeRelBusy;
@@ -171,12 +187,28 @@ public partial class MainWindow
             FillLogos();
             gg.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(Game.PlatKeys)) Dispatcher.BeginInvoke(new Action(FillLogos)); };
             gr.Children.Add(logoBox);
+            Border hoverBox = null;
+            if (r == 0)          // au survol : nom, temps de jeu et bouton Reprendre
+            {
+                string hpt = null; try { hpt = PlayTimeText(gg); } catch { }
+                var hinfo = new StackPanel();
+                hinfo.Children.Add(new TextBlock { Text = g.Name, FontSize = 13, FontWeight = FontWeights.Bold, Foreground = Brushes.White, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center, MaxHeight = 56, TextTrimming = TextTrimming.CharacterEllipsis });
+                if (!string.IsNullOrWhiteSpace(hpt)) hinfo.Children.Add(new TextBlock { Text = "⏱ " + hpt, FontSize = 12, Foreground = HomeMuted, TextAlignment = TextAlignment.Center, Margin = new Thickness(0, 2, 0, 0) });
+                var hpill = new Border { CornerRadius = new CornerRadius(14), Padding = new Thickness(14, 5, 14, 6), Background = new SolidColorBrush(Color.FromRgb(124, 92, 255)), HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 8, 0, 0), Cursor = Cursors.Hand,
+                    Child = new TextBlock { Text = "▶  Reprendre", FontSize = 13, FontWeight = FontWeights.Bold, Foreground = Brushes.White } };
+                hpill.MouseLeftButtonUp += (_, e) => { e.Handled = true; try { if (!LaunchGame(gg)) OpenDetail(gg); } catch { } };
+                hinfo.Children.Add(hpill);
+                hoverBox = new Border { VerticalAlignment = VerticalAlignment.Bottom, Padding = new Thickness(8, 34, 8, 36), Visibility = Visibility.Collapsed,
+                    Background = new LinearGradientBrush(Color.FromArgb(0, 0, 0, 0), Color.FromArgb(0xF0, 0, 0, 0), 90), Child = hinfo };
+                gr.Children.Add(hoverBox);
+            }
             if (r == 1 && DateTime.TryParse(g.Released, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var relDate))
                 gr.Children.Add(new Border { HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 7, 7, 0), CornerRadius = new CornerRadius(10), Padding = new Thickness(8, 2, 8, 3),
                     Background = new SolidColorBrush(Color.FromArgb(0xDD, 0x6d, 0x4a, 0xff)), IsHitTestVisible = false,
                     Child = new TextBlock { Text = relDate.ToString("ddd d MMM", new System.Globalization.CultureInfo("fr-FR")), FontSize = 11, FontWeight = FontWeights.Bold, Foreground = Brushes.White } });      // date de sortie
             gr.SizeChanged += (_, e) => gr.Clip = new RectangleGeometry(new Rect(0, 0, e.NewSize.Width, e.NewSize.Height), 11, 11);   // coins arrondis qui découpent l'image
             frame.Child = gr;
+            if (hoverBox != null) { var hb = hoverBox; frame.MouseEnter += (_, _) => hb.Visibility = Visibility.Visible; frame.MouseLeave += (_, _) => hb.Visibility = Visibility.Collapsed; }
             frame.MouseEnter += (_, _) => { frame.BorderBrush = new SolidColorBrush(Color.FromRgb(150, 130, 255)); frame.RenderTransform = new ScaleTransform(1.06, 1.06); frame.Effect = new DropShadowEffect { Color = Color.FromRgb(124, 92, 255), BlurRadius = 22, ShadowDepth = 0, Opacity = 0.8 }; Panel.SetZIndex(frame, 5); };
             frame.MouseLeave += (_, _) => { frame.BorderBrush = new SolidColorBrush(Color.FromRgb(52, 58, 74)); frame.RenderTransform = Transform.Identity; frame.Effect = new DropShadowEffect { Color = Colors.Black, BlurRadius = 10, ShadowDepth = 2, Opacity = 0.45 }; Panel.SetZIndex(frame, 0); };
             frame.MouseLeftButtonUp += (_, _) => OpenDetail(gg, list);

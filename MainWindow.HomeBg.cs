@@ -20,7 +20,7 @@ public partial class MainWindow
     void BuildHomeBg()
     {
         var veil = new Border { IsHitTestVisible = false, Background = new LinearGradientBrush(new GradientStopCollection {
-            new(Color.FromArgb(0x99, 8, 11, 20), 0), new(Color.FromArgb(0x66, 8, 11, 20), 0.4), new(Color.FromArgb(0xDD, 8, 11, 20), 1) }, 90) };
+            new(Color.FromArgb(0x99, 8, 11, 20), 0), new(Color.FromArgb(0x66, 8, 11, 20), 0.3), new(Color.FromArgb(0xC8, 8, 11, 20), 0.58), new(Color.FromArgb(0xF2, 8, 11, 20), 0.82), new(Color.FromArgb(0xF8, 8, 11, 20), 1) }, 90) };          // plus sombre vers le bas : les jaquettes ressortent et la jointure du fond se fond
         foreach (var el in new UIElement[] { homeBgA, homeBgB, veil }) Grid.SetRowSpan(el, 2);
         PageHome.Children.Insert(0, veil); PageHome.Children.Insert(0, homeBgB); PageHome.Children.Insert(0, homeBgA);
 
