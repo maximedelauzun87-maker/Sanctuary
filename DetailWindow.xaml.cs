@@ -876,8 +876,12 @@ public partial class DetailWindow : Window
         {
             TtbInfo.Text = "Recherche de la durée…";
             var r = await main.Igdb.TimeToBeatAsync(game.Id);
+            string ttbSrc = "IGDB";
+            if (r == null) { TtbInfo.Text = "Pas de durée chez IGDB : recherche sur HowLongToBeat…"; r = await HltbClient.LookupAsync(game.Name); ttbSrc = "HowLongToBeat";
+                if (r == null) { var rp = await HltbClient.RawgPlaytimeAsync(game.Name, main.Cfg.RawgKey); if (rp != null) { r = (0, rp.Value, 0); ttbSrc = "RAWG, durée moyenne de jeu"; } }
+            }
             TtbGrid.Children.Clear();
-            if (r == null) { TtbInfo.Text = "Pas de durée connue chez IGDB pour ce jeu (trop récent ?) : clique ici pour la chercher sur HowLongToBeat."; return; }
+            if (r == null) { TtbInfo.Text = "Pas de durée connue (IGDB et HowLongToBeat) : clique ici pour la chercher sur HowLongToBeat."; return; }
             static string F(int sec) => sec <= 0 ? "—" : sec < 3600 ? $"{Math.Max(1, sec / 60)} min" : $"{Math.Round(sec / 3600.0 * 2) / 2:0.#} h";
             void Tile(string value, string label)
             {
@@ -889,7 +893,7 @@ public partial class DetailWindow : Window
             Tile(F(r.Value.Fast), "Histoire principale");
             Tile(F(r.Value.Normal), "Histoire + extras");
             Tile(F(r.Value.Full), "100 % (complétiste)");
-            TtbInfo.Text = "Durées moyennes des joueurs (source IGDB).";
+            TtbInfo.Text = "Durées moyennes des joueurs (source " + ttbSrc + ").";
         }
         catch (Exception ex) { TtbInfo.Text = "Durée indisponible (" + ex.Message + ") : clique ici pour la chercher sur HowLongToBeat."; }
     }
