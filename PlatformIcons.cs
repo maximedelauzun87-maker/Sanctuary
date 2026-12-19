@@ -48,7 +48,7 @@ public static class PlatformIcons
     /// <summary>Consoles sans logo vectoriel libre : pastille avec le sigle de la console.</summary>
     static readonly Dictionary<string, string> Badges = new()
     {
-        ["rockstar"] = "R★", ["rpcs3"] = "RPCS3", ["ra"] = "RA",
+        ["quest"] = "VR", ["rockstar"] = "R★", ["rpcs3"] = "RPCS3", ["ra"] = "RA",
         ["ps3"] = "PS3", ["ps4"] = "PS4", ["ps5"] = "PS5", ["vita"] = "VITA", ["x360"] = "360", ["xone"] = "ONE", ["xseries"] = "X|S", ["nes"] = "NES", ["n64"] = "N64", ["gc"] = "GC",
         ["ds"] = "DS", ["n3ds"] = "3DS", ["md"] = "MD", ["sms"] = "SMS", ["saturn"] = "SAT", ["dc"] = "DC", ["gg"] = "GG", ["neo"] = "NEO",
     };
@@ -60,6 +60,7 @@ public static class PlatformIcons
         bool R(string rx) => System.Text.RegularExpressions.Regex.IsMatch(n, rx);
         if (R(@"recompil")) return "recomp";
         if (R(@"retroachievements|retro\s?achiev|^retro$")) return "ra";
+        if (R(@"meta\s?quest|oculus|^quest\b|\bquest\s?[23s]\b")) return "quest";          // casques Meta Quest
         if (R(@"rpcs3")) return "rpcs3";
         if (R(@"duckstation")) return "duckstation";
         if (R(@"dolphin")) return "dolphin";
@@ -128,7 +129,7 @@ public static class PlatformIcons
     {
         var key = KeyOf(platformName);
         if (key == "xboxpc") return Create("Xbox", size, fill);          // Xbox PC : le logo Xbox
-        { var own = CustomLogo(key, size); if (own != null) return own; }          // logo déposé dans le dossier « logos » des données (n64.png, dc.png, saturn.png, md.png, sms.png…)
+        { var own = CustomLogo(key == "quest" && size < 20 ? "questmark" : key, size); if (own != null) return own; }          // Meta Quest : petit format = seulement le symbole          // logo déposé dans le dossier « logos » des données (n64.png, dc.png, saturn.png, md.png, sms.png…)
         if (key == "ra") return RaLogo(size, fill);
         if (key == "rpcs3") return Rpcs3Logo(size, fill);
         if (key == "duckstation" || key == "dolphin" || key == "snes9x" || key == "rmg" || key == "gc")          // logo (canard / dauphin) embarqué dans l'application : plus de pastille « DS » hors ligne
@@ -167,7 +168,7 @@ public static class PlatformIcons
     }
 
     static readonly Dictionary<string, System.Windows.Media.Imaging.BitmapImage> customLogos = new();
-    static readonly HashSet<string> BundledLogos = new() { "n64", "dc", "saturn", "md", "sms", "wii", "snes", "gc" };          // logos livrés dans l'application ; un fichier du même nom dans le dossier logos des données les remplace
+    static readonly HashSet<string> BundledLogos = new() { "n64", "dc", "saturn", "md", "sms", "wii", "snes", "gc", "quest", "questmark" };          // logos livrés dans l'application ; un fichier du même nom dans le dossier logos des données les remplace
 
     /// <summary>Logo choisi par l'utilisateur pour une plateforme (PNG, JPG ou ICO nommé comme la clé), ou null. Les logos très larges sont réduits pour ne pas déborder.</summary>
     static FrameworkElement CustomLogo(string key, double size)
