@@ -86,7 +86,6 @@ public partial class MainWindow
         UpdateHomeClock();
         ApplyHomeWallpaper(true);
         List<Game> all; lock (lib.Lock) all = lib.Games.Values.Where(g => g.Status != "toplay" && !g.Hidden).ToList();
-        foreach (var g in all) ApplyLibStatus(g);
         var last = new Dictionary<string, double>();
         foreach (var a in achStore.AllGames)
             if (a.Last > 0) { var k = NormName(a.Name); if (!last.TryGetValue(k, out var v) || a.Last > v) last[k] = a.Last; }
@@ -105,8 +104,9 @@ public partial class MainWindow
         var played = all.Concat(emuPool).Where(g => !Ps3Ignored(g.Name)).Select(g => (G: g, T: LastOf(g))).Where(x => x.T > 0).OrderByDescending(x => x.T).ToList();
         var libIds = all.Select(x => x.Id).ToHashSet();
         string DupKey(Game dg) { string cs = null; try { cs = EmuConsoleOf(dg); } catch { } return NormName(Emulators.CleanName(dg.Name)) + "|" + (cs == null ? "" : "e"); }          // même ROM = même jeu, même s'il existe deux fiches
-        played = played.GroupBy(x => DupKey(x.G)).Select(gp => { var libOne = gp.FirstOrDefault(x => libIds.Contains(x.G.Id)); return (G: libOne.G ?? gp.First().G, T: gp.Max(x => x.T)); }).OrderByDescending(x => x.T).Take(10).ToList();          // un seul exemplaire par jeu dans « Joués récemment »
+        played = played.Take(80).GroupBy(x => DupKey(x.G)).Select(gp => { var libOne = gp.FirstOrDefault(x => libIds.Contains(x.G.Id)); return (G: libOne.G ?? gp.First().G, T: gp.Max(x => x.T)); }).OrderByDescending(x => x.T).Take(10).ToList();          // un seul exemplaire par jeu dans « Joués récemment »
         if (played.Count == 0) played = all.Where(g => g.Status == "playing").Take(10).Select(g => (g, g.Added)).ToList();
+        foreach (var pg0 in played) { try { ApplyLibStatus(pg0.G); } catch { } }          // seulement les 10 jeux affichés (avant : les 2 400 jeux de la bibliothèque, plusieurs secondes de blocage)
         FillHomeRow(0, played, played.Select(x => x.G).ToList());
         ApplyHomeSize();
         try
