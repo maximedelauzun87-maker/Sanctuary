@@ -57,7 +57,7 @@ public partial class MainWindow
         ("Toutes les plateformes", null), ("Steam", new[] { "steam" }), ("PlayStation", new[] { "psn", "playstation", "ps3", "ps4", "ps5", "vita" }),
         ("RPCS3", new[] { "rpcs3" }), ("Xbox", new[] { "xbox" }), ("Nintendo", new[] { "nintendo", "switch" }), ("Epic", new[] { "epic" }),
         ("Ubisoft", new[] { "ubisoft", "uplay" }), ("EA", new[] { "ea", "origin", "electronic" }), ("GOG", new[] { "gog" }),
-        ("Retro", new[] { "retro" }), ("Google Play", new[] { "gplay", "google" }),
+        ("Retro", new[] { "retro" }), ("Google Play", new[] { "gplay", "google" }), ("Meta Quest", new[] { "quest" }),
     };
 
     void InitAch()
@@ -87,6 +87,7 @@ public partial class MainWindow
     {
         var n = (d ?? "").ToLowerInvariant();
         if (n.Contains("rpcs3")) return "RPCS3";
+        if (n.Contains("quest")) return "Meta Quest";
         if (n.Contains("steam")) return "Steam";
         if (n.Contains("psn") || n.Contains("playstation") || n.Contains("ps3") || n.Contains("ps4") || n.Contains("ps5") || n.Contains("vita")) return "PlayStation";
         if (n.Contains("xbox")) return "Xbox";
@@ -106,11 +107,14 @@ public partial class MainWindow
         var sum = achStore.ExoSummary;
         int rpEarned = achStore.Rpcs3.Where(g => g.Total > 0).Sum(g => g.Earned);
         bool hasRp = achStore.Rpcs3.Any(g => g.Total > 0);
-        if (string.IsNullOrWhiteSpace(sum) && !hasRp) return;
+        int metaEarned = (achStore.Meta ?? new()).Where(g => g.Total > 0).Sum(g => g.Earned);
+        bool hasMeta = (achStore.Meta ?? new()).Any(g => g.Total > 0);
+        if (string.IsNullOrWhiteSpace(sum) && !hasRp && !hasMeta) return;
         var parts = string.IsNullOrWhiteSpace(sum)
-            ? new List<string> { rpEarned.ToString("N0") + " trophées/succès" }
+            ? new List<string> { (rpEarned + metaEarned).ToString("N0") + " trophées/succès" }
             : sum.Split(new[] { "  ·  " }, StringSplitOptions.RemoveEmptyEntries).Select(x => x.Trim()).ToList();
         if (hasRp) parts.Add($"RPCS3 {rpEarned:N0}");
+        if (hasMeta) parts.Add($"Meta Quest {metaEarned:N0}");
         var m = Regex.Match(parts[0], @"[\d\s\u00a0.,]+");
         var total = m.Success ? m.Value.Trim() : parts[0];
         var gold = Color.FromRgb(0xff, 0xc8, 0x00);
@@ -124,10 +128,10 @@ public partial class MainWindow
         var colors = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
         {
             ["PlayStation"] = "#2f6fd0", ["Xbox"] = "#107c10", ["Steam"] = "#3b6a8f", ["EA"] = "#ff4747", ["RetroAchievements"] = "#1f6feb",
-            ["Google Play"] = "#1e9d4a", ["GOG"] = "#7b3fa0", ["Ubisoft"] = "#0070ff", ["Epic"] = "#8a8f98", ["Nintendo"] = "#e60012", ["RPCS3"] = "#2f6fd0",
+            ["Google Play"] = "#1e9d4a", ["Meta Quest"] = "#0a7cff", ["GOG"] = "#7b3fa0", ["Ubisoft"] = "#0070ff", ["Epic"] = "#8a8f98", ["Nintendo"] = "#e60012", ["RPCS3"] = "#2f6fd0",
         };
         // pourcentage fait par plateforme : succès obtenus / succès possibles sur les jeux de la plateforme
-        var prog = achStore.Exo.Concat(achStore.Rpcs3).GroupBy(g => AchFamily(g.Detail)).ToDictionary(x => x.Key, x => (E: x.Sum(g => g.Earned), T: x.Sum(g => g.Total), N: x.Count()), StringComparer.OrdinalIgnoreCase);
+        var prog = achStore.Exo.Concat(achStore.Rpcs3).Concat(achStore.Meta ?? new()).GroupBy(g => AchFamily(g.Detail)).ToDictionary(x => x.Key, x => (E: x.Sum(g => g.Earned), T: x.Sum(g => g.Total), N: x.Count()), StringComparer.OrdinalIgnoreCase);
         var pcRow = new StackPanel { Orientation = Orientation.Horizontal };
         var conRow = new StackPanel { Orientation = Orientation.Horizontal };
         var emuRow = new StackPanel { Orientation = Orientation.Horizontal };
@@ -157,7 +161,7 @@ public partial class MainWindow
             var tile = new Border { Child = col, BorderThickness = new Thickness(0, 0, 0, 4), BorderBrush = FromHex(hex), Background = active ? Res("AccentBrush") : Res("CardBrush"), Margin = new Thickness(0, 0, 1, 0),
                 Cursor = fi > 0 ? Cursors.Hand : Cursors.Arrow, ToolTip = fi > 0 ? (active ? "Cliquer pour afficher tous les jeux" : "Afficher les jeux " + label) : null };
             if (fi > 0) tile.MouseLeftButtonUp += (_, _) => { AchSource.SelectedIndex = active ? 0 : fi; };
-            (label == "RPCS3" || label == "RetroAchievements" ? emuRow : label is "PlayStation" or "Xbox" or "Nintendo" ? conRow : pcRow).Children.Add(tile);
+            (label == "RPCS3" || label == "RetroAchievements" ? emuRow : label is "PlayStation" or "Xbox" or "Nintendo" or "Meta Quest" ? conRow : pcRow).Children.Add(tile);
         }
         StackPanel Section(string title, StackPanel row)
         {
