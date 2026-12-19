@@ -203,7 +203,7 @@ public partial class MainWindow
             Background = Res("CardBrush"), BorderThickness = new Thickness(0, 0, 0, 2), BorderBrush = Res("AccentBrush") };
     }
 
-    static readonly string[] Families = { "PC", "Abonnement", "PlayStation", "Xbox", "Nintendo", "Rétro", "Autres", "Émulation", "Recompilation" };
+    static readonly string[] Families = { "PC", "Abonnement", "PlayStation", "Xbox", "Nintendo", "Rétro", "Réalité virtuelle", "Autres", "Émulation", "Recompilation" };
     static int FamilyOrder(string f) => Array.IndexOf(Families, f);
     /// <summary>Collection d'émulation (RPCS3, PS1, PS2, PSP) : rangée avec PlayStation, mais ses jeux restent ceux de l'émulation détectée.</summary>
     internal static bool IsEmuName(string name) => System.Text.RegularExpressions.Regex.IsMatch((name ?? "").ToLowerInvariant(), @"\brpcs3\b|émulat|emulat|\bps\s?[12]\b|playstation\s?[12]\b|^playstation$|^wii$|dolphin|^snes$|^super nintendo$|^n64$|^nintendo 64$|game ?cube|^mega drive$|^master system$|^saturn$|^dreamcast$");
@@ -236,6 +236,7 @@ public partial class MainWindow
         if (R(@"recompil")) return "Recompilation";          // jeux recompilés : leur propre groupe
         if (R(@"abandonware|indie\s?gala|meta\s?quest|stove|microsoft store|xbox\s?pc")) return "PC";          // « Abandonware » : vieux jeux PC téléchargés dans Sanctuary          // « Xbox PC » : mes jeux Xbox installés sur ce PC
         if (IsEmuName(name)) return "Émulation";          // RPCS3, PS1, PS2 : rangés ensemble dans « Émulation »
+        if (R(@"meta\s?quest|oculus|^quest\b|\bquest\s?[23s]\b|réalité virtuelle|\bvr\b")) return "Réalité virtuelle";          // casques VR (Meta Quest…)
         if (R(@"playstation|\bps\s?[1-5]\b|\bpsp\b|\bps\s?vita\b|\bpsn\b|\brpcs3\b")) return "PlayStation";
         if (R(@"xbox")) return "Xbox";
         if (R(@"nintendo|switch|\bwii|\b3ds\b|\bds\b|game\s?cube|game\s?boy|\bn64\b|\bsnes\b|\bnes\b")) return "Nintendo";
@@ -352,7 +353,7 @@ public partial class MainWindow
         ConList.Children.Clear();
         List<Game> all; lock (lib.Lock) all = lib.Games.Values.ToList();
         var consoles = all.SelectMany(g => g.Platforms.Distinct().Select(p => (p, g)))
-            .Where(x => FamilyOf(x.p) is "PlayStation" or "Xbox" or "Nintendo" or "Rétro" or "Émulation")
+            .Where(x => FamilyOf(x.p) is "PlayStation" or "Xbox" or "Nintendo" or "Rétro" or "Réalité virtuelle" or "Émulation")
             .GroupBy(x => x.p).Select(x => (Name: x.Key, Count: x.Count(), Fam: FamilyOf(x.Key))).ToList();
         if (consoles.Count == 0)
         {

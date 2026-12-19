@@ -402,7 +402,7 @@ public class FilterSpec
     public bool Matches(Game g)
     {
         if (Extra != null && !Extra(g)) return false;
-        if (Brand == "Consoles") { if (!g.Platforms.Any(p => MainWindow.FamilyOf(p) is "PlayStation" or "Xbox" or "Nintendo" or "Rétro")) return false; }
+        if (Brand == "Consoles") { if (!g.Platforms.Any(p => MainWindow.FamilyOf(p) is "PlayStation" or "Xbox" or "Nintendo" or "Rétro" or "Réalité virtuelle")) return false; }
         else if (!string.IsNullOrEmpty(Brand) && !g.Platforms.Any(p => MainWindow.FamilyOf(p) == Brand)) return false;
         if (Status == "col") { if (g.Status == "toplay") return false; }   // ma collection = tout sauf la liste de souhaits
         else if (!string.IsNullOrEmpty(Status) && Status != "all" && g.Status != Status) return false;
