@@ -79,7 +79,22 @@ public partial class MainWindow
     /// <summary>Consoles dont l'émulateur est géré par Sanctuary (en plus de RPCS3).</summary>
     internal static readonly HashSet<string> EmuEnabled = new() { "ps1", "ps2", "wii", "snes", "n64", "md", "sms", "saturn", "dc" };      // Wii / GameCube : Dolphin
 
+    readonly Dictionary<string, EmuEntry> emuOfCache = new(); int emuOfSig; long emuOfAt;
+    /// <summary>Entrée d'émulateur d'un jeu. Les réponses sont gardées 5 s (et jusqu'au prochain changement de la liste) : cette recherche est appelée plusieurs fois par jeu quand on recalcule les boutons de toute la bibliothèque.</summary>
     internal EmuEntry EmuEntryOf(Game g)
+    {
+        if (!OtherEmulators || g == null || emuCache.Entries.Count == 0) return null;
+        lock (emuOfCache)
+        {
+            int sig = emuCache.Entries.Count ^ System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(emuCache.Entries); long now = Environment.TickCount64;
+            if (sig != emuOfSig || now - emuOfAt > 5000) { emuOfCache.Clear(); emuOfSig = sig; emuOfAt = now; }
+            var key = g.Id + "|" + g.Name;
+            if (emuOfCache.TryGetValue(key, out var hit)) return hit;
+            var r = EmuEntryOfCore(g); emuOfCache[key] = r; return r;
+        }
+    }
+
+    EmuEntry EmuEntryOfCore(Game g)
     {
         if (!OtherEmulators) return null;
         if (g == null || emuCache.Entries.Count == 0) return null;

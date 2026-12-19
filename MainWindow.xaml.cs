@@ -400,6 +400,7 @@ public partial class MainWindow : Window
         FindLegendary(); FindNile(); FindGogdl(); _ = Task.Delay(9000).ContinueWith(_ => RefreshSteamPlayAsync()); _ = Task.Delay(50000).ContinueWith(_ => RockAutoScanAsync()); StartLiveTime(); _ = Task.Delay(15000).ContinueWith(_ => BackfillModesAsync()); _ = Task.Delay(20000).ContinueWith(_ => SyncUbiAsync(true)); _ = IndieAutoLoopAsync(); _ = Task.Delay(25000).ContinueWith(_ => XboxPcCheckAsync()); _ = Task.Delay(35000).ContinueWith(_ => Dispatcher.InvokeAsync(() => SyncStoveAsync(false))); _ = Task.Delay(4000).ContinueWith(_ => EmuScanAsync()); _ = Task.Delay(7000).ContinueWith(_ => ImportConsoleListsAsync()); _ = Task.Delay(30000).ContinueWith(_ => Dispatcher.InvokeAsync(StartContactWatch)); _ = Task.Delay(20000).ContinueWith(async _ => { PurgeSubscriptionCollections(); await XboxOwnedAutoAsync(); }); _ = Task.Delay(8000).ContinueWith(_ => FillRatingsAsync()); _ = Task.Delay(45000).ContinueWith(_ => BackfillDevelopersAsync()); if (ps3Cache.Entries.Count == 0) Dispatcher.BeginInvoke(new Action(() => _ = EnsurePs3ScanAsync()), System.Windows.Threading.DispatcherPriority.ApplicationIdle); _ = Task.Run(async () => { try { await MergeIsoEntriesAsync(); await Dispatcher.InvokeAsync(SyncRpcs3Collection); } catch { } });
         _ = Task.Delay(3000).ContinueWith(_ => StartupIsoScanAsync());
         _ = Task.Delay(30000).ContinueWith(_ => Dispatcher.InvokeAsync(async () => { try { await ImportFromLaunchers(true, "Xbox"); } catch (Exception ex) { LogAdd("Xbox (import installés) : " + ex.Message); } }));          // jeux Xbox installés : toujours ajoutés à la bibliothèque et à « Xbox PC »
+        StartStallWatch();          // note dans le Journal les blocages de l'interface
         StartXboxAppAuto();          // lecture quotidienne de « Mes jeux » de l'app Xbox (PC inactif)
         _ = Task.Delay(4000).ContinueWith(_ => Dispatcher.Invoke(StartEmuWatch));      // jeux PS1 / PS2… déposés dans les dossiers de ROM : classés tout seuls
         _ = Task.Delay(9000).ContinueWith(async _ => { await RecompScanAsync(); });      // jeux PS3 (ISO / dossiers) : détectés dès le démarrage
@@ -498,7 +499,13 @@ public partial class MainWindow : Window
             var other = sc.Other.SelectMany(o => new[] { o.Name }.Concat(o.Aliases ?? new List<string>()).Select(nm => (NormName(nm), o))).Where(x => x.Item1.Length > 0).ToList();
             steamInstalled = steam; epicInstalled = epic; otherInstalled = other; steamInstalledAt = DateTime.Now;
             List<Game> libGames; lock (lib.Lock) libGames = lib.Games.Values.ToList();
-            foreach (var g in libGames.Concat(decGames).Concat(colGames).Concat(calGames).Concat(bibGames)) ApplyLaunch(g);
+            var todo = libGames.Concat(decGames).Concat(colGames).Concat(calGames).Concat(bibGames).Distinct().ToList();          // copie : la liste peut changer pendant les pauses
+            int done = 0;
+            foreach (var g in todo)
+            {
+                ApplyLaunch(g);
+                if (++done % 40 == 0) await Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.Background);          // rend la main à l'interface régulièrement : plus de blocage en ouvrant un jeu
+            }
         }
         catch (Exception ex) { LogAdd("Jeux installés : " + ex.Message); }
         finally { installedBusy = false; }
