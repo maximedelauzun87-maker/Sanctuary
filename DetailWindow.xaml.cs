@@ -488,6 +488,9 @@ public partial class DetailWindow : Window
         try { RefreshDevRows(); } catch (Exception ex) { main.LogAdd("Liens studio : " + ex.Message); }
         bool fr = showingFr && translated != null;
         var prev = DescBox.Text;
+        bool canTr = (descSource == "IGDB" || webEnglish) && !string.IsNullOrWhiteSpace(original);
+        LangBtn.Visibility = canTr ? Visibility.Visible : Visibility.Collapsed;
+        LangBtn.Content = translated == null ? "🌐 Traduire en français" : showingFr ? "Voir l'original" : "Voir la traduction";
         DescBox.Text = header + (fr ? translated : original)
             + (descSource == "none" || descSource == "moi" ? "" : fr
                 ? $"\n\n(Description fournie par {descSource}, traduite automatiquement en français.)"
@@ -498,10 +501,18 @@ public partial class DetailWindow : Window
         { var an = new System.Windows.Media.Animation.DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(320)); an.Completed += (_, _) => DescBox.BeginAnimation(OpacityProperty, null); DescBox.BeginAnimation(OpacityProperty, an); }
     }
 
-    void Lang_Click(object sender, RoutedEventArgs e)
+    async void Lang_Click(object sender, RoutedEventArgs e)
     {
+        if (translated == null)          // pas encore traduite (réglage de traduction automatique coupé) : on la traduit à la demande
+        {
+            LangBtn.IsEnabled = false; LangBtn.Content = "Traduction…";
+            try { translated = await main.Translator.TranslateAsync(game.Id, original, cts.Token); showingFr = true; translateError = null; }
+            catch (OperationCanceledException) { return; }
+            catch (Exception ex) { translateError = ex.Message; main.LogAdd("Traduction : " + ex.Message); }
+            if (!IsLoaded) return;
+            LangBtn.IsEnabled = true; Render(); return;
+        }
         showingFr = !showingFr;
-        LangBtn.Content = showingFr ? "Voir l'original" : "Voir la traduction";
         Render();
     }
 
@@ -596,7 +607,11 @@ public partial class DetailWindow : Window
             if (videos == 0) MediaStrip.Children.Insert(0, YoutubeButton());
             MediaBox.Visibility = Visibility.Visible;
         }
-        catch (Exception ex) { main.LogAdd($"Médias : {ex.Message}"); }
+        catch (Exception ex)
+        {
+            main.LogAdd($"Médias : {ex.Message}");
+            try { if (IsLoaded && MediaStrip.Children.Count == 0) { MediaStrip.Children.Add(YoutubeButton()); MediaBox.Visibility = Visibility.Visible; } } catch { }
+        }
     }
 
     // ---------------------------------------------------------------- lecture des vidéos directement sur la page
@@ -1137,10 +1152,10 @@ public partial class DetailWindow : Window
             Background = new SolidColorBrush(Color.FromArgb(0xCC, 0x15, 0x19, 0x22)), BorderBrush = new SolidColorBrush(Color.FromArgb(0x66, accent.R, accent.G, accent.B)), Child = sp };
         int i = SideCol.Children.IndexOf(PlatRow);
         SideCol.Children.Insert(i >= 0 ? i + 1 : SideCol.Children.Count, instBox);
-        uninstBtn = new Button { Content = "🗑  Désinstaller", Visibility = Visibility.Collapsed, Margin = new Thickness(0, 0, 0, 5), Padding = new Thickness(0, 6, 0, 6), FontWeight = FontWeights.SemiBold, Cursor = Cursors.Hand,
+        uninstBtn = new Button { Content = "🗑  Désinstaller", Visibility = Visibility.Collapsed, Margin = new Thickness(0, 0, 0, 8), Padding = new Thickness(0, 6, 0, 6), FontWeight = FontWeights.SemiBold, Cursor = Cursors.Hand,
             Foreground = new SolidColorBrush(Color.FromRgb(0xff, 0x8a, 0x8a)), Background = new SolidColorBrush(Color.FromArgb(0x22, 0xff, 0x40, 0x40)), BorderBrush = new SolidColorBrush(Color.FromArgb(0x88, 0xff, 0x60, 0x60)), BorderThickness = new Thickness(1) };
         uninstBtn.Click += (_, _) => main.UninstallGame(game, this);
-        ActionsHost.Children.Insert(0, uninstBtn);
+        ActionsHost.Children.Insert(Math.Max(0, ActionsHost.Children.IndexOf(RemoveBtn)), uninstBtn);          // avec « Retirer », à l'écart de « Éditer »
     }
 
     MainWindow.InstState instRefreshed;
@@ -1159,7 +1174,7 @@ public partial class DetailWindow : Window
                 _ = CheckXboxInstalledAsync();
             }
             bool busy = st != null && !st.Done;
-            uninstBtn.Visibility = !busy && MainWindow.IsPcInstalled(game) ? Visibility.Visible : Visibility.Collapsed;
+            uninstBtn.Visibility = !busy && main.EmuEntryOf(game) == null && MainWindow.IsPcInstalled(game) ? Visibility.Visible : Visibility.Collapsed;
             if (st == null || (st.Done && (DateTime.UtcNow - st.End).TotalSeconds > (st.Ok ? 20 : 90))) { instBox.Visibility = Visibility.Collapsed; return; }
             instBox.Visibility = Visibility.Visible;
             instStore.Text = st.Store;
@@ -1442,7 +1457,12 @@ public partial class DetailWindow : Window
                 if (IsLoaded) { achItems = new(); try { RenderAchList(null); } catch { } AchBar.Visibility = Visibility.Collapsed; AchTitle.Text = "🏆 Trophées PS3 (RPCS3)"; AchInfo("✖ " + ex.Message); }
                 return;
             }
-            if (IsLoaded) { if (achItems.Count > 0) RenderAchList("(mise à jour impossible : " + ex.Message + ")"); else AchInfo("✖ " + ex.Message); }
+            if (IsLoaded)
+            {
+                if (achItems.Count > 0) RenderAchList("(mise à jour impossible : " + ex.Message + ")");
+                else if (ex.Message.Contains("introuvable", StringComparison.OrdinalIgnoreCase)) AchBox.Visibility = Visibility.Collapsed;          // jeu sans succès : pas de carte vide
+                else AchInfo("✖ " + ex.Message);
+            }
         }
     }
 

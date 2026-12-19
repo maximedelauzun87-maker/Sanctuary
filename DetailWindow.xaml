@@ -118,6 +118,7 @@
         <Border Background="#CC151922" BorderBrush="#2EFFFFFF" BorderThickness="1" CornerRadius="12" Padding="22,18" Margin="0,0,0,12">
 <StackPanel>
         <DockPanel Margin="0,0,0,10">
+          <Button x:Name="LangBtn" DockPanel.Dock="Right" Content="🌐 Traduire en français" Visibility="Collapsed" Padding="12,3" Cursor="Hand" Click="Lang_Click"/>
           <TextBlock Text="À propos de ce jeu" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center"/>
         </DockPanel>
       <TextBox x:Name="DescBox" IsReadOnly="True" TextWrapping="Wrap" AcceptsReturn="True" BorderThickness="0" Background="Transparent"
@@ -348,9 +349,9 @@
         </StackPanel>
       </Border>
       <StackPanel x:Name="ActionsHost" Margin="0,12,0,0">
-        <Button x:Name="LangBtn" Content="Voir l'original" Visibility="Collapsed" Margin="0,0,0,6" Padding="0,8" Click="Lang_Click"/>
-        <Button Content="✏  Éditer les métadonnées" Margin="0,0,0,5" Padding="0,6" Click="EditMeta_Click"/>
-        <Button Content="Retirer de ma bibliothèque" Foreground="#f87171" Padding="0,6" Click="Remove_Click"/>
+        <Button Content="✏  Éditer les métadonnées" Padding="0,6" Click="EditMeta_Click"/>
+        <Border Height="1" Background="{StaticResource LineBrush}" Margin="14,18,14,14"/>
+        <Button x:Name="RemoveBtn" Content="Retirer de ma bibliothèque" Foreground="#f87171" Padding="0,6" Click="Remove_Click"/>
       </StackPanel>
     </StackPanel>
   </Grid>

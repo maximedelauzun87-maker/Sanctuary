@@ -17,8 +17,10 @@ public static class TrailerFinder
             // vidéos : Steam (fichier mp4 direct) ; captures : IGDB et Steam
             int app = 0;
             if (g.Id > 0 && main.Igdb.HasIgdb) { try { app = await main.Igdb.SteamAppIdAsync(g.Id) ?? 0; } catch { } }          // IGDB d'abord : un nom identique (« Alone in the Dark » 2008 / 2024) ne doit pas donner les images de l'autre jeu
-            if (app <= 0) app = g.SteamLaunchId > 0 ? g.SteamLaunchId : g.SteamApp;
+            var emu = main.EmuEntryOf(g);          // jeu d'un émulateur (PS2, GameCube…) : la version Steam du même nom est un autre jeu (God of War 2005 / 2018)
+            if (app <= 0 && emu == null) app = g.SteamLaunchId > 0 ? g.SteamLaunchId : g.SteamApp;
             int year = 0; if (!string.IsNullOrEmpty(g.Released) && g.Released.Length >= 4) int.TryParse(g.Released.Substring(0, 4), out year);
+            if (year == 0) { var ym = System.Text.RegularExpressions.Regex.Match(g.Name ?? "", @"\b(19|20)\d\d\b"); if (ym.Success) int.TryParse(ym.Value, out year); }
             var steam = app > 0 ? await SteamMoviesAsync(app, year, ct) : new List<IgdbClient.MediaItem>();
 
             var ig = new List<IgdbClient.MediaItem>();
@@ -28,7 +30,13 @@ public static class TrailerFinder
                 // jeu local : on cherche sa fiche IGDB par le nom
                 var (games, _, _) = await main.Igdb.SearchAsync(g.Name, 1, "", "", "");
                 var n = MainWindow.NormName(g.Name);
-                var hit = games.FirstOrDefault(x => MainWindow.NormName(x.Name) == n) ?? games.FirstOrDefault();
+                var same = games.Where(x => MainWindow.NormName(x.Name) == n).ToList();
+                string plat = emu?.Console switch { "ps1" => "PlayStation", "ps2" => "PlayStation 2", "ps3" => "PlayStation 3", "wii" => "Wii", _ => null };
+                int Yr(Game x) => !string.IsNullOrEmpty(x.Released) && x.Released.Length >= 4 && int.TryParse(x.Released.Substring(0, 4), out var yy) ? yy : 0;
+                Game hit = null;
+                if (year > 0) hit = same.FirstOrDefault(x => Yr(x) == year) ?? same.FirstOrDefault(x => Math.Abs(Yr(x) - year) <= 1);          // même année d'abord : plusieurs jeux portent le même nom
+                if (hit == null && plat != null) hit = same.FirstOrDefault(x => x.Platforms != null && x.Platforms.Any(p => p.Equals(plat, StringComparison.OrdinalIgnoreCase)));
+                if (hit == null && year == 0 && plat == null) hit = same.FirstOrDefault() ?? games.FirstOrDefault();
                 if (hit != null) ig = await main.Igdb.MediaAsync(hit.Id, null);
             }
             var vid = ig.FirstOrDefault(m => m.IsVideo) ?? steam.FirstOrDefault(m => m.IsVideo);      // 1 vidéo : YouTube (IGDB), à défaut Steam
