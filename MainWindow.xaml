@@ -724,21 +724,6 @@
                 <Border Height="1" Background="{StaticResource LineBrush}" Margin="0,4,0,0"/>
                 </StackPanel>
 
-                <StackPanel x:Name="LP_quest" Visibility="Collapsed" Margin="0,4,0,0">
-                <TextBlock Text="Meta Quest 3" Style="{StaticResource SubTitle}" Margin="0,12,0,2"/>
-                <TextBlock Style="{StaticResource Hint}" Text="Connexion à ton compte Meta : tes achats numériques (tous tes jeux achetés) sont lus tout seuls et rangés dans la collection « Meta Quest 3 », puis relus chaque jour. Tu peux aussi coller une liste de titres."/>
-                <WrapPanel Margin="0,4,0,4">
-                  <Button Content="🔗  Me connecter à mon compte Meta" Click="QuestMetaLogin_Click" Padding="14,7" Margin="0,0,8,8" ToolTip="Ouvre meta.com : tu te connectes toi-même, puis tes achats numériques sont lus tout seuls (tous les jours ensuite)"/>
-                </WrapPanel>
-                <TextBlock x:Name="QuestLabel" Text="" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,2,0,6"/>
-                <TextBlock Text="Ou colle ta liste de jeux (un titre par ligne) :" Margin="0,8,0,2"/>
-                <TextBlock Style="{StaticResource Hint}" Text="Meta n'a pas d'accès automatique à ta bibliothèque. Ouvre la page de tes achats avec le bouton ci-dessous, fais défiler toute la page, copie tout (Ctrl+A puis Ctrl+C) et colle ici : Sanctuary retrouve les titres tout seul. Tu peux aussi coller une simple liste, un titre par ligne."/>
-                <Button Content="🌐  Ouvrir mes achats Meta (onglet « Produits numériques », période à élargir)" Click="QuestOpenMeta_Click" Padding="14,7" HorizontalAlignment="Left" Margin="0,2,0,2"/>
-                <TextBox x:Name="QuestPasteBox" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="110" MaxHeight="260" VerticalScrollBarVisibility="Auto" Padding="8" Margin="0,4,0,6"/>
-                <Button Content="➕  Ajouter ces jeux à « Meta Quest 3 »" Click="QuestPaste_Click" Padding="14,7" HorizontalAlignment="Left" Margin="0,0,0,8"/>
-                <Border Height="1" Background="{StaticResource LineBrush}" Margin="0,4,0,0"/>
-                </StackPanel>
-
               </StackPanel>
             </Border>
 

@@ -12,7 +12,7 @@ public partial class MainWindow
     {
         ("steam", "Steam", "Steam"), ("epic", "Epic Games", "Epic"), ("amazon", "Amazon Games", "Amazon"), ("gog", "GOG", "GOG"),
         ("ea", "EA App", "EA"), ("ubisoft", "Ubisoft Connect", "Ubisoft"), ("indiegala", "IndieGala", "IndieGala"), ("stove", "STOVE", "Stove"),
-        ("rockstar", "Rockstar Games", "Rockstar"), ("recomp", "Recompilation", "Recompilation"), ("xbox", "Xbox PC", "Xbox"), ("quest", "Meta Quest 3", "Quest"),
+        ("rockstar", "Rockstar Games", "Rockstar"), ("recomp", "Recompilation", "Recompilation"), ("xbox", "Xbox PC", "Xbox"),
     };
     string launchSel;
     readonly Dictionary<string, Border> launchTileBoxes = new();

@@ -49,6 +49,7 @@ public partial class MainWindow
                 Fixed = new List<(string, string)> { ("90", "90 et plus"), ("80", "80 à 89"), ("70", "70 à 79"), ("60", "60 à 69"), ("50", "50 à 59"), ("0", "Moins de 50"), ("none", "Sans note") } },
             new FGroup { Id = "genre", Title = "Genres", Open = true, Search = true, Values = g => g.Genres, Label = v => Fr.Genre(v) },
             new FGroup { Id = "mode", Title = "Modes de jeu", Open = true, Values = g => g.ModesBits == 0 ? new[] { "none" } : FilterModeDefs.Where(d => (g.ModesBits & d.Bit) != 0).Select(d => d.Bit.ToString()), Fixed = FilterModeDefs.Select(d => (d.Bit.ToString(), d.Label)).Append(("none", "Non renseigné")).ToList() },
+            new FGroup { Id = "vr", Title = "Réalité virtuelle", Open = true, Values = g => g.Vr ? new[] { "1" } : new string[0], Fixed = new List<(string, string)> { ("1", "🥽 Jeux VR") } },
             new FGroup { Id = "players", Title = "Nombre de joueurs", Open = true, Values = g => { return new[] { FilterSpec.BucketOf(g).ToString() }; },
                 Fixed = new List<(string, string)> { ("1", "1 joueur"), ("2", "2 joueurs"), ("4", "3 à 4 joueurs"), ("8", "Plus de 4 joueurs"), ("0", "Non renseigné") } },
             new FGroup { Id = "install", Title = "Installation", Open = true, Values = g => FilterSpec.IsInstalled(g) ? new[] { "1" } : g.NotInstalled ? new[] { "2" } : new string[0],
@@ -104,7 +105,7 @@ public partial class MainWindow
     {
         if (fSideBuilt) return;
         fSideBuilt = true;
-        var prio = new List<string> { "install", "genre", "mode", "players", "time", "score", "added", "decade", "dev", "pub" };          // ordre de priorité des filtres : les plus utiles en haut
+        var prio = new List<string> { "install", "genre", "mode", "vr", "players", "time", "score", "added", "decade", "dev", "pub" };          // ordre de priorité des filtres : les plus utiles en haut
         fGroups = MakeFilterGroups().OrderBy(x => { int k = prio.IndexOf(x.Id); return k < 0 ? 99 : k; }).ToList();
         FilterSpec.ValuesOf = (id, g) => { var gr = fGroups.FirstOrDefault(x => x.Id == id); return gr == null ? new string[0] : gr.Values(g); };
         FilterSide.Children.Clear();

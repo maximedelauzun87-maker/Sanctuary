@@ -76,6 +76,8 @@ public class Game : INotifyPropertyChanged
     [JsonPropertyName("pub_checked")] public bool PubChecked { get; set; }     // éditeur déjà cherché
     [JsonPropertyName("modes_bits")] public int ModesBits { get; set; }          // modes de jeu IGDB : un bit par numéro (1 solo, 2 multijoueur, 3 coopération, 4 écran partagé, 5 MMO, 6 battle royale)
     [JsonPropertyName("modes_checked")] public bool ModesChecked { get; set; }   // modes de jeu déjà cherchés
+    [JsonPropertyName("vr")] public bool Vr { get; set; }          // jeu de réalité virtuelle (IGDB : perspective « Virtual Reality » ou plateforme de casque)
+    [JsonPropertyName("vr_checked")] public bool VrChecked { get; set; }
     [JsonPropertyName("players_max")] public int PlayersMax { get; set; }        // nombre maximum de joueurs (IGDB : local, en ligne, coopération) ; 0 = inconnu
     [JsonPropertyName("modes_steam")] public bool ModesSteamChecked { get; set; }    // modes de jeu déjà cherchés sur la page Steam du jeu (quand IGDB n'en donne pas)
     [JsonPropertyName("players_checked")] public bool PlayersChecked { get; set; }   // nombre de joueurs déjà cherché
@@ -397,7 +399,7 @@ public class FilterSpec
     public bool Matches(Game g)
     {
         if (Extra != null && !Extra(g)) return false;
-        if (Brand == "Consoles") { if (!g.Platforms.Any(p => MainWindow.FamilyOf(p) is "PlayStation" or "Xbox" or "Nintendo" or "Rétro" or "Réalité virtuelle")) return false; }
+        if (Brand == "Consoles") { if (!g.Platforms.Any(p => MainWindow.FamilyOf(p) is "PlayStation" or "Xbox" or "Nintendo" or "Rétro")) return false; }
         else if (!string.IsNullOrEmpty(Brand) && !g.Platforms.Any(p => MainWindow.FamilyOf(p) == Brand)) return false;
         if (Status == "col") { if (g.Status == "toplay") return false; }   // ma collection = tout sauf la liste de souhaits
         else if (!string.IsNullOrEmpty(Status) && Status != "all" && g.Status != Status) return false;

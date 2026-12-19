@@ -488,6 +488,26 @@ public class IgdbClient
         return res;
     }
 
+    /// <summary>Jeux de réalité virtuelle parmi plusieurs jeux (identifiants Sanctuary) : perspective IGDB « Virtual Reality » ou plateforme de casque. Renvoie seulement les jeux trouvés chez IGDB.</summary>
+    public async Task<Dictionary<int, bool>> VrOfAsync(IEnumerable<int> sanctuaryIds)
+    {
+        var res = new Dictionary<int, bool>();
+        var map = await MapToIgdbAsync(sanctuaryIds);
+        var list = map.Keys.ToList(); if (list.Count == 0) return res;
+        var js = await Q("games", $"fields id,player_perspectives,platforms.name; where id = ({string.Join(",", list)}); limit 100;");
+        var vrName = new System.Text.RegularExpressions.Regex(@"\bVR\b|SteamVR|Oculus|Quest|Vive|Valve Index|Mixed Reality|Rift|Reverb|Pico", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+        if (js is JsonArray arr)
+            foreach (var x in arr)
+            {
+                if (x == null) continue;
+                bool vr = false;
+                foreach (var m in x["player_perspectives"] as JsonArray ?? new JsonArray()) if (I(m) == 7) vr = true;
+                foreach (var p in x["platforms"] as JsonArray ?? new JsonArray()) { var nm = p?["name"]?.ToString() ?? ""; if (nm.Length > 0 && vrName.IsMatch(nm)) vr = true; }
+                if (map.TryGetValue(I(x["id"]), out var sids)) foreach (var sid in sids) res[sid] = vr;
+            }
+        return res;
+    }
+
     /// <summary>Développeurs et éditeurs de plusieurs jeux d'un coup (numéros IGDB).</summary>
     public async Task<Dictionary<int, (string Dev, string Pub)>> CompaniesOfAsync(IEnumerable<int> sanctuaryIds)
     {
