@@ -43,6 +43,36 @@ public partial class MainWindow
 
     /// <summary>Un jeu de la collection « Xbox PC » absent de la bibliothèque est compté mais jamais affiché : on l'y ajoute (« Pas joué »), sauf s'il a été retiré à la main. Même nom déjà présent : la collection reprend cette fiche.</summary>
     readonly HashSet<string> xbLoggedExcl = new();
+
+    /// <summary>Jeux « épinglés » dans Xbox PC : Darwin's Paradox! et les titres écrits dans xbox_force.txt. Ils sont toujours dans la bibliothèque et dans la collection « Xbox PC » (même retirés à la main avant : c'est un choix explicite), et rien ne les en enlève.</summary>
+    void EnsureXboxPinned()
+    {
+        var names = new List<string> { "Darwin's Paradox!" };
+        try { var p = Path.Combine(Paths.Data, "xbox_force.txt"); if (File.Exists(p)) names.AddRange(File.ReadAllLines(p).Select(x => x.Trim()).Where(x => x.Length > 1)); } catch { }
+        bool libChanged = false, colChanged = false, cfgChanged = false;
+        CollectionData col = null;
+        lock (lib.Lock)
+        {
+            foreach (var nm in names.GroupBy(NormName).Select(x => x.First()))
+            {
+                var k = NormName(nm); if (k.Length < 3) continue;
+                if (cfg.Excluded.RemoveAll(x => NormName(x) == k) > 0) cfgChanged = true;
+                var g = lib.Games.Values.FirstOrDefault(x => NormName(x.Name) == k);
+                if (g == null)
+                {
+                    int id = LocalId(nm + "|xboxpc");
+                    g = new Game { Id = id, Name = nm, Slug = "loc-" + Math.Abs(id), Platforms = new List<string> { "PC" }, Status = "owned", Added = Fr.Now };
+                    lib.Games[id.ToString()] = g; libChanged = true;
+                }
+                col ??= colStore.Collections.FirstOrDefault(c => c.Name.Trim().Equals("Xbox PC", StringComparison.OrdinalIgnoreCase));
+                if (col == null) { col = new CollectionData { Id = -Math.Abs(Guid.NewGuid().GetHashCode()) - 1, Name = "Xbox PC", Slug = "loc-" + Guid.NewGuid().ToString("N").Substring(0, 8) }; colStore.Collections.Add(col); colChanged = true; }
+                if (!col.Games.Any(x => x.Id == g.Id || NormName(x.Name) == k)) { col.Games.Add(g.CloneForLibrary()); col.GamesCount = Math.Max(col.GamesCount + 1, col.Games.Count); colChanged = true; }
+            }
+        }
+        if (cfgChanged) cfg.Save();
+        if (libChanged) lib.Save();
+        if (colChanged) { colStore.Updated = Fr.Now; colStore.Save(); platKeyMap = null; LogAdd("Xbox PC : jeux épinglés ajoutés à la collection."); }
+    }
     void SyncXboxColToLib()
     {
         var col = colStore.Collections.FirstOrDefault(c => c.Name.Trim().Equals("Xbox PC", StringComparison.OrdinalIgnoreCase));
@@ -135,7 +165,7 @@ public partial class MainWindow
             var col = NewCollection("Xbox PC");
             if (col != null)
             {
-                if (MyXboxList || forced != null) { var keep = games.Select(g => g.Id).ToHashSet(); col.Games.RemoveAll(g => !keep.Contains(g.Id)); colStore.Updated = Fr.Now; colStore.Save(); }          // exactement ma liste : tout le reste est retiré
+                if (MyXboxList || forced != null) { var keep = games.Select(g => g.Id).ToHashSet(); var pinned = XboxForceKeys(); pinned.Add(NormName("Darwin's Paradox!")); col.Games.RemoveAll(g => !keep.Contains(g.Id) && !pinned.Contains(NormName(g.Name))); colStore.Updated = Fr.Now; colStore.Save(); }          // exactement ma liste : tout le reste est retiré
                 BulkAddToCollection(col, games); BuildColList(); RefreshLibrary();
             }
             try { File.WriteAllText(Path.Combine(Paths.Data, "xboxpc_seed8.ok"), DateTime.Now.ToString("s")); } catch { }
