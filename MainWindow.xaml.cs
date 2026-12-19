@@ -561,6 +561,7 @@ public partial class MainWindow : Window
         g.EpicLaunchUri = uri;
         var extra = otherInstalled.Where(o => Match(o.Key)).Select(o => o.Opt).Distinct().ToList();
         var mine = MetaOverrides.Get(g.Id)?.Target;          // cible choisie à la main dans « Éditer les métadonnées »
+        if (!string.IsNullOrWhiteSpace(mine) && EmuEntryOf(g) != null) mine = null;          // jeu lancé par un émulateur (PCSX2, Dolphin…) : pas de bouton « CE PC » en plus
         if (!string.IsNullOrWhiteSpace(mine))
         {
             var t = mine.Trim().Trim('"');
@@ -572,6 +573,8 @@ public partial class MainWindow : Window
             if (ps3) extra.Insert(0, new LaunchOption { Store = "RPCS3", Name = g.Name, Target = rpcsExe, WorkDir = System.IO.Path.GetDirectoryName(rpcsExe), Args = $"--no-gui \"{t}\"" });
             else extra.Insert(0, PersoOption(g.Name, mine.Trim()));
         }
+        if (extra.Any(x => x.Store == "Perso") && (g.SteamLaunchId > 0 || g.EpicLaunchUri != null || Ps3EntryOf(g) != null || extra.Any(x => x.Store != "Perso")))
+            extra.RemoveAll(x => x.Store == "Perso" && PersoStore(g, x.Target) == "CE PC");          // pas de bouton générique « CE PC » quand le jeu a déjà un autre moyen de se lancer
         g.ExtraLaunch = extra;
         if (extra.Any(o => o.Store == "Xbox")) ApplyPlats(g);
     }
