@@ -88,7 +88,10 @@ public partial class MainWindow : Window
             if (string.IsNullOrWhiteSpace(cfg.XblKey) || g == null) return null;
             var gn = NormName(g.Name); if (gn.Length < 3) return null;
             bool inCol = colStore.Collections.Any(c => PlatformIcons.KeyOf(c.Name) == "xbox" && c.Name.IndexOf("PC", StringComparison.OrdinalIgnoreCase) >= 0 && c.Games.Any(x => x.Id == g.Id || NormName(x.Name) == gn));
-            return inCol ? new AchGame { Source = "xbox", Name = g.Name, Detail = "Xbox PC" } : null;
+            if (inCol) return new AchGame { Source = "xbox", Name = g.Name, Detail = "Xbox PC" };
+            var xp = (g.Platforms ?? new()).Concat(g.PlatKeys ?? new()).Select(p => p ?? "").Where(p => PlatformIcons.KeyOf(p) == "xbox").ToList();          // jeu de console Xbox (One, Series, 360) absent d'Exophase : succès lus chez Xbox
+            if (xp.Count > 0) return new AchGame { Source = "xbox", Name = g.Name, Detail = xp.Any(p => p.Contains("360")) ? "Xbox 360" : "Xbox" };
+            return null;
         }
         catch { return null; }
     }

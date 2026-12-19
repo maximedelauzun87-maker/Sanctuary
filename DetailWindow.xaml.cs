@@ -901,6 +901,7 @@ public partial class DetailWindow : Window
         {
             TtbInfo.Text = "Recherche de la durée…";
             var r = await main.Igdb.TimeToBeatAsync(game.Id);
+            if (r != null && r.Value.Fast > 1440000) r = null;          // durée absurde (plus de 400 h) : donnée IGDB fausse
             string ttbSrc = "IGDB";
             if (r == null) { TtbInfo.Text = "Pas de durée chez IGDB : recherche sur HowLongToBeat…"; r = await HltbClient.LookupAsync(game.Name); ttbSrc = "HowLongToBeat";
                 if (r == null) { var rp = await HltbClient.RawgPlaytimeAsync(game.Name, main.Cfg.RawgKey); if (rp != null) { r = (0, rp.Value, 0); ttbSrc = "RAWG, durée moyenne de jeu"; } }
