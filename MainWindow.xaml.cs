@@ -401,6 +401,7 @@ public partial class MainWindow : Window
         _ = Task.Delay(3000).ContinueWith(_ => StartupIsoScanAsync());
         _ = Task.Delay(30000).ContinueWith(_ => Dispatcher.InvokeAsync(async () => { try { await ImportFromLaunchers(true, "Xbox"); } catch (Exception ex) { LogAdd("Xbox (import installés) : " + ex.Message); } }));          // jeux Xbox installés : toujours ajoutés à la bibliothèque et à « Xbox PC »
         _ = Task.Delay(70000).ContinueWith(_ => Dispatcher.InvokeAsync(async () => { try { await BackfillVrSteamAsync(); await BackfillVrAsync(); } catch { } }));          // repère les jeux de réalité virtuelle
+        _ = MetaAchStartupAsync();
         StartStallWatch();          // note dans le Journal les blocages de l'interface
         StartXboxAppAuto();          // lecture quotidienne de « Mes jeux » de l'app Xbox (PC inactif)
         _ = Task.Delay(4000).ContinueWith(_ => Dispatcher.Invoke(StartEmuWatch));      // jeux PS1 / PS2… déposés dans les dossiers de ROM : classés tout seuls

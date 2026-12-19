@@ -171,17 +171,6 @@ public partial class DetailWindow : Window
             StarsPanel.Children.Add(star);
         }
 
-        try { lock (main.Lib.Lock) NotesBox.Text = main.Lib.Games.TryGetValue(game.Id.ToString(), out var nzA) ? nzA.MyNotes ?? "" : ""; } catch { }
-        NotesBox.LostFocus += (_, _) =>
-        {
-            try
-            {
-                lock (main.Lib.Lock) { if (!main.Lib.Games.TryGetValue(game.Id.ToString(), out var nzB)) return; var tx = NotesBox.Text.Trim(); if ((nzB.MyNotes ?? "") == tx) return; nzB.MyNotes = tx.Length == 0 ? null : tx; }
-                main.Lib.Save();
-            }
-            catch { }
-        };
-
         Paint();
         HookFades();
         _ = LoadAsync();

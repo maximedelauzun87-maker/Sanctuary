@@ -46,6 +46,7 @@ public class AchSources
     public async Task<List<AchItem>> GetAsync(AchGame g)
     {
         Note = null; LastSource = "Exophase";
+        if (g.Source == "meta") { LastSource = "meta-achievements.org"; Note = "Meta Quest : seule la progression (débloqués / total) est disponible, pas la liste détaillée."; return new List<AchItem>(); }
         // jeu RPCS3 : trophées lus directement dans le dossier de RPCS3 (rien à chercher sur Exophase)
         if (g.Source == "rpcs3" && rpcs3.Configured) { LastSource = "RPCS3 (dossier local)"; return rpcs3.Trophies(g.Name); }
         if (g.Source == "ra" && !string.IsNullOrWhiteSpace(cfg.RaUser) && !string.IsNullOrWhiteSpace(cfg.RaKey)) { LastSource = "RetroAchievements"; return await RetroAsync(g); }

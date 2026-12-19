@@ -8,16 +8,19 @@ public partial class MainWindow
     const string QuestColName = "Meta Quest 3";
 
     /// <summary>Jeux du casque : un titre par ligne dans jeux_quest.txt (dossier de données de Sanctuary). Ils vont dans la bibliothèque (Pas joué) et dans la collection « Meta Quest 3 », marqués VR.</summary>
-    void EnsureQuestList()
+    void EnsureQuestList(IEnumerable<string> extra = null)
     {
         var p = Path.Combine(Paths.Data, "jeux_quest.txt");
+        var names = new List<string>();
         if (!File.Exists(p))
         {
             try { File.WriteAllText(p, "# Écris ici les jeux de ton casque Meta Quest, un titre par ligne (les lignes qui commencent par # sont ignorées).\r\n", new System.Text.UTF8Encoding(true)); } catch { }
-            return;
         }
-        List<string> names;
-        try { names = File.ReadAllLines(p).Where(x => !x.TrimStart().StartsWith("#")).Select(x => x.Contains('=') ? x.Substring(0, x.IndexOf('=')).Trim() : x.Trim()).Where(x => x.Length > 1).ToList(); } catch { return; }
+        else
+        {
+            try { names = File.ReadAllLines(p).Where(x => !x.TrimStart().StartsWith("#")).Select(x => x.Contains('=') ? x.Substring(0, x.IndexOf('=')).Trim() : x.Trim()).Where(x => x.Length > 1).ToList(); } catch { return; }
+        }
+        if (extra != null) names.AddRange(extra.Where(x => !string.IsNullOrWhiteSpace(x) && x.Trim().Length > 1).Select(x => x.Trim()));
         if (names.Count == 0) return;
         if (!questSyncStarted)
         {

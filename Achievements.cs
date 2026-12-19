@@ -71,6 +71,8 @@ public class AchStore
     [JsonPropertyName("rpcs3")] public List<AchGame> Rpcs3 { get; set; } = new();
     [JsonPropertyName("rpcs3_updated")] public double Rpcs3Updated { get; set; }
     [JsonPropertyName("ra")] public List<AchGame> Ra { get; set; } = new();
+    [JsonPropertyName("meta")] public List<AchGame> Meta { get; set; } = new();          // Meta Quest : lus sur meta-achievements.org
+    [JsonPropertyName("meta_updated")] public double MetaUpdated { get; set; }
     [JsonPropertyName("retro_times")] public Dictionary<string, double> RetroTimes { get; set; } = new();      // temps de jeu (minutes) lus sur le profil Exophase Retro : titre -> minutes
 
     List<AchGame> combined;
@@ -106,6 +108,7 @@ public class AchStore
         // même jeu (même nom et même nombre de succès) déjà fourni par Exophase : on ne garde que la version RetroAchievements
         list.RemoveAll(x => raList.Any(r => Key(r.Name) == Key(x.Name) && r.Total == x.Total && !IsPlaystation(x)));
         list.AddRange(Ra ?? new());
+        list.AddRange(Meta ?? new());
         combined = list;
     }
 
@@ -114,7 +117,7 @@ public class AchStore
     public static AchStore Load()
     {
         var s = Json.Read<AchStore>(FilePath) ?? new AchStore();
-        s.Exo ??= new(); s.Rpcs3 ??= new(); s.Ra ??= new(); s.Combine();
+        s.Exo ??= new(); s.Rpcs3 ??= new(); s.Ra ??= new(); s.Meta ??= new(); s.Combine();
         return s;
     }
 
