@@ -296,12 +296,23 @@ public partial class MainWindow
     }
 
     /// <summary>Ajoute à la bibliothèque (installés ou non) les jeux PC du profil Exophase et les range dans la collection de leur launcher.</summary>
+    int exoSyncSig;
+    int ExoSig()
+    {
+        var all = (achStore.Exo ?? new()).Concat(achStore.Ra ?? new()).ToList();
+        int h = all.Count; foreach (var a in all) h = h * 31 + (a.Name ?? "").GetHashCode() + (a.Detail ?? "").GetHashCode();
+        int g; lock (lib.Lock) g = lib.Games.Count;
+        return HashCode.Combine(h, g, colStore.Collections.Sum(c => c.Games.Count), ExcludedSet().Count);
+    }
+
     internal async Task SyncFromExophase()
     {
         try
         {
+            if (ExoSig() == exoSyncSig) return;          // rien n'a changé depuis la dernière synchro : inutile de refaire 1 000 jeux sur le fil principal (blocages de 3 s)
             var exoN = (achStore.Exo ?? new()).Count; var excl = ExcludedSet(); int inLib; lock (lib.Lock) inLib = lib.Games.Count;
             await SyncFromExophaseCore();
+            exoSyncSig = ExoSig();
             int exclN = (achStore.Exo ?? new()).Count(a => excl.Contains(NormName(a.Name)));
             int inLib2; lock (lib.Lock) inLib2 = lib.Games.Count;
             LogAdd($"Exophase → bibliothèque : {exoN} jeux lus, {exclN} exclus, bibliothèque {inLib} → {inLib2} jeux.");

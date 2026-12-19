@@ -10,8 +10,8 @@ public partial class MainWindow
         try
         {
             List<Game> todo;
-            lock (lib.Lock) todo = lib.Games.Values.Where(g => g.Vr && !g.VrSteamChecked && (g.SteamApp > 0 || g.SteamLaunchId > 0)).ToList();
-            int fails = 0, changed = 0;
+            lock (lib.Lock) todo = lib.Games.Values.Where(g => g.Vr && !g.VrSteamChecked && (g.SteamApp > 0 || g.SteamLaunchId > 0)).OrderByDescending(g => g.SteamLaunchId > 0).ToList();
+            int fails = 0, changed = 0, noCats = 0;
             foreach (var g in todo)
             {
                 int app = g.SteamLaunchId > 0 ? g.SteamLaunchId : g.SteamApp;
@@ -19,6 +19,7 @@ public partial class MainWindow
                 {
                     var txt = await igdb.Http.GetStringAsync($"https://store.steampowered.com/api/appdetails?appids={app}&filters=categories&l=english");
                     var cats = System.Text.Json.Nodes.JsonNode.Parse(txt)?[app.ToString()]?["data"]?["categories"] as System.Text.Json.Nodes.JsonArray;
+                    if (cats == null && ++noCats <= 5) LogAdd($"Réalité virtuelle : fiche Steam de « {g.Name} » (app {app}) sans catégories.");
                     if (cats != null)
                     {
                         var ds = cats.Select(c => c?["description"]?.ToString() ?? "").ToList();
@@ -33,7 +34,7 @@ public partial class MainWindow
                 await Task.Delay(1500);
             }
             if (todo.Count > 0) lib.Save();
-            if (changed > 0) { LogAdd($"Réalité virtuelle : {changed} jeu(x) corrigé(s) d'après la fiche Steam (uniquement VR ou non)."); RefreshInstalled(); }
+            if (todo.Count > 0) LogAdd($"Réalité virtuelle : {todo.Count} jeu(x) VR vérifié(s) sur Steam, {changed} corrigé(s) (uniquement VR ou non)."); if (changed > 0) RefreshInstalled();
         }
         catch (Exception ex) { LogAdd("Réalité virtuelle (Steam) : " + ex.Message); }
     }
@@ -59,7 +60,7 @@ public partial class MainWindow
                     {
                         if (!js.TryGetValue(g.Id, out var r)) continue;          // pas trouvé chez IGDB : on réessaiera
                         bool was = g.VrChecked && g.Vr;
-                        g.VrChecked = true; g.VrOnlyChecked = true; g.Vr = r.Vr; g.VrOnly = r.Only; if (r.Vr && !was) found.Add(g);
+                        g.VrChecked = true; g.VrOnlyChecked = true; g.Vr = r.Vr; g.VrOnly = g.VrSteamChecked ? g.VrOnly : r.Only; if (r.Vr && !was) found.Add(g);
                     }
                     fails = 0; lib.Save();
                 }
