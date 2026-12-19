@@ -719,6 +719,18 @@ public partial class MainWindow
 
     CancellationTokenSource calSearchCts = new();
 
+    int calSearchLogN;
+    void CalSearchBox_Mouse(object sender, MouseButtonEventArgs e) { if (!CalSearchBox.IsKeyboardFocused) { CalSearchBox.Focus(); Keyboard.Focus(CalSearchBox); e.Handled = true; } }
+    void CalSearchBox_Got(object sender, KeyboardFocusChangedEventArgs e) { if (calSearchLogN++ < 6) LogAdd("Sorties (recherche) : champ actif, clavier prêt."); }
+    void CalSearchBox_Lost(object sender, KeyboardFocusChangedEventArgs e) { if (calSearchLogN++ < 6) LogAdd("Sorties (recherche) : champ quitté, nouveau focus : " + (e.NewFocus?.GetType().Name ?? "aucun")); }
+    readonly System.Windows.Threading.DispatcherTimer calSearchDebounce = new() { Interval = TimeSpan.FromMilliseconds(700) };
+    bool calSearchWired;
+    void CalSearchBox_Changed(object sender, TextChangedEventArgs e)          // la recherche se lance toute seule 0,7 s après la dernière lettre
+    {
+        if (!calSearchWired) { calSearchWired = true; calSearchDebounce.Tick += (_, _) => { calSearchDebounce.Stop(); _ = CalSearchAsync(); }; }
+        calSearchDebounce.Stop();
+        if ((CalSearchBox.Text ?? "").Trim().Length >= 2) calSearchDebounce.Start();
+    }
     void CalSearchBox_KeyDown(object sender, KeyEventArgs e) { if (e.Key == Key.Enter) _ = CalSearchAsync(); }
     void CalSearch_Click(object sender, RoutedEventArgs e) => _ = CalSearchAsync();
     void CalSearchClear_Click(object sender, RoutedEventArgs e)
