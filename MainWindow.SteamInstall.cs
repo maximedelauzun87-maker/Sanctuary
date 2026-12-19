@@ -44,8 +44,9 @@ public partial class MainWindow
     }
 
     /// <summary>Lance un jeu Steam sans laisser la fenêtre de Steam à l'écran : s'il n'est pas ouvert, il démarre en -silent avec le jeu ; sinon l'URL est envoyée et sa fenêtre est réduite.</summary>
-    internal static void LaunchSteamQuiet(int app)
+    internal static void LaunchSteamQuiet(int app, bool vr = false)
     {
+        if (vr) { OpenUrl("steam://launch/" + app + "/VR"); SteamDialogPad.KeepBackground(25); return; }          // force le mode VR (SteamVR démarre ; Steam démarre aussi s'il est fermé)
         try
         {
             bool running = System.Diagnostics.Process.GetProcessesByName("steam").Length > 0;

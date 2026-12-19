@@ -54,6 +54,7 @@ public class LaunchOption
         "Amazon" => ("AMAZON GAMES (NILE)", "#ff9900", "#a85500"),
         "Xbox" => ("XBOX PC", "#1fa51f", "#0a4d0a"),
         "Stove" => ("STOVE", "#ff6a2b", "#8a2a00"),
+        "Oculus" => ("META HORIZON PC", "#0a7cff", "#05306b"),
         "IndieGala" => ("INDIEGALA", "#e5383b", "#7a1217"),
         "Rockstar" => ("ROCKSTAR GAMES", "#fcaf17", "#8a5a00"),
         "RPCS3" => ("RPCS3", "#2d6cdf", "#0f2a63"),
@@ -90,7 +91,7 @@ public static class LauncherLocal
                 catch (Exception ex) { log?.Invoke($"{store} (jeux installés) : {ex.Message}"); }
             }));
         }
-        Run("Xbox", Xbox); Run("Ubisoft", Ubisoft); Run("EA", Ea); Run("GOG", Gog); Run("Amazon", Amazon); Run("Rockstar", Rockstar); Run("Stove", Stove); Run("IndieGala", IndieGalaInstalled);
+        Run("Xbox", Xbox); Run("Ubisoft", Ubisoft); Run("EA", Ea); Run("GOG", Gog); Run("Amazon", Amazon); Run("Rockstar", Rockstar); Run("Stove", Stove); Run("IndieGala", IndieGalaInstalled); Run("Oculus", Oculus);
         Task.WaitAll(tasks.ToArray());
         return res;
     }
@@ -335,6 +336,65 @@ public static class LauncherLocal
     }
 
     // STOVE (Smilegate) : jeux installés repérés par la liste « Programmes installés » de Windows (éditeur Smilegate / STOVE) et par les dossiers habituels
+    // Meta Horizon (Oculus) PC : jeux Rift installés. Manifestes « Manifests\<nom>.json » dans chaque bibliothèque Oculus, jeu dans « Software\<nom> »
+    static IEnumerable<LaunchOption> Oculus()
+    {
+        var libs = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        try
+        {
+            using var k = Registry.CurrentUser.OpenSubKey(@"Software\Oculus VR, LLC\Oculus\Libraries");
+            if (k != null)
+                foreach (var sub in k.GetSubKeyNames())
+                {
+                    using var s = k.OpenSubKey(sub);
+                    var p = (s?.GetValue("OriginalPath") as string ?? "").Trim();
+                    if (p.Length > 0 && Directory.Exists(p)) libs.Add(p.TrimEnd('\\', '/'));
+                }
+        }
+        catch { }
+        foreach (var d in DriveInfo.GetDrives())
+        {
+            if (!d.IsReady) continue;
+            foreach (var rel in new[] { @"Program Files\Oculus", @"Oculus", @"Oculus Library", @"Program Files (x86)\Oculus" })
+            {
+                var p = Path.Combine(d.RootDirectory.FullName, rel);
+                try { if (Directory.Exists(Path.Combine(p, "Software"))) libs.Add(p); } catch { }
+            }
+        }
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var lib in libs)
+        {
+            string[] files;
+            try { var md = Path.Combine(lib, "Software", "Manifests"); files = Directory.Exists(md) ? Directory.GetFiles(md, "*.json") : Array.Empty<string>(); } catch { continue; }
+            foreach (var f in files)
+            {
+                LaunchOption o = null;
+                try
+                {
+                    var j = JsonNode.Parse(File.ReadAllText(f))?.AsObject();
+                    var cn = j?["canonicalName"]?.GetValue<string>();
+                    var lf = j?["launchFile"]?.GetValue<string>();
+                    if (string.IsNullOrWhiteSpace(cn) || string.IsNullOrWhiteSpace(lf) || !seen.Add(cn)) continue;
+                    if (j["isCore"]?.GetValue<bool>() == true) continue;
+                    var dir = Path.Combine(lib, "Software", "Software", cn);
+                    var exe = Path.Combine(dir, lf.Replace('/', '\\'));
+                    if (!File.Exists(exe)) continue;
+                    string name = null;
+                    try { var vi = FileVersionInfo.GetVersionInfo(exe); name = !string.IsNullOrWhiteSpace(vi.ProductName) ? vi.ProductName.Trim() : null; } catch { }
+                    if (name == null || name.Length < 2 || name.Contains("Unity", StringComparison.OrdinalIgnoreCase) || name.Contains("Unreal", StringComparison.OrdinalIgnoreCase))
+                    {
+                        var parts = cn.Split('-', StringSplitOptions.RemoveEmptyEntries);
+                        name = System.Globalization.CultureInfo.InvariantCulture.TextInfo.ToTitleCase(string.Join(" ", parts));
+                    }
+                    var par = j["launchParameters"]?.GetValue<string>();
+                    o = new LaunchOption { Store = "Oculus", Name = name, Target = exe, WorkDir = dir, Args = string.IsNullOrWhiteSpace(par) ? null : par, Aliases = new List<string> { cn.Replace('-', ' ') } };
+                }
+                catch { }
+                if (o != null) yield return o;
+            }
+        }
+    }
+
     static IEnumerable<LaunchOption> Stove()
     {
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);

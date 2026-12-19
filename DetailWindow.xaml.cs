@@ -258,6 +258,15 @@ public partial class DetailWindow : Window
         }));
     }
 
+    bool vrBtn;
+    /// <summary>Jeu VR installé via Steam : bouton « JOUER en VR » (force le mode SteamVR ; le bouton normal lance comme d'habitude).</summary>
+    void AddVrButton()
+    {
+        if (vrBtn) return; vrBtn = true;
+        var vb = MakeStoreButton(new LaunchOption { Store = "Steam" }, "JOUER", "EN VR · STEAMVR", () => main.LaunchVr(game));
+        ExtraBtns.Children.Insert(0, vb);
+    }
+
     bool emuBtn;
     void AddEmuButton()
     {
@@ -351,6 +360,7 @@ public partial class DetailWindow : Window
             BuildSoluce();
             if (main.Ps3EntryOf(game) != null) AddPs3Button();
             if (main.EmuEntryOf(game) != null) AddEmuButton();
+            if (game.Vr && game.SteamLaunchId > 0) AddVrButton();
             else if (main.Rpcs3Ready && IsPs3Game()) _ = FindPs3EntryAsync();   // liste RPCS3 pas encore lue : on la lit puis le bouton apparaît
             if (main.Ps3EntryOf(game) != null || (main.Rpcs3Ready && IsPs3Game()))
             {

@@ -594,6 +594,16 @@ public partial class MainWindow : Window
     }
 
     /// <summary>Lance le jeu par son application (Steam, Epic, Ubisoft…) ou par RPCS3 ; false si rien ne permet de le lancer.</summary>
+    /// <summary>Lance un jeu Steam en réalité virtuelle (SteamVR). Renvoie false s'il n'est pas installé via Steam.</summary>
+    internal bool LaunchVr(Game g)
+    {
+        if (g == null || g.SteamLaunchId <= 0) return false;
+        LaunchSteamQuiet(g.SteamLaunchId, true);
+        SetStatus($"▶ Lancement de « {g.Name} » en VR via Steam…");
+        MarkPlayed(g);
+        return true;
+    }
+
     internal bool LaunchGame(Game g)
     {
         bool ok = LaunchGameCore(g);
