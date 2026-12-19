@@ -49,7 +49,16 @@ public partial class MainWindow
         try
         {
             if (FindName("QuestPasteBox") is not TextBox tb) return;
-            var names = tb.Text.Split('\n').Select(x => x.Trim().TrimStart('-', '•', '*', ' ')).Where(x => x.Length >= 2).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+            var rawLines = tb.Text.Replace("\r", "").Split('\n').Select(x => x.Trim().TrimStart('-', '•', '*', ' ')).Where(x => x.Length >= 1).ToList();
+            List<string> picked;
+            var statusWords = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "Acheté", "Remboursé", "Annulé", "Bought", "Purchased", "Refunded" };
+            if (rawLines.Any(statusWords.Contains))          // page « Mes achats » de Meta copiée en entier : le titre est la ligne juste avant « Acheté »
+            {
+                picked = new List<string>();
+                for (int li = 1; li < rawLines.Count; li++) if (statusWords.Contains(rawLines[li]) && !statusWords.Contains(rawLines[li - 1])) picked.Add(rawLines[li - 1]);
+            }
+            else picked = rawLines;
+            var names = picked.Where(x => x.Length >= 2 && !x.Contains('€')).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
             if (names.Count == 0) { QuestSay("Colle d'abord ta liste (un jeu par ligne)."); return; }
             if (!igdb.HasIgdb) { QuestSay("✖ Les identifiants IGDB sont nécessaires pour trouver les jaquettes."); return; }
             QuestSay($"Recherche de {names.Count} jeux…");
@@ -125,7 +134,7 @@ public partial class MainWindow
         catch (Exception ex) { QuestSay("✖ Téléchargement impossible : " + ex.Message); }
     }
 
-    void QuestOpenMeta_Click(object sender, RoutedEventArgs e) => OpenUrl("https://www.meta.com/experiences/");
+    void QuestOpenMeta_Click(object sender, RoutedEventArgs e) => OpenUrl("https://www.meta.com/my/orders/?order_type=digital_products&timeFilter=ALL_TIME");
 
     async void QuestScan_Click(object sender, RoutedEventArgs e) => await QuestScanAsync(false);
 
