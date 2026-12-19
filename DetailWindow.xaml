@@ -232,7 +232,7 @@
       <Button x:Name="Ps3Btn" Content="▶  Lancer avec RPCS3" Visibility="Collapsed" Margin="0,12,0,0" Padding="0,12" FontSize="14" FontWeight="SemiBold" Cursor="Hand" Style="{StaticResource AccentButton}" Click="Ps3_Click"/>
       <!-- bouton JOUER façon gaming, juste sous la jaquette -->
       <StackPanel x:Name="LaunchHost" Visibility="Collapsed">
-      <Button x:Name="SteamBtn" Visibility="Collapsed" Click="Steam_Click" Height="58" Margin="0,12,0,0" Cursor="Hand">
+      <Button x:Name="SteamBtn" Content="VIA STEAM" Visibility="Collapsed" Click="Steam_Click" Height="58" Margin="0,12,0,0" Cursor="Hand">
         <Button.Template>
           <ControlTemplate TargetType="Button">
             <Border x:Name="Bd" CornerRadius="10" BorderBrush="#9900ffa3" BorderThickness="1.5">
@@ -251,7 +251,7 @@
                   <TextBlock x:Name="PlayLabel" Text="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}" Foreground="White" FontSize="22" FontWeight="Black"
                              FontFamily="Bahnschrift, Segoe UI" VerticalAlignment="Center"/>
                 </StackPanel>
-                <TextBlock Text="VIA STEAM" Foreground="#ccffffff" FontSize="10" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,1,0,0"/>
+                <TextBlock Text="{Binding Content, RelativeSource={RelativeSource TemplatedParent}}" Foreground="#ccffffff" FontSize="10" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,1,0,0"/>
               </StackPanel>
             </Border>
             <ControlTemplate.Triggers>

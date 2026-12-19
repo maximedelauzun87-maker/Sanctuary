@@ -668,7 +668,7 @@ public partial class MainWindow : Window
         ApplyLaunch(g);
         if (g.SteamLaunchId > 0)
         {
-            LaunchSteamQuiet(g.SteamLaunchId);      // Steam reste en arrière-plan
+            LaunchSteamQuiet(g.SteamLaunchId, g.Vr && g.VrOnly);      // Steam reste en arrière-plan ; jeu uniquement VR : SteamVR
             SetStatus($"▶ Lancement de « {g.Name} » via Steam…");
             return true;
         }

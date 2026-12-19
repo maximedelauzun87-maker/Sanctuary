@@ -263,7 +263,7 @@ public partial class DetailWindow : Window
     void AddVrButton()
     {
         if (vrBtn) return; vrBtn = true;
-        var vb = MakeStoreButton(new LaunchOption { Store = "Steam" }, "JOUER", "EN VR · STEAMVR", () => main.LaunchVr(game));
+        var vb = MakeStoreButton(new LaunchOption { Store = "Steam" }, "JOUER", "VIA STEAM VR", () => main.LaunchVr(game));
         ExtraBtns.Children.Insert(0, vb);
     }
 
@@ -360,7 +360,7 @@ public partial class DetailWindow : Window
             BuildSoluce();
             if (main.Ps3EntryOf(game) != null) AddPs3Button();
             if (main.EmuEntryOf(game) != null) AddEmuButton();
-            if (game.Vr && game.SteamLaunchId > 0) AddVrButton();
+            if (game.Vr && !game.VrOnly && game.SteamLaunchId > 0) AddVrButton();
             else if (main.Rpcs3Ready && IsPs3Game()) _ = FindPs3EntryAsync();   // liste RPCS3 pas encore lue : on la lit puis le bouton apparaît
             if (main.Ps3EntryOf(game) != null || (main.Rpcs3Ready && IsPs3Game()))
             {
@@ -1125,7 +1125,7 @@ public partial class DetailWindow : Window
             if (!ownedSt.Contains("Steam") && game.SteamLaunchId == 0 && ownedSt.Count > 0) return;      // je possède le jeu ailleurs, pas sur Steam ; si aucune boutique n'est connue, on regarde si IGDB le place sur Steam
             if (game.SteamLaunchId > 0)                                    // installé sur ce PC : JOUER tout de suite
             {
-                steamAppId = game.SteamLaunchId; SteamBtn.Tag = "JOUER"; SteamBtn.Visibility = Visibility.Visible; return;
+                steamAppId = game.SteamLaunchId; SteamBtn.Tag = "JOUER"; SteamBtn.Content = game.Vr && game.VrOnly ? "VIA STEAM VR" : "VIA STEAM"; SteamBtn.Visibility = Visibility.Visible; return;
             }
             var id = await main.Igdb.SteamAppIdAsync(game.Id) ?? 0;
             if (id == 0 && !ownedSt.Contains("Steam")) return;          // boutique inconnue et jeu absent de Steam : pas de bouton
@@ -1427,7 +1427,7 @@ public partial class DetailWindow : Window
     void Steam_Click(object sender, RoutedEventArgs e)
     {
         if (game.SteamLaunchId == 0 && !(steamAppId > 0 && game.SteamLaunchId > 0)) { StartXboxInstallWatch(); main.InstallInSteam(game, this); }      // pas installé : confirmation, puis Steam demande où installer
-        else if (steamAppId > 0) { main.MarkPlayed(game); MainWindow.LaunchSteamQuiet(steamAppId); }
+        else if (steamAppId > 0) { main.MarkPlayed(game); MainWindow.LaunchSteamQuiet(steamAppId, game.SteamLaunchId > 0 && game.Vr && game.VrOnly); }
         else MainWindow.OpenUrl("steam://open/games");      // Steam lance le jeu (ou propose de l'installer)
     }
 

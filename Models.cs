@@ -78,6 +78,8 @@ public class Game : INotifyPropertyChanged
     [JsonPropertyName("modes_checked")] public bool ModesChecked { get; set; }   // modes de jeu déjà cherchés
     [JsonPropertyName("vr")] public bool Vr { get; set; }          // jeu de réalité virtuelle (IGDB : perspective « Virtual Reality » ou plateforme de casque)
     [JsonPropertyName("vr_checked")] public bool VrChecked { get; set; }
+    [JsonPropertyName("vr_only")] public bool VrOnly { get; set; }          // jeu uniquement en VR (aucune plateforme non VR chez IGDB) : un seul bouton, lancé par SteamVR
+    [JsonPropertyName("vr_only_checked")] public bool VrOnlyChecked { get; set; }
     [JsonPropertyName("players_max")] public int PlayersMax { get; set; }        // nombre maximum de joueurs (IGDB : local, en ligne, coopération) ; 0 = inconnu
     [JsonPropertyName("modes_steam")] public bool ModesSteamChecked { get; set; }    // modes de jeu déjà cherchés sur la page Steam du jeu (quand IGDB n'en donne pas)
     [JsonPropertyName("players_checked")] public bool PlayersChecked { get; set; }   // nombre de joueurs déjà cherché

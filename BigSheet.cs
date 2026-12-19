@@ -153,7 +153,7 @@ public class BigSheet : Grid
     {
         main.ApplyLaunch(game);
         var list = new List<(string Store, string Name, Action Run)>();
-        if (game.SteamLaunchId > 0) { int id = game.SteamLaunchId; list.Add(("Steam", "Steam", () => MainWindow.LaunchSteamQuiet(id))); }
+        if (game.SteamLaunchId > 0) { int id = game.SteamLaunchId; list.Add(("Steam", game.Vr && game.VrOnly ? "Steam VR" : "Steam", () => MainWindow.LaunchSteamQuiet(id, game.Vr && game.VrOnly))); }
         if (!string.IsNullOrEmpty(game.EpicLaunchUri)) { var u = game.EpicLaunchUri; list.Add(("Epic Games", "Epic Games (Legendary)", () => MainWindow.OpenUrl(u))); }
         foreach (var o in game.ExtraLaunch)
         {
@@ -163,7 +163,7 @@ public class BigSheet : Grid
         }
         if (main.Ps3EntryOf(game) != null && main.Rpcs3Ready) list.Add(("RPCS3", "RPCS3", () => { var err = main.LaunchPs3(game); if (err != null) main.SetStatusText("✖ " + err); }));
         if (main.EmuEntryOf(game) is { } ee) list.Add((MainWindow.EmuLogoName(ee.Console), MainWindow.EmuLogoName(ee.Console), () => { var err = main.LaunchEmu(game); if (err != null) main.SetStatusText("✖ " + err); }));
-        if (game.Vr && game.SteamLaunchId > 0) list.Add(("Steam", "Steam en VR", () => main.LaunchVr(game)));
+        if (game.Vr && !game.VrOnly && game.SteamLaunchId > 0) list.Add(("Steam", "Steam VR", () => main.LaunchVr(game)));
         bool install = false;
         if (list.Count == 0 && game.SteamApp > 0 && !main.CollectionsData.Collections.Any(c => MainWindow.FamilyOf(c.Name) == "PC" && c.Name.Contains("Steam", StringComparison.OrdinalIgnoreCase) && c.Games.Any(x => x.Id == game.Id)))
         {

@@ -19,7 +19,7 @@ public partial class MainWindow
     static readonly Dictionary<string, string> StoreCollections = new()
     {
         ["Steam"] = "Steam", ["Epic"] = "Epic Games (Legendary)", ["Ubisoft"] = "Ubisoft Connect", ["EA"] = "EA App",
-        ["GOG"] = "GOG", ["Amazon"] = "Amazon Games (Nile)", ["Xbox"] = "Xbox PC", ["Rockstar"] = "Rockstar Games", ["Stove"] = "STOVE", ["IndieGala"] = "IndieGala", ["Oculus"] = "Meta Horizon PC",
+        ["GOG"] = "GOG", ["Amazon"] = "Amazon Games (Nile)", ["Xbox"] = "Xbox PC", ["Rockstar"] = "Rockstar Games", ["Stove"] = "STOVE", ["IndieGala"] = "IndieGala",
     };
 
     /// <summary>Bouton « ⟳ Actualiser » : cherche tout de suite les nouveaux jeux (launchers, Exophase, RetroAchievements, jeux gratuits) et rafraîchit la page affichée.</summary>
