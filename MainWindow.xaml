@@ -734,6 +734,7 @@
                 <TextBlock x:Name="QuestLabel" Text="" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,2,0,6"/>
                 <TextBlock Text="Ou colle ta liste de jeux (un titre par ligne) :" Margin="0,8,0,2"/>
                 <TextBlock Style="{StaticResource Hint}" Text="Meta n'a pas d'accès automatique à ta bibliothèque : ouvre ta bibliothèque sur meta.com (ou dans l'app Meta Horizon), copie les titres et colle-les ici."/>
+                <Button Content="🌐  Ouvrir meta.com (connecte-toi, puis cherche « Bibliothèque » dans le menu de ton profil)" Click="QuestOpenMeta_Click" Padding="14,7" HorizontalAlignment="Left" Margin="0,2,0,2"/>
                 <TextBox x:Name="QuestPasteBox" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="110" MaxHeight="260" VerticalScrollBarVisibility="Auto" Padding="8" Margin="0,4,0,6"/>
                 <Button Content="➕  Ajouter ces jeux à « Meta Quest 3 »" Click="QuestPaste_Click" Padding="14,7" HorizontalAlignment="Left" Margin="0,0,0,8"/>
                 <Border Height="1" Background="{StaticResource LineBrush}" Margin="0,4,0,0"/>

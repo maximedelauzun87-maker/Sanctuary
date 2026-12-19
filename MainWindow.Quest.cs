@@ -125,6 +125,8 @@ public partial class MainWindow
         catch (Exception ex) { QuestSay("✖ Téléchargement impossible : " + ex.Message); }
     }
 
+    void QuestOpenMeta_Click(object sender, RoutedEventArgs e) => OpenUrl("https://www.meta.com/experiences/");
+
     async void QuestScan_Click(object sender, RoutedEventArgs e) => await QuestScanAsync(false);
 
     /// <summary>Lecture automatique au démarrage : seulement si ADB est déjà là et un casque autorisé branché.</summary>
