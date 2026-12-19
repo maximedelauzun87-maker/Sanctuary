@@ -215,6 +215,14 @@ public partial class MainWindow
         return c switch { "ps1" => "PlayStation 1", "ps2" => "PCSX2", "ps3" => "RPCS3", "wii" => "Dolphin", "snes" => "Snes9x", "n64" => "RMG", "md" => "Mega Drive", "sms" => "Master System", "saturn" => "Saturn", "dc" => "Dreamcast", _ => (console ?? "").ToUpperInvariant() };
     }
 
+    /// <summary>Nom du programme qui lance les jeux de la console (bouton « JOUER / VIA … ») : DuckStation, PCSX2, PPSSPP, Dolphin, RetroArch…</summary>
+    internal static string EmuAppName(string console) => (console ?? "").Trim().ToLowerInvariant() switch
+    {
+        "ps1" => "DuckStation", "ps2" => "PCSX2", "ps3" => "RPCS3", "psp" => "PPSSPP", "wii" or "gc" => "Dolphin",
+        "snes" or "n64" or "md" or "sms" or "saturn" or "dc" => "RetroArch",
+        var c => Emulators.Of(c)?.Label ?? "émulateur",
+    };
+
     /// <summary>Nom affiché d'une collection d'émulation, sous le nom de son émulateur : « DuckStation » (PS1), « PCSX2 » (PS2).</summary>
     internal static string EmuChipName(string shown)
     {
