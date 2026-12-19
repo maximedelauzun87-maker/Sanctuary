@@ -70,6 +70,7 @@ public class Game : INotifyPropertyChanged
     [JsonPropertyName("hidden")] public bool Hidden { get; set; }          // jeu masqué (bibliothèque, accueil, Big Picture)
     [JsonPropertyName("added")] public double Added { get; set; }
     [JsonPropertyName("my_rating")] public int MyRating { get; set; }
+    [JsonPropertyName("my_notes")] public string MyNotes { get; set; }          // mes notes sur le jeu (progression, succès d'un jeu sans API comme Meta Quest…)
     [JsonPropertyName("steam_app")] public int SteamApp { get; set; }      // identifiant Steam (jeux importés depuis la bibliothèque Steam, même non installés)
     [JsonPropertyName("dirty")] public bool Dirty { get; set; }
     [JsonPropertyName("dev_checked")] public bool DevChecked { get; set; }     // développeur déjà cherché (évite de redemander à IGDB)
