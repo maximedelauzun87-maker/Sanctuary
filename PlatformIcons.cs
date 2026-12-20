@@ -84,6 +84,7 @@ public static class PlatformIcons
         if (R(@"xbox\s?series|\bseries\s?[xs]\b")) return "xseries";
         if (R(@"playstation|\bps\s?[1-5]\b|\bpsp\b|vita|rpcs3")) return "ps";
         if (R(@"xbox")) return "xbox";
+        if (R(@"wiiumark")) return "wiiumark";          // le « U » seul, carré : bouton rond JOUER (Cemu)
         if (R(@"wii\s?u")) return "wiiu";
         if (R(@"\bwii\b")) return "wii";
         if (R(@"\bsnes\b|super\s?nintendo|super\s?famicom|super\s?nes")) return "snes";
@@ -168,7 +169,7 @@ public static class PlatformIcons
     }
 
     static readonly Dictionary<string, System.Windows.Media.Imaging.BitmapImage> customLogos = new();
-    static readonly HashSet<string> BundledLogos = new() { "n64", "dc", "saturn", "md", "sms", "wii", "wiiu", "snes", "gc", "quest", "questmark" };          // logos livrés dans l'application ; un fichier du même nom dans le dossier logos des données les remplace
+    static readonly HashSet<string> BundledLogos = new() { "n64", "dc", "saturn", "md", "sms", "wii", "wiiu", "wiiumark", "snes", "gc", "quest", "questmark" };          // logos livrés dans l'application ; un fichier du même nom dans le dossier logos des données les remplace
 
     /// <summary>Logo choisi par l'utilisateur pour une plateforme (PNG, JPG ou ICO nommé comme la clé), ou null. Les logos très larges sont réduits pour ne pas déborder.</summary>
     static FrameworkElement CustomLogo(string key, double size)

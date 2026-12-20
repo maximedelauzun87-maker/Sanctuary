@@ -212,7 +212,7 @@ public partial class MainWindow
     internal static string EmuLogoName(string console)
     {
         var c = (console ?? "").Trim().ToLowerInvariant();
-        return c switch { "ps1" => "PlayStation 1", "ps2" => "PCSX2", "ps3" => "RPCS3", "wii" => "Dolphin", "wiiu" => "Wii U", "snes" => "Snes9x", "n64" => "RMG", "md" => "Mega Drive", "sms" => "Master System", "saturn" => "Saturn", "dc" => "Dreamcast", _ => (console ?? "").ToUpperInvariant() };
+        return c switch { "ps1" => "PlayStation 1", "ps2" => "PCSX2", "ps3" => "RPCS3", "wii" => "Dolphin", "wiiu" => "WiiUMark", "snes" => "Snes9x", "n64" => "RMG", "md" => "Mega Drive", "sms" => "Master System", "saturn" => "Saturn", "dc" => "Dreamcast", _ => (console ?? "").ToUpperInvariant() };
     }
 
     /// <summary>Nom du programme qui lance les jeux de la console (bouton « JOUER / VIA … ») : DuckStation, PCSX2, PPSSPP, Dolphin, RetroArch…</summary>
