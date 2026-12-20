@@ -327,7 +327,7 @@ public partial class MainWindow
         if (exoGames == null || exoGames.Count == 0) return;
         exoGames = exoGames.Where(a => !IsJunkName(a.Name)).ToList();
         // jeux de console Xbox jamais joués (aucun succès, aucun temps de jeu) : essais, démos, Game Pass, jeux d'amis… absents de ce que tu possèdes : non ajoutés
-        var unplayedXbox = new HashSet<string>(exoGames.Where(a => (a.Detail ?? "").Contains("xbox", StringComparison.OrdinalIgnoreCase) && StoreOfExophase(a.Detail) == null && a.Earned <= 0 && a.Minutes <= 0).Select(a => NormName(a.Name)));
+        var unplayedXbox = new HashSet<string>(exoGames.Where(a => (a.Detail ?? "").Contains("xbox", StringComparison.OrdinalIgnoreCase) && !(a.Detail ?? "").Contains("360") && StoreOfExophase(a.Detail) == null && a.Earned <= 0 && a.Minutes <= 0).Select(a => NormName(a.Name)));
         var playedXbox = new HashSet<string>(exoGames.Where(a => (a.Detail ?? "").Contains("xbox", StringComparison.OrdinalIgnoreCase) && (a.Earned > 0 || a.Minutes > 0)).Select(a => NormName(a.Name)));
         unplayedXbox.ExceptWith(playedXbox);
         try
