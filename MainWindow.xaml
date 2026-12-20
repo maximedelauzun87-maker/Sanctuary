@@ -76,6 +76,7 @@
         </StackPanel.ContextMenu>
         <Grid x:Name="CardGrid">
           <ContentControl Content="{Binding}" ContentTemplate="{StaticResource CoverTemplate}"/>
+          <Border Visibility="{Binding SelectedVisibility}" IsHitTestVisible="False" Width="180" Height="270" HorizontalAlignment="Left" VerticalAlignment="Top" BorderBrush="#a855f7" BorderThickness="4" CornerRadius="12" Background="#44a855f7"/>
           <ItemsControl ItemsSource="{Binding PlatKeys}" IsHitTestVisible="False" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="7,0,0,7">
             <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
             <ItemsControl.ItemTemplate>

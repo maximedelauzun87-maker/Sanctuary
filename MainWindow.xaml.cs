@@ -964,7 +964,11 @@ public partial class MainWindow : Window
 
     void Card_Click(object sender, MouseButtonEventArgs e)
     {
-        if (sender is FrameworkElement fe && fe.DataContext is Game g) OpenDetail(g, ListOf(fe));
+        if (sender is FrameworkElement fe && fe.DataContext is Game g)
+        {
+            if (bibGames.Contains(g) && (Keyboard.Modifiers.HasFlag(ModifierKeys.Control) || bibGames.Any(x => x.Selected))) { ToggleSelect(g); return; }          // Ctrl + clic (ou sélection en cours) : on coche au lieu d'ouvrir la fiche
+            OpenDetail(g, ListOf(fe));
+        }
     }
 
     /// <summary>Liste de jeux dans laquelle se trouve une carte (pour tourner les pages d'une fiche à l'autre).</summary>

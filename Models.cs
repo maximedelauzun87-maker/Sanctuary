@@ -207,6 +207,10 @@ public class Game : INotifyPropertyChanged
     [JsonIgnore] public string PlatformsText => Platforms.Count > 0 ? string.Join(" · ", Platforms.Take(8)) : " ";
     [JsonIgnore] public string InLibraryText => string.IsNullOrEmpty(_status) ? " " : "✔ Dans ma bibliothèque : " + Statuts.Label(_status);
     public void Refresh() => N(nameof(InLibraryText), nameof(StatusLabel), nameof(StatusBrush), nameof(StatusBarVisibility), nameof(BeatVisibility));
+    bool _sel;
+    /// <summary>Jeu coché dans la bibliothèque (Ctrl + clic) pour une action groupée.</summary>
+    [JsonIgnore] public bool Selected { get => _sel; set { if (_sel == value) return; _sel = value; N(nameof(Selected), nameof(SelectedVisibility)); } }
+    [JsonIgnore] public Visibility SelectedVisibility => _sel ? Visibility.Visible : Visibility.Collapsed;
     [JsonIgnore] public Visibility RatingVisibility => Rating.GetValueOrDefault() > 0 ? Visibility.Visible : Visibility.Collapsed;
     [JsonIgnore] public string RatingText => $"IGDB {Rating.GetValueOrDefault() * 20:0}";          // note IGDB sur 100 (stockée sur 5)
     [JsonIgnore] public string RatingNumber => $"{Rating.GetValueOrDefault() * 20:0}";

@@ -170,33 +170,39 @@ public class EditMetaWindow : Window
 
         // ---------- Doublons
         var dup = NewPage("Doublons");
-        dup.Children.Add(new TextBlock { Text = "Ce jeu apparaît en double ? Choisis l'autre fiche : elle est fusionnée dans celle-ci (plateformes, statut, note, temps de jeu) puis retirée de la bibliothèque et des collections.", FontSize = 12, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 8) });
+        dup.Children.Add(new TextBlock { Text = "Ce jeu apparaît en double ? Coche les autres fiches : elles sont fusionnées dans celle-ci (plateformes, statut, note, temps de jeu) puis retirée de la bibliothèque et des collections.", FontSize = 12, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 8) });
         var dupSearch = new TextBox { Padding = new Thickness(10, 8, 10, 8), Margin = new Thickness(0, 6, 0, 8) };
         dup.Children.Add(new TextBlock { Text = "Chercher un autre jeu par son nom (vide = fiches qui ressemblent à celle-ci)", FontSize = 12, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 8, 0, 0) });
         dup.Children.Add(dupSearch);
         var dupList = new StackPanel();
+        var dupChecks = new List<(CheckBox Box, Game G)>();
+        var dupBar = new WrapPanel { Margin = new Thickness(0, 10, 0, 0) };
+        dup.Children.Add(dupBar);
         dup.Children.Add(dupList);
         void FillDups()
         {
-            dupList.Children.Clear();
+            dupList.Children.Clear(); dupChecks.Clear(); dupBar.Children.Clear();
             var found = main.DupCandidates(game, dupSearch.Text);
             if (found.Count == 0) dupList.Children.Add(new TextBlock { Text = "Aucune fiche ne ressemble à celle-ci. Tape un nom pour chercher.", FontSize = 12, Margin = new Thickness(0, 6, 0, 0) });
             foreach (var other in found)
             {
-                var o2 = other;
-                var row = new DockPanel { Margin = new Thickness(0, 4, 0, 4) };
-                var mb = Btn("Fusionner dans ce jeu", () =>
-                {
-                    if (MessageBox.Show(this, "Fusionner « " + o2.Name + " » dans « " + game.Name + " » ?\n\n« " + o2.Name + " » sera retiré de la bibliothèque et des collections.", "Doublons", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
-                    status.Text = main.MergeDuplicate(game, o2);
-                    FillDups();
-                });
-                mb.Margin = new Thickness(8, 0, 0, 0);
-                DockPanel.SetDock(mb, Dock.Right); row.Children.Add(mb);
-                var tb = new TextBlock { VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis, Text = o2.Name + "  ·  " + string.Join(", ", (o2.Platforms ?? new()).Take(3)) };
-                row.Children.Add(tb);
-                dupList.Children.Add(row);
+                var cb = new CheckBox { Margin = new Thickness(0, 5, 0, 5), VerticalContentAlignment = VerticalAlignment.Center,
+                    Content = new TextBlock { TextTrimming = TextTrimming.CharacterEllipsis, Text = other.Name + "  ·  " + string.Join(", ", (other.Platforms ?? new()).Take(3)) } };
+                cb.SetResourceReference(ForegroundProperty, "TextBrush");
+                dupChecks.Add((cb, other)); dupList.Children.Add(cb);
             }
+            if (found.Count == 0) return;
+            dupBar.Children.Add(Btn("Tout cocher", () => { foreach (var (bx, _) in dupChecks) bx.IsChecked = true; }));
+            dupBar.Children.Add(Btn("Tout décocher", () => { foreach (var (bx, _) in dupChecks) bx.IsChecked = false; }));
+            dupBar.Children.Add(Btn("Fusionner la sélection dans ce jeu", () =>
+            {
+                var sel = dupChecks.Where(x => x.Box.IsChecked == true).Select(x => x.G).ToList();
+                if (sel.Count == 0) { status.Text = "Coche d'abord les fiches à fusionner."; return; }
+                if (MessageBox.Show(this, "Fusionner " + sel.Count + " fiche(s) dans « " + game.Name + " » ?\n\n" + string.Join("\n", sel.Take(12).Select(x => "• " + x.Name)) + "\n\nElles seront retirées de la bibliothèque et des collections.", "Doublons", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+                foreach (var s in sel) main.MergeDuplicate(game, s);
+                status.Text = "✔ " + sel.Count + " fiche(s) fusionnée(s) dans ce jeu.";
+                FillDups();
+            }, true));
         }
         dupSearch.TextChanged += (_, _) => FillDups();
         FillDups();

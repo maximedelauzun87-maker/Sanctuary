@@ -24,12 +24,17 @@ public partial class MainWindow
         try { km = PlayMinutesTotal(keep); dm = PlayMinutesTotal(drop); } catch { }
         lock (lib.Lock)
         {
-            keep.Platforms ??= new List<string>();
-            foreach (var p in drop.Platforms ?? new()) if (!keep.Platforms.Contains(p)) keep.Platforms.Add(p);
-            if (keep.Status == "owned" && !string.IsNullOrEmpty(drop.Status) && drop.Status != "owned") keep.Status = drop.Status;
-            if (drop.MyRating > keep.MyRating) keep.MyRating = drop.MyRating;
-            keep.Genres ??= new List<string>();
-            if (keep.Genres.Count == 0) foreach (var ge in drop.Genres ?? new()) keep.Genres.Add(ge);
+            var targets = new List<Game> { keep };
+            if (lib.Games.TryGetValue(keep.Id.ToString(), out var keepLib) && !ReferenceEquals(keepLib, keep)) targets.Add(keepLib);          // la copie affichée et celle de la bibliothèque
+            foreach (var kp in targets)
+            {
+                kp.Platforms ??= new List<string>();
+                foreach (var p in drop.Platforms ?? new()) if (!kp.Platforms.Contains(p)) kp.Platforms.Add(p);
+                if (kp.Status == "owned" && !string.IsNullOrEmpty(drop.Status) && drop.Status != "owned") kp.Status = drop.Status;
+                if (drop.MyRating > kp.MyRating) kp.MyRating = drop.MyRating;
+                kp.Genres ??= new List<string>();
+                if (kp.Genres.Count == 0) foreach (var ge in drop.Genres ?? new()) kp.Genres.Add(ge);
+            }
             lib.Games.Remove(drop.Id.ToString());
         }
         if (dm > km) { try { SetManualPlay(keep, dm); } catch { } }

@@ -24,6 +24,14 @@ public partial class MainWindow
     {
         cm.Items.Clear();
         bool inLib; lock (lib.Lock) inLib = lib.Games.ContainsKey(g.Id.ToString());
+        if (bibGames.Contains(g))
+        {
+            int nsel = SelectedGames().Count;
+            if (g.Selected && nsel >= 2) cm.Items.Add(Mi("🧩  Fusionner les " + nsel + " jeux sélectionnés…", (_, _) => MergeSelected()));
+            cm.Items.Add(Mi(g.Selected ? "☑  Désélectionner ce jeu" : "☐  Sélectionner ce jeu (Ctrl + clic)", (_, _) => ToggleSelect(g)));
+            if (nsel > 0) cm.Items.Add(Mi("✖  Annuler la sélection", (_, _) => ClearSelection()));
+            cm.Items.Add(new Separator());
+        }
         if (g.LaunchVisibility == Visibility.Visible) cm.Items.Add(Mi("▶  Jouer", (_, _) => LaunchGame(g)));
         cm.Items.Add(Mi("📖  Ouvrir la fiche", CardMenu_Open));
         cm.Items.Add(Mi("✏  Éditer les métadonnées…", (_, _) => { try { new EditMetaWindow(this, this, g, "", m => SaveMeta(g, m, null, false)).ShowDialog(); } catch (Exception ex) { LogAdd("Éditer : " + ex.Message); } }));
