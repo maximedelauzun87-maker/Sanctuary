@@ -13,6 +13,9 @@ namespace RAWGame;
 /// </summary>
 public class CoverService
 {
+    /// <summary>Jaquettes fournies avec Sanctuary (logos/cover_&lt;nom&gt;.png) : une entrée par fichier ajouté.</summary>
+    static readonly HashSet<string> BundledCovers = new() { "achievementtrackervr" };
+
     readonly IgdbClient igdb;
     readonly Config cfg;
     readonly Action<string> log;
@@ -355,6 +358,20 @@ public class CoverService
             }
             finally { gate.Release(); }
         }
+
+        // 0 bis) jaquette fournie avec Sanctuary (dossier logos, « cover_<nom sans espaces>.png ») : jeux sans jaquette fiable chez IGDB
+        try
+        {
+            var bundledKey = MainWindow.NormName(g.Name);
+            var sri = BundledCovers.Contains(bundledKey) ? Application.GetResourceStream(new Uri("pack://application:,,,/logos/cover_" + bundledKey + ".png")) : null;
+            if (sri != null)
+            {
+                var bb = new BitmapImage(); bb.BeginInit(); bb.CacheOption = BitmapCacheOption.OnLoad; bb.DecodePixelWidth = 360; bb.StreamSource = sri.Stream; bb.EndInit(); bb.Freeze();
+                Application.Current?.Dispatcher.BeginInvoke(new Action(() => { g.Landscape = null; g.Cover = bb; g.CoverChecked = true; }));
+                return;
+            }
+        }
+        catch { }
 
         // 1) cache disque
         await disk.WaitAsync(ct);
