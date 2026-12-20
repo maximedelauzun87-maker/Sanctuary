@@ -173,7 +173,7 @@ public static class WiimotePad
         {
             try
             {
-                dolphinUp = Process.GetProcessesByName("Dolphin").Any(dp => { try { return dp.MainWindowHandle != IntPtr.Zero; } catch { return false; } }); try { if (!dolphinUp && Busy != null && Busy()) dolphinUp = true; } catch { }      // Dolphin pilote la Wiimote pendant le jeu : Sanctuary la lâche complètement
+                dolphinUp = Process.GetProcessesByName("Dolphin").Concat(Process.GetProcessesByName("Cemu")).Any(dp => { try { return dp.MainWindowHandle != IntPtr.Zero; } catch { return false; } }); try { if (!dolphinUp && Busy != null && Busy()) dolphinUp = true; } catch { }      // Dolphin pilote la Wiimote pendant le jeu : Sanctuary la lâche complètement
                 foreach (var path in FindWiimotes())
                     {
                         lock (gate) { if (!opened.Add(path)) continue; }
