@@ -17,7 +17,7 @@ public partial class MainWindow
         WrapPanel wp = null; string curBrand = null;
         var tiles = new List<(string Key, string Name, string Plat)> { ("ps3", "PS3", "PS3") };
         foreach (var d in Emulators.All.Where(x => EmuEnabled.Contains(x.Key))) tiles.Add((d.Key, d.Collection == "Wii" ? "Wii / GameCube" : d.Collection, d.Collection));
-        var recent = new[] { "wiiu", "wii", "n64", "snes", "ps3", "ps2", "ps1", "dc", "saturn", "md", "sms" };     // par marque (Nintendo, Sony, puis Sega), du plus récent au plus ancien
+        var recent = new[] { "wiiu", "wii", "n64", "snes", "nes", "ps3", "ps2", "ps1", "dc", "saturn", "md", "sms", "pce", "neo" };     // par marque (Nintendo, Sony, puis Sega), du plus récent au plus ancien
         tiles = tiles.OrderBy(t => { var i = Array.IndexOf(recent, t.Key); return i < 0 ? 99 : i; }).ToList();
         foreach (var (key, name, plat) in tiles)
         {
@@ -28,10 +28,10 @@ public partial class MainWindow
             icon.Margin = new Thickness(0); icon.HorizontalAlignment = HorizontalAlignment.Center;
             var label = new TextBlock { Text = name, FontSize = 12, FontWeight = FontWeights.SemiBold, Foreground = (Brush)FindResource("TextBrush"), TextAlignment = TextAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 6, 0, 0) };
             var panel = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-            var emuName = key switch { "wii" => "Dolphin", "wiiu" => "Cemu", "n64" or "snes" or "md" or "sms" or "saturn" or "dc" => "RetroArch", "ps3" => "RPCS3", "ps2" => "PCSX2", "ps1" => "DuckStation", _ => "" };
+            var emuName = key switch { "wii" => "Dolphin", "wiiu" => "Cemu", "n64" or "snes" or "md" or "sms" or "saturn" or "dc" or "nes" or "neo" or "pce" => "RetroArch", "ps3" => "RPCS3", "ps2" => "PCSX2", "ps1" => "DuckStation", _ => "" };
             panel.Children.Add(icon); panel.Children.Add(label);
             if (emuName.Length > 0) panel.Children.Add(new TextBlock { Text = emuName, FontSize = 10.5, Foreground = (Brush)FindResource("MutedBrush"), TextAlignment = TextAlignment.Center });
-            var brandName = key is "wii" or "wiiu" or "n64" or "snes" ? "Nintendo" : key is "md" or "sms" or "saturn" or "dc" ? "Sega" : "Sony";
+            var brandName = key is "wii" or "wiiu" or "n64" or "snes" or "nes" ? "Nintendo" : key is "md" or "sms" or "saturn" or "dc" ? "Sega" : key == "pce" ? "NEC" : key == "neo" ? "SNK" : "Sony";
             if (brandName != curBrand)
             {
                 curBrand = brandName;

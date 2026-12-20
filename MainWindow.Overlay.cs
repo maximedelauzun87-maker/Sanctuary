@@ -172,7 +172,7 @@ public partial class MainWindow
         {
             var entG = g != null ? EmuEntryOf(g) : null;
             if (entG != null) logoOnly = entG.Console switch { "md" => "Mega Drive", "sms" => "Master System", "saturn" => "Saturn", "dc" => "Dreamcast", "ps1" => "PS1", "ps2" => "PS2", _ => null };
-            if (entG != null) nintLabel = entG.Console switch { "snes" => "Super Nintendo", "n64" => "Nintendo 64", "wii" => IsGameCubeFile(entG.Path) ? "GameCube" : "Wii", _ => null };
+            if (entG != null) nintLabel = entG.Console switch { "snes" => "Super Nintendo", "nes" => "NES", "n64" => "Nintendo 64", "wii" => IsGameCubeFile(entG.Path) ? "GameCube" : "Wii", _ => null };
         }
         catch { }
         // sinon l'émulateur qui tourne fait foi (Dolphin = Wii / GameCube, Snes9x = Super Nintendo, RMG = Nintendo 64)

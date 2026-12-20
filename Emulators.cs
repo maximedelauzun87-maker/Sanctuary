@@ -51,6 +51,12 @@ public static class Emulators
             new[] { ".wbfs", ".rvz", ".wad", ".wia", ".gcz", ".gcm", ".ciso", ".iso" }, p => MainWindow.IsGameCubeFile(p) ? new[] { "-b", "-C", "Dolphin.Display.Fullscreen=True", "-C", "GFX.Settings.AspectRatio=1", "-e", p } : new[] { "-b", "-C", "Dolphin.Display.Fullscreen=True", "-e", p }),      // -C : plein écran forcé pour cette partie (GameCube comme Wii)
         new("wiiu", "Wii U", "Wii U (Cemu)", "41", new[] { "Cemu.exe" },
             new[] { ".wua", ".wud", ".wux", ".rpx" }, p => new[] { "-g", p, "-f" }),
+        new("nes", "NES", "NES (RetroArch)", "18", new[] { "retroarch.exe" },
+            new[] { ".nes", ".unf", ".unif" }, p => new[] { "-L", @"cores\nestopia_libretro.dll", "-f", p }),
+        new("neo", "Neo Geo", "Neo Geo (RetroArch)", "80", new[] { "retroarch.exe" },
+            new[] { ".zip" }, p => new[] { "-L", @"cores\fbneo_libretro.dll", "-f", p }),
+        new("pce", "PC Engine", "PC Engine (RetroArch)", "86", new[] { "retroarch.exe" },
+            new[] { ".pce", ".sgx", ".cue", ".chd" }, p => new[] { "-L", @"cores\mednafen_pce_fast_libretro.dll", "-f", p }),
     };
 
     public static EmuDef Of(string key) => All.FirstOrDefault(d => d.Key == key);
@@ -66,6 +72,8 @@ public static class Emulators
         if (ext is ".sfc" or ".smc" or ".fig" or ".swc") return "snes";
         if (ext is ".z64" or ".n64" or ".v64") return "n64";
         if (ext == ".sms") return "sms";
+        if (ext is ".nes" or ".unf" or ".unif") return "nes";
+        if (ext is ".pce" or ".sgx") return "pce";
         if (ext is ".gen" or ".smd") return "md";
         if (ext is ".gdi" or ".cdi") return "dc";
         if (ext == ".md" && IsDocFile(low)) return null;
@@ -76,7 +84,7 @@ public static class Emulators
         var dirs = System.IO.Path.GetDirectoryName(low) ?? "";
         bool H(string rx) => Regex.IsMatch(dirs, rx);
         if (H(@"(^|[\\ _\-\.])(wii ?u|cemu)([\\ _\-\.]|$)")) return "wiiu";
-        if (H(@"(^|[\\ _\-\.])(nes|gba|ds|3ds)([\\ _\-\.]|$)")) return null;
+        if (H(@"(^|[\\ _\-\.])(gba|ds|3ds)([\\ _\-\.]|$)")) return null;
         if (H(@"(^|[\\ _\-\.])(saturn|sega ?saturn)([\\ _\-\.]|$)")) return "saturn";
         if (H(@"(^|[\\ _\-\.])(dreamcast|sega ?dreamcast|dc)([\\ _\-\.]|$)")) return "dc";
         if (H(@"(^|[\\ _\-\.])(mega ?drive|megadrive|genesis|sega ?genesis|md)([\\ _\-\.]|$)")) return "md";
@@ -85,7 +93,10 @@ public static class Emulators
         if (H(@"(^|[\\ _\-\.])(psp|playstation ?portable)([\\ _\-\.]|$)")) return "psp";
         if (H(@"(^|[\\ _\-\.])(ps2|playstation ?2)([\\ _\-\.]|$)")) return "ps2";
         if (H(@"(^|[\\ _\-\.])(ps1|psx|psone|ps ?one|playstation ?1|playstation)([\\ _\-\.]|$)")) return "ps1";
-        if (H(@"(^|[\\ _\-\.])(snes|super ?nintendo|super ?famicom|sfc)([\\ _\-\.]|$)")) return "snes";
+        if (H(@"(^|[\\ _\-\.])(snes|super ?nintendo|super ?famicom|super ?nes|sfc)([\\ _\-\.]|$)")) return "snes";
+        if (H(@"(^|[\\ _\-\.])(nes|famicom|nintendo ?entertainment ?system)([\\ _\-\.]|$)")) return "nes";
+        if (H(@"(^|[\\ _\-\.])(neo[ _\-]?geo)(?![ _\-\.]?(pocket|ngp|cd))([\\ _\-\.]|$)")) return "neo";
+        if (H(@"(^|[\\ _\-\.])(pc[ _\-]?engine|pce|turbo ?grafx( ?16)?|tg-?16|supergrafx)([\\ _\-\.]|$)")) return "pce";
         if (H(@"(^|[\\ _\-\.])(n64|nintendo ?64)([\\ _\-\.]|$)")) return "n64";
         if (H(@"(^|[\\ _\-\.])(wii|gamecube|game ?cube|gc|dolphin)([\\ _\-\.]|$)")) return "wii";
         return null;
@@ -111,6 +122,29 @@ public static class Emulators
         if (n.Equals("default", StringComparison.OrdinalIgnoreCase)) n = System.IO.Path.GetFileName(System.IO.Path.GetDirectoryName(path) ?? "") ?? n;          // default.xex : le titre est celui du dossier
         return CleanName(n);
     }
+
+    static readonly Dictionary<string, string> NeoNames = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["mslug"] = "Metal Slug", ["mslug2"] = "Metal Slug 2", ["mslug3"] = "Metal Slug 3", ["mslug4"] = "Metal Slug 4", ["mslug5"] = "Metal Slug 5", ["mslugx"] = "Metal Slug X",
+        ["kof94"] = "The King of Fighters '94", ["kof95"] = "The King of Fighters '95", ["kof96"] = "The King of Fighters '96", ["kof97"] = "The King of Fighters '97", ["kof98"] = "The King of Fighters '98",
+        ["kof99"] = "The King of Fighters '99", ["kof2000"] = "The King of Fighters 2000", ["kof2001"] = "The King of Fighters 2001", ["kof2002"] = "The King of Fighters 2002", ["kof2003"] = "The King of Fighters 2003",
+        ["samsho"] = "Samurai Shodown", ["samsho2"] = "Samurai Shodown II", ["samsho3"] = "Samurai Shodown III", ["samsho4"] = "Samurai Shodown IV", ["samsho5"] = "Samurai Shodown V",
+        ["fatfury1"] = "Fatal Fury", ["fatfury2"] = "Fatal Fury 2", ["fatfursp"] = "Fatal Fury Special", ["fatfury3"] = "Fatal Fury 3", ["rbff1"] = "Real Bout Fatal Fury", ["rbff2"] = "Real Bout Fatal Fury 2", ["rbffspec"] = "Real Bout Fatal Fury Special",
+        ["garou"] = "Garou: Mark of the Wolves", ["lastblad"] = "The Last Blade", ["lastbld2"] = "The Last Blade 2", ["aof"] = "Art of Fighting", ["aof2"] = "Art of Fighting 2", ["aof3"] = "Art of Fighting 3",
+        ["wh1"] = "World Heroes", ["wh2"] = "World Heroes 2", ["wh2j"] = "World Heroes 2 Jet", ["whp"] = "World Heroes Perfect", ["sengoku"] = "Sengoku", ["sengoku2"] = "Sengoku 2", ["sengoku3"] = "Sengoku 3",
+        ["ssideki"] = "Super Sidekicks", ["ssideki2"] = "Super Sidekicks 2", ["ssideki3"] = "Super Sidekicks 3", ["ssideki4"] = "The Ultimate 11", ["bjourney"] = "Blue's Journey", ["pulstar"] = "Pulstar",
+        ["twinspri"] = "Twinkle Star Sprites", ["puzzledp"] = "Puzzle Bobble", ["pbobblen"] = "Puzzle Bobble", ["bstars"] = "Baseball Stars Professional", ["bstars2"] = "Baseball Stars 2", ["neodrift"] = "Neo Drift Out",
+        ["ncombat"] = "Ninja Combat", ["nam1975"] = "NAM-1975", ["cyberlip"] = "Cyber-Lip", ["mutnat"] = "Mutation Nation", ["ridhero"] = "Riding Hero", ["roboarmy"] = "Robo Army", ["viewpoint"] = "Viewpoint",
+        ["wjammers"] = "Windjammers", ["tpgolf"] = "Top Player's Golf", ["lresort"] = "Last Resort", ["magdrop2"] = "Magical Drop II", ["magdrop3"] = "Magical Drop III", ["zedblade"] = "Zed Blade",
+        ["shocktro"] = "Shock Troopers", ["shocktr2"] = "Shock Troopers 2nd Squad", ["rotd"] = "Rage of the Dragons", ["matrim"] = "Power Instinct Matrimelee", ["breakers"] = "Breakers", ["ganryu"] = "Ganryu",
+        ["kizuna"] = "Fight Fever", ["karnovr"] = "Karnov's Revenge", ["doubledr"] = "Double Dragon", ["turfmast"] = "Neo Turf Masters", ["3countb"] = "3 Count Bout", ["fightfev"] = "Fight Fever",
+        ["spinmast"] = "Spin Master", ["crsword"] = "Crossed Swords", ["trally"] = "Thrash Rally", ["burningf"] = "Burning Fight", ["pspikes2"] = "Power Spikes II", ["ironclad"] = "Ironclad",
+        ["gpilots"] = "Ghost Pilots", ["sonicwi2"] = "Aero Fighters 2", ["sonicwi3"] = "Aero Fighters 3", ["goalx3"] = "Goal! Goal! Goal!", ["nitd"] = "Nightmare in the Dark", ["strhoop"] = "Street Hoop",
+        ["overtop"] = "Over Top", ["bangbead"] = "Bang Bead", ["blazstar"] = "Blazing Star", ["gowcaizr"] = "Voltage Fighter Gowcaizer", ["kabukikl"] = "Far East of Eden: Kabuki Klash", ["savagere"] = "Savage Reign",
+        ["mahretsu"] = "Mahjong Kyoretsuden", ["neomrdo"] = "Neo Mr. Do!", ["flipshot"] = "Battle Flip Shot", ["legendos"] = "Legend of Success Joe", ["eightman"] = "Eight Man", ["alpham2"] = "Alpha Mission II",
+        ["janshin"] = "Janshin Densetsu", ["maglord"] = "Magician Lord", ["joyjoy"] = "Puzzled", ["quizkof"] = "Quiz King of Fighters", ["tophuntr"] = "Top Hunter", ["superspy"] = "The Super Spy", ["lbowling"] = "League Bowling",
+    };
+    static string NeoName(string t) => NeoNames.TryGetValue((t ?? "").Trim(), out var n) ? n : t;
 
     public static string CleanName(string name)
     {
@@ -150,9 +184,11 @@ public static class Emulators
             var key = ConsoleOf(f); if (key == null) continue;
             var def = Of(key); var ext = System.IO.Path.GetExtension(f).ToLowerInvariant();
             if (!def.Exts.Contains(ext)) continue;
-            if (ext == ".zip" && key != "snes") continue;
+            if (ext == ".zip" && key != "snes" && key != "neo") continue;
+            if (key == "neo" && System.IO.Path.GetFileNameWithoutExtension(f).Equals("neogeo", StringComparison.OrdinalIgnoreCase)) continue;          // neogeo.zip = le BIOS, pas un jeu
             if (ext == ".iso" && key == "wii" && !Regex.IsMatch(f, @"wii|game ?cube|(^|[\\ _\-\.])gc([\\ _\-\.]|$)|dolphin", RegexOptions.IgnoreCase)) continue;      // un .iso n'est pris que dans un dossier Wii / GameCube
             var title = CleanTitle(f);
+            if (key == "neo") title = NeoName(title);
             if (title.Length < 2 || MainWindow.IsJunkName(title)) continue;
             if (!seen.Add(key + "|" + MainWindow.NormName(title))) { PreferM3u(res, key, title, f); continue; }          // plusieurs disques / formats du même jeu : une seule entrée
             res.Add(new EmuEntry { Console = key, Title = title, Path = f });

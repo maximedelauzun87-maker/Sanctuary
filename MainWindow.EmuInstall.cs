@@ -37,6 +37,9 @@ public partial class MainWindow
             case "md":
             case "sms":
             case "saturn":
+            case "nes":
+            case "neo":
+            case "pce":
             case "dc": return "https://buildbot.libretro.com/nightly/windows/x86_64/RetroArch.7z";          // RetroArch (gère RetroAchievements), cœurs téléchargés ensuite
             case "psp":
             {
@@ -59,8 +62,8 @@ public partial class MainWindow
         return null;
     }
 
-    static readonly HashSet<string> RetroKeys = new() { "snes", "n64", "md", "sms", "saturn", "dc" };          // consoles émulées par RetroArch
-    static string RetroCoreOf(string console) => console switch { "n64" => "mupen64plus_next", "md" or "sms" => "genesis_plus_gx", "saturn" => "mednafen_saturn", "dc" => "flycast", _ => "snes9x" };
+    static readonly HashSet<string> RetroKeys = new() { "snes", "n64", "md", "sms", "saturn", "dc", "nes", "neo", "pce" };          // consoles émulées par RetroArch
+    static string RetroCoreOf(string console) => console switch { "n64" => "mupen64plus_next", "md" or "sms" => "genesis_plus_gx", "saturn" => "mednafen_saturn", "dc" => "flycast", "nes" => "nestopia", "neo" => "fbneo", "pce" => "mednafen_pce_fast", _ => "snes9x" };
 
     /// <summary>Télécharge le cœur RetroArch (Snes9x ou Mupen64Plus-Next) dans le dossier cores de RetroArch. Renvoie null si tout va bien.</summary>
     internal async Task<string> EnsureRetroCoreAsync(string exe, string console)

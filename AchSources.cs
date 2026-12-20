@@ -465,6 +465,8 @@ public class AchSources
         if (System.Text.RegularExpressions.Regex.IsMatch(t, @"master system")) return 11;
         if (System.Text.RegularExpressions.Regex.IsMatch(t, @"saturn")) return 39;
         if (System.Text.RegularExpressions.Regex.IsMatch(t, @"dreamcast")) return 40;
+        if (System.Text.RegularExpressions.Regex.IsMatch(t, @"pc engine|turbografx")) return 8;
+        if (System.Text.RegularExpressions.Regex.IsMatch(t, @"\bnes\b|famicom")) return 7;
         if (System.Text.RegularExpressions.Regex.IsMatch(t, @"wii(?!\s?u)")) return 19;
         return 0;
     }

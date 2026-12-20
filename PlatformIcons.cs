@@ -50,7 +50,7 @@ public static class PlatformIcons
     {
         ["quest"] = "VR", ["rockstar"] = "R★", ["rpcs3"] = "RPCS3", ["ra"] = "RA",
         ["ps3"] = "PS3", ["ps4"] = "PS4", ["ps5"] = "PS5", ["vita"] = "VITA", ["x360"] = "360", ["xone"] = "ONE", ["xseries"] = "X|S", ["nes"] = "NES", ["n64"] = "N64", ["gc"] = "GC",
-        ["ds"] = "DS", ["n3ds"] = "3DS", ["md"] = "MD", ["sms"] = "SMS", ["saturn"] = "SAT", ["dc"] = "DC", ["gg"] = "GG", ["neo"] = "NEO",
+        ["ds"] = "DS", ["n3ds"] = "3DS", ["md"] = "MD", ["sms"] = "SMS", ["saturn"] = "SAT", ["dc"] = "DC", ["gg"] = "GG", ["neo"] = "NEO", ["pce"] = "PCE",
     };
 
     /// <summary>Clé du logo pour un nom de plateforme / collection (« PlayStation 5 », « Xbox Series X », « Nintendo Switch », « PC »…).</summary>
@@ -100,6 +100,7 @@ public static class PlatformIcons
         if (R(@"dreamcast")) return "dc";
         if (R(@"game\s?gear")) return "gg";
         if (R(@"neo[\s-]?geo")) return "neo";
+        if (R(@"pc[\s-]?engine|turbo\s?grafx|\bpce\b")) return "pce";
         if (R(@"nintendo|switch|\bwii|\b3ds\b|\bds\b|game\s?cube|game\s?boy|\bn64\b|\bsnes\b|\bnes\b")) return "switch";
         if (R(@"steam")) return "steam";
         if (R(@"epic")) return "epic";

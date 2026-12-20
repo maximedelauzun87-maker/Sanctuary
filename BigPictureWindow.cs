@@ -93,6 +93,9 @@ public partial class BigPictureWindow : Window
         ["sms"] = ("Master System", "Master_System"),
         ["saturn"] = ("Sega Saturn", "Sega_Saturn"),
         ["dc"] = ("Dreamcast", "Dreamcast"),
+        ["nes"] = ("NES", "Nintendo_Entertainment_System"),
+        ["neo"] = ("Neo Geo", "Neo_Geo_(system)"),
+        ["pce"] = ("PC Engine", "TurboGrafx-16"),
     };
     static readonly System.Net.Http.HttpClient consoleHttp = CreateConsoleHttp();
     static System.Net.Http.HttpClient CreateConsoleHttp() { var h = new System.Net.Http.HttpClient { Timeout = TimeSpan.FromSeconds(15) }; h.DefaultRequestHeaders.UserAgent.ParseAdd("Sanctuary/1.0 (game library)"); return h; }
@@ -1269,7 +1272,7 @@ public partial class BigPictureWindow : Window
             return EmuGames().Where(g => lp.ContainsKey(g.Id.ToString())).OrderByDescending(g => lp[g.Id.ToString()]).GroupBy(g => MainWindow.NormName(Emulators.CleanName(g.Name))).Select(gp => gp.First()).Take(30).ToList();
         };
         tabs.Add(("Tous", emuAll)); tabs.Add(("Récents", emuRecent));      // espace émulation : ses propres « Tous » et « Récents »
-        foreach (var (cname, ckey) in new[] { ("SNES", "snes"), ("N64", "n64"), ("GameCube", "gc"), ("Wii", "wii"), ("Wii U", "wiiu"), ("PS1", "ps1"), ("PS2", "ps2"), ("PS3", "ps3"), ("Master System", "sms"), ("Mega Drive", "md"), ("Saturn", "saturn"), ("Dreamcast", "dc") })
+        foreach (var (cname, ckey) in new[] { ("SNES", "snes"), ("N64", "n64"), ("GameCube", "gc"), ("Wii", "wii"), ("Wii U", "wiiu"), ("PS1", "ps1"), ("PS2", "ps2"), ("PS3", "ps3"), ("Master System", "sms"), ("Mega Drive", "md"), ("Saturn", "saturn"), ("Dreamcast", "dc"), ("NES", "nes"), ("PC Engine", "pce"), ("Neo Geo", "neo") })
         {
             var k = ckey;
             tabs.Add((cname, () => Sorted(EmuGames().Where(g => main.EmuConsoleOf(g) == k))));
@@ -1306,7 +1309,7 @@ public partial class BigPictureWindow : Window
     readonly List<(string Key, Border Chip)> groupChips = new();
     string bgGroup = "pc";      // deux espaces bien séparés : "pc" (jeux PC) et "emu" (jeux émulés)
     List<Game> GroupPool() => bgGroup == "emu" ? EmuGames() : LibGames();
-    static readonly HashSet<string> EmuTabNames = new() { "PS1", "PS2", "PS3", "Wii", "Wii U", "GameCube", "SNES", "N64", "Dreamcast", "Saturn", "Mega Drive", "Master System" };
+    static readonly HashSet<string> EmuTabNames = new() { "PS1", "PS2", "PS3", "Wii", "Wii U", "GameCube", "SNES", "N64", "Dreamcast", "Saturn", "Mega Drive", "Master System", "NES", "PC Engine", "Neo Geo" };
 
     void RefreshGroupUi()
     {
