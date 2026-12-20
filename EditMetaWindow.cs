@@ -168,10 +168,43 @@ public class EditMetaWindow : Window
         Site("PCGamingWiki", q => "https://www.pcgamingwiki.com/w/index.php?search=" + q);
         sites.Children.Add(srow);
 
+        // ---------- Doublons
+        var dup = NewPage("Doublons");
+        dup.Children.Add(new TextBlock { Text = "Ce jeu apparaît en double ? Choisis l'autre fiche : elle est fusionnée dans celle-ci (plateformes, statut, note, temps de jeu) puis retirée de la bibliothèque et des collections.", FontSize = 12, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 8) });
+        var dupSearch = new TextBox { Padding = new Thickness(10, 8, 10, 8), Margin = new Thickness(0, 6, 0, 8) };
+        dup.Children.Add(new TextBlock { Text = "Chercher un autre jeu par son nom (vide = fiches qui ressemblent à celle-ci)", FontSize = 12, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 8, 0, 0) });
+        dup.Children.Add(dupSearch);
+        var dupList = new StackPanel();
+        dup.Children.Add(dupList);
+        void FillDups()
+        {
+            dupList.Children.Clear();
+            var found = main.DupCandidates(game, dupSearch.Text);
+            if (found.Count == 0) dupList.Children.Add(new TextBlock { Text = "Aucune fiche ne ressemble à celle-ci. Tape un nom pour chercher.", FontSize = 12, Margin = new Thickness(0, 6, 0, 0) });
+            foreach (var other in found)
+            {
+                var o2 = other;
+                var row = new DockPanel { Margin = new Thickness(0, 4, 0, 4) };
+                var mb = Btn("Fusionner dans ce jeu", () =>
+                {
+                    if (MessageBox.Show(this, "Fusionner « " + o2.Name + " » dans « " + game.Name + " » ?\n\n« " + o2.Name + " » sera retiré de la bibliothèque et des collections.", "Doublons", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+                    status.Text = main.MergeDuplicate(game, o2);
+                    FillDups();
+                });
+                mb.Margin = new Thickness(8, 0, 0, 0);
+                DockPanel.SetDock(mb, Dock.Right); row.Children.Add(mb);
+                var tb = new TextBlock { VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis, Text = o2.Name + "  ·  " + string.Join(", ", (o2.Platforms ?? new()).Take(3)) };
+                row.Children.Add(tb);
+                dupList.Children.Add(row);
+            }
+        }
+        dupSearch.TextChanged += (_, _) => FillDups();
+        FillDups();
+
         // ---------- navigation à gauche (onglets sobres, sans liste Windows par défaut)
         var pages = new (string Label, UIElement Page)[]
         {
-            ("Général", general), ("Description", descPage), ("Images", media), ("Lancement", launch), ("Sites web", sites),
+            ("Général", general), ("Description", descPage), ("Images", media), ("Lancement", launch), ("Doublons", dup), ("Sites web", sites),
         };
         var host = new ContentControl();
         var navPanel = new StackPanel { Margin = new Thickness(10, 14, 10, 10) };
