@@ -14,7 +14,7 @@ namespace RAWGame;
 public class CoverService
 {
     /// <summary>Jaquettes fournies avec Sanctuary (logos/cover_&lt;nom&gt;.png) : une entrée par fichier ajouté.</summary>
-    static readonly HashSet<string> BundledCovers = new() { "achievementtrackervr" };
+    static readonly HashSet<string> BundledCovers = new() { "achievementtrackervr", "motionsoccer" };
 
     readonly IgdbClient igdb;
     readonly Config cfg;

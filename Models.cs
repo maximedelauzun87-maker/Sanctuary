@@ -151,6 +151,7 @@ public class Game : INotifyPropertyChanged
         get
         {
             static bool Pc(string p) => p != null && PcRx.IsMatch(p);
+            if ((Platforms ?? new()).Any(p => p != null && p.Contains("Quest", StringComparison.OrdinalIgnoreCase)) || (PlatKeys ?? new()).Contains("quest")) return false;          // jeu du casque Meta Quest : jamais grisé comme « pas installé sur ce PC »
             if ((Platforms ?? new()).Any(Pc) || (PlatKeys ?? new()).Any(Pc)) return true;
             return (Platforms == null || Platforms.Count == 0) && ((Slug ?? "").StartsWith("loc-") || SteamApp > 0);
         }

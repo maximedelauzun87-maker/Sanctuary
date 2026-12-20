@@ -146,6 +146,7 @@ public partial class MainWindow : Window
         BuildSavedChips();
         DecItems.ItemsSource = decGames;
         BibItems.ItemsSource = bibGames;
+        bibGames.CollectionChanged += (_, _) => { if (bibGames.Count > 0 && BibEmpty.Visibility == Visibility.Visible) BibEmpty.Visibility = Visibility.Collapsed; };          // le message « Aucun jeu ne correspond. » ne reste jamais sous des jaquettes affichées
         SyncLibZoom();
 
         Game.IsEmulated = g => Ps3EntryOf(g) != null || EmuEntryOf(g) != null;
@@ -1531,7 +1532,7 @@ public partial class MainWindow : Window
         BibEmpty.Text = all.Count == 0
             ? "Votre bibliothèque est vide.\nAjoutez des jeux depuis « Découvrir »\nou importez-les depuis tes launchers."
             : "Aucun jeu ne correspond.";
-        BibEmpty.Visibility = list.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        BibEmpty.Visibility = list.Count == 0 && bibGames.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
     // ------------------------------------------------------------------ modifications d'un jeu

@@ -242,7 +242,7 @@ public partial class MainWindow
         bool R(string rx) => System.Text.RegularExpressions.Regex.IsMatch(n, rx);
         if (R(@"game\s?pass|\bea play\b|ubisoft\+|ubisoft plus|abonnement")) return "Abonnement";          // abonnements (Xbox Game Pass…) : leur propre rubrique
         if (R(@"recompil")) return "Recompilation";          // jeux recompilés : leur propre groupe
-        if (R(@"abandonware|indie\s?gala|meta\s?quest|stove|microsoft store|xbox\s?pc")) return "PC";          // « Abandonware » : vieux jeux PC téléchargés dans Sanctuary          // « Xbox PC » : mes jeux Xbox installés sur ce PC
+        if (R(@"abandonware|indie\s?gala|stove|microsoft store|xbox\s?pc")) return "PC";          // « Abandonware » : vieux jeux PC téléchargés dans Sanctuary          // « Xbox PC » : mes jeux Xbox installés sur ce PC
         if (IsEmuName(name)) return "Émulation";          // RPCS3, PS1, PS2 : rangés ensemble dans « Émulation »
         if (R(@"meta\s?quest|oculus|^quest\b|\bquest\s?[23s]\b|réalité virtuelle|\bvr\b")) return "Réalité virtuelle";          // casques VR (Meta Quest…)
         if (R(@"playstation|\bps\s?[1-5]\b|\bpsp\b|\bps\s?vita\b|\bpsn\b|\brpcs3\b")) return "PlayStation";
