@@ -35,18 +35,31 @@ public partial class MainWindow
                 kp.Genres ??= new List<string>();
                 if (kp.Genres.Count == 0) foreach (var ge in drop.Genres ?? new()) kp.Genres.Add(ge);
             }
-            lib.Games.Remove(drop.Id.ToString());
         }
+        try          // les plateformes réunies sont gardées dans les modifications manuelles : IGDB ne les écrase plus à la prochaine lecture
+        {
+            var cur = MetaOverrides.Get(keep.Id); var dov = MetaOverrides.Get(drop.Id);
+            var plats = (cur?.Platforms ?? new List<string>()).ToList();
+            foreach (var p in keep.Platforms ?? new()) if (!plats.Contains(p)) plats.Add(p);
+            foreach (var p in dov?.Platforms ?? new()) if (!plats.Contains(p)) plats.Add(p);
+            var tgt = string.IsNullOrWhiteSpace(cur?.Target) ? dov?.Target : cur.Target;
+            MetaOverrides.Set(keep.Id, new MetaEdit { Name = cur?.Name, Released = cur?.Released, Genres = cur?.Genres, Platforms = plats, Image = cur?.Image, Description = cur?.Description, Target = tgt });
+            MetaOverrides.Set(drop.Id, null);
+            MetaOverrides.Apply(keep);
+            lock (lib.Lock) { if (lib.Games.TryGetValue(keep.Id.ToString(), out var kl)) MetaOverrides.Apply(kl); }
+            foreach (var c in colStore.Collections) foreach (var cg in c.Games.Where(x => x.Id == keep.Id)) MetaOverrides.Apply(cg);
+            ApplyLaunch(keep);
+        }
+        catch { }
         if (dm > km) { try { SetManualPlay(keep, dm); } catch { } }
         if (NormName(drop.Name) != NormName(keep.Name) && !cfg.Excluded.Any(x => NormName(x) == NormName(drop.Name))) { cfg.Excluded.Add(drop.Name); try { cfg.Save(); } catch { } }          // le doublon ne revient pas à la prochaine synchronisation
         lib.Save();
-        foreach (var c in colStore.Collections)
-        {
-            if (c.Games.RemoveAll(x => x.Id == drop.Id) > 0 && !c.Games.Any(x => x.Id == keep.Id)) c.Games.Add(keep.CloneForLibrary());
-        }
+        foreach (var c in colStore.Collections)          // le jeu gardé prend la place de l'autre dans ses collections
+            if (c.Games.Any(x => x.Id == drop.Id) && !c.Games.Any(x => x.Id == keep.Id)) c.Games.Add(keep.CloneForLibrary());
         colStore.Updated = Fr.Now; colStore.Save(); platKeyMap = null;
+        RemoveGame(drop);          // comme « Retirer de ma bibliothèque » : jeu oublié (sinon la synchro IGDB le remet), retiré des collections et de IGDB
         LogAdd("Doublon : « " + drop.Name + " » fusionné dans « " + keep.Name + " ».");
-        Dispatcher.BeginInvoke(new Action(() => { try { BuildColList(); RefreshLibrary(); } catch { } }));
+        Dispatcher.BeginInvoke(new Action(() => { try { BuildColList(); } catch { } }));
         return "✔ « " + drop.Name + " » fusionné dans ce jeu et retiré de la bibliothèque.";
     }
 }
