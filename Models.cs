@@ -114,7 +114,7 @@ public class Game : INotifyPropertyChanged
     public BitmapSource Cover
     {
         get => _cover;
-        set { _cover = value; _gray = null; N(nameof(Cover), nameof(CoverShown), nameof(FallbackVisibility), nameof(PlaceholderVisibility), nameof(NoCoverVisibility)); }
+        set { _cover = value; _gray = null; N(nameof(Cover), nameof(CoverShown), nameof(CoverWideVisibility), nameof(CoverTallVisibility), nameof(FallbackVisibility), nameof(PlaceholderVisibility), nameof(NoCoverVisibility)); }
     }
 
     [JsonIgnore]
@@ -164,6 +164,10 @@ public class Game : INotifyPropertyChanged
             try { var g = new FormatConvertedBitmap(_cover, PixelFormats.Gray8, null, 0); g.Freeze(); _gray = g; return g; } catch { return _cover; }
         }
     }
+    /// <summary>Jaquette nettement plus large qu'un 2:3 (boîtier carré, pochette) : affichée entière sur fond flouté au lieu d'être rognée.</summary>
+    bool CoverWide => _cover != null && _cover.PixelHeight > 0 && (double)_cover.PixelWidth / _cover.PixelHeight > 0.8;
+    [JsonIgnore] public Visibility CoverWideVisibility => CoverWide ? Visibility.Visible : Visibility.Collapsed;
+    [JsonIgnore] public Visibility CoverTallVisibility => _cover != null && !CoverWide ? Visibility.Visible : Visibility.Collapsed;
     [JsonIgnore] public Visibility NoCoverVisibility => _cover == null ? Visibility.Visible : Visibility.Collapsed;
     [JsonIgnore] public Visibility FallbackVisibility => _cover == null && _landscape != null ? Visibility.Visible : Visibility.Collapsed;
     [JsonIgnore] public Visibility PlaceholderVisibility => _cover == null && _landscape == null ? Visibility.Visible : Visibility.Collapsed;
