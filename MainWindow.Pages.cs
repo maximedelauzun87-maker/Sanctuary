@@ -181,10 +181,32 @@ public partial class MainWindow
         if (emuCols.Count > 0)
         {
             ColList.Children.Add(SectionHeader("🕹", "ÉMULATION", emuCols.Sum(x => x.C.Games.Count), emuCols.Count));
-            foreach (var x in emuCols.OrderBy(x => EmuRank(x.C.Name)).ThenBy(x => x.C.Name, StringComparer.CurrentCultureIgnoreCase))
+            foreach (var bgrp in emuCols.GroupBy(x => EmuBrand(x.C.Name)).OrderBy(x => EmuBrandOrder(x.Key)))
+            {
+                var bsub = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(14, 8, 10, 3) };
+                bsub.Children.Add(PlatformIcons.Create(EmuBrandIcon(bgrp.Key), 13, Res("MutedBrush")));
+                bsub.Children.Add(new TextBlock { Text = "  " + bgrp.Key, FontSize = 11, FontWeight = FontWeights.SemiBold, Foreground = Res("MutedBrush"), VerticalAlignment = VerticalAlignment.Center });
+                ColList.Children.Add(bsub);
+            foreach (var x in bgrp.OrderBy(x => EmuRank(x.C.Name)).ThenBy(x => x.C.Name, StringComparer.CurrentCultureIgnoreCase))
                 ColList.Children.Add(ColEntry("c:" + x.C.Slug, x.C.Shown, x.C.Games.Count, x.C.Shown is "Snes9x" or "RMG" ? x.C.Shown : x.C.Name.Contains("GameCube", StringComparison.OrdinalIgnoreCase) || x.C.Name.Contains("Game Cube", StringComparison.OrdinalIgnoreCase) ? "GameCube" : x.C.Name));
+            }
         }
     }
+
+    /// <summary>Marque d'une console d'émulation (collection) : Nintendo, Sony, Sega, NEC, SNK ou Autres.</summary>
+    internal static string EmuBrand(string name)
+    {
+        var n = (name ?? "").ToLowerInvariant();
+        bool R(string rx) => System.Text.RegularExpressions.Regex.IsMatch(n, rx);
+        if (R(@"playstation|\bps\s?[123]\b|\bpsp\b|duckstation|pcsx2|rpcs3|ppsspp")) return "Sony";
+        if (R(@"mega\s?drive|genesis|master\s?system|\bsms\b|saturn|dreamcast")) return "Sega";
+        if (R(@"pc[\s-]?engine|turbo\s?grafx")) return "NEC";
+        if (R(@"neo[\s-]?geo")) return "SNK";
+        if (R(@"\bnes\b|famicom|snes|super\s?nintendo|\bn64\b|nintendo|game\s?cube|\bwii|dolphin|cemu|rmg")) return "Nintendo";
+        return "Autres";
+    }
+    internal static int EmuBrandOrder(string brand) => Array.IndexOf(new[] { "Nintendo", "Sony", "Sega", "NEC", "SNK", "Autres" }, brand);
+    static string EmuBrandIcon(string brand) => brand switch { "Sony" => "PlayStation", "Sega" => "sega", "Nintendo" => "Nintendo", _ => brand };
 
     /// <summary>En-tête de section de la liste des collections : bandeau avec pastille, titre, total de jeux et filet de couleur.</summary>
     Border SectionHeader(string emoji, string title, int games, int cols)
@@ -412,15 +434,21 @@ public partial class MainWindow
             return;
         }
         var tcts = colCts;
-        foreach (var grp in colStore.Collections.GroupBy(c => FamilyOf(c.Name)).OrderBy(x => FamilyOrder(x.Key)))
+        var tileGroups = new List<(string Key, string Title, List<CollectionData> Cols)>();
+        foreach (var fg in colStore.Collections.GroupBy(c => FamilyOf(c.Name)).OrderBy(x => FamilyOrder(x.Key)))
+        {
+            if (fg.Key == "Émulation") foreach (var eb in fg.GroupBy(c => EmuBrand(c.Name)).OrderBy(x => EmuBrandOrder(x.Key))) tileGroups.Add((fg.Key, "Émulation · " + eb.Key, eb.ToList()));
+            else tileGroups.Add((fg.Key, fg.Key, fg.ToList()));
+        }
+        foreach (var grp in tileGroups)
         {
             var head = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(4, 16, 0, 8) };
             head.Children.Add(PlatformIcons.Create(grp.Key == "Rétro" ? "sega" : grp.Key, 20, Res("TextBrush")));
-            head.Children.Add(new TextBlock { Text = $"  {grp.Key}", FontSize = 18, FontWeight = FontWeights.Bold, Foreground = Res("TextBrush"), VerticalAlignment = VerticalAlignment.Center });
-            head.Children.Add(new TextBlock { Text = $"   {grp.Sum(c => c.Games.Count)} jeux", FontSize = 12, Foreground = Res("MutedBrush"), VerticalAlignment = VerticalAlignment.Center });
+            head.Children.Add(new TextBlock { Text = $"  {grp.Title}", FontSize = 18, FontWeight = FontWeights.Bold, Foreground = Res("TextBrush"), VerticalAlignment = VerticalAlignment.Center });
+            head.Children.Add(new TextBlock { Text = $"   {grp.Cols.Sum(c => c.Games.Count)} jeux", FontSize = 12, Foreground = Res("MutedBrush"), VerticalAlignment = VerticalAlignment.Center });
             ColTiles.Children.Add(head);
             var wrap = new WrapPanel();
-            foreach (var c in grp.OrderBy(x => x.Name, StringComparer.CurrentCultureIgnoreCase)) wrap.Children.Add(CollectionTile(c, grp.Key));
+            foreach (var c in (grp.Key == "Émulation" ? grp.Cols.OrderBy(x => EmuRank(x.Name)).ThenBy(x => x.Name, StringComparer.CurrentCultureIgnoreCase) : grp.Cols.OrderBy(x => x.Name, StringComparer.CurrentCultureIgnoreCase))) wrap.Children.Add(CollectionTile(c, grp.Key));
             ColTiles.Children.Add(wrap);
         }
     }
