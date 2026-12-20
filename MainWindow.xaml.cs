@@ -1442,6 +1442,7 @@ public partial class MainWindow : Window
         }
         LibGroups.Visibility = Visibility.Visible;
         var curPlatName = FPlat.SelectedIndex > 0 ? FPlat.SelectedItem as string : null;
+        var chipBrand = new Dictionary<Border, string>();          // marque de chaque pastille (groupe Émulation : séparations Nintendo, Sony, Sega…)
         foreach (var c in colStore.Collections.Where(c => PlatformIcons.KeyOf(c.Name) != "pad")
                      .Where(c => { var f = FamilyOf(c.Name); return libGroup == "any" || (libGroup == "pc" ? f == "PC" : libGroup == "sub" ? f == "Abonnement" : libGroup == "emu" ? f == "Émulation" : libGroup == "recomp" ? f == "Recompilation" : f != "PC" && f != "Abonnement" && f != "Émulation" && f != "Recompilation"); })
                      .OrderBy(c => FamilyOrder(FamilyOf(c.Name))).ThenBy(c => PcStoreRank(c.Name)).ThenBy(c => FamilyOf(c.Name) == "Émulation" ? EmuRank(c.Name) : 0).ThenBy(c => c.Name, StringComparer.CurrentCultureIgnoreCase))
@@ -1457,7 +1458,7 @@ public partial class MainWindow : Window
             };
             var fam2 = FamilyOf(c.Name);
             if (!famChips.TryGetValue(fam2, out var fl)) famChips[fam2] = fl = new List<Border>();
-            fl.Add(t);
+            fl.Add(t); chipBrand[t] = EmuBrand(c.Name);
             if (on) libFamOpen = fam2;          // la famille de la plateforme choisie reste dépliée
         }
         // familles repliables : une pastille par famille (▸ / ▾), un clic déplie ses plateformes en dessous
@@ -1466,6 +1467,17 @@ public partial class MainWindow : Window
             // épuré : les plateformes du groupe choisi directement en dessous, rien quand « Tous »
             LibGroupCols.Children.Clear();
             if (libGroup == "any" || libGroup == "recomp") return;          // une seule plateforme : pas de doublon avec le groupe
+            if (libGroup == "emu")          // émulation : une rangée par marque, avec son titre
+            {
+                foreach (var bgp in famChips.Values.SelectMany(x => x).GroupBy(chip => chipBrand.TryGetValue(chip, out var bnm) ? bnm : "Autres").OrderBy(x => EmuBrandOrder(x.Key)))
+                {
+                    LibGroupCols.Children.Add(new TextBlock { Text = bgp.Key.ToUpperInvariant(), FontSize = 11, FontWeight = FontWeights.Bold, Foreground = Res("MutedBrush"), Margin = new Thickness(2, 8, 0, 5) });
+                    var bwp = new WrapPanel { Margin = new Thickness(0, 0, 0, 2) };
+                    foreach (var chip2 in bgp) { if (chip2.Parent is Panel pp2) pp2.Children.Remove(chip2); bwp.Children.Add(chip2); }
+                    LibGroupCols.Children.Add(bwp);
+                }
+                return;
+            }
             var wp = new WrapPanel { Margin = new Thickness(0, 0, 0, 2) };
             foreach (var ch in famChips.Values.SelectMany(x => x).ToList()) { if (ch.Parent is Panel pp) pp.Children.Remove(ch); wp.Children.Add(ch); }
             LibGroupCols.Children.Add(wp);

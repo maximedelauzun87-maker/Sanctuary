@@ -30,7 +30,7 @@ static class PlatformTile
         var n = (name ?? "").ToLowerInvariant();
         bool R(string rx) => Regex.IsMatch(n, rx);
         if (R(@"gamecube|game cube|^wii$|dolphin")) return "Dolphin";
-        if (R(@"snes|super nintendo|super famicom|\bn64\b|nintendo 64|\brmg\b|mega drive|genesis|master system|saturn|dreamcast")) return "RetroArch";
+        if (R(@"snes|super nintendo|super famicom|\bn64\b|nintendo 64|\brmg\b|mega drive|genesis|master system|saturn|dreamcast|\bnes\b|neo[ -]?geo|pc engine|turbografx")) return "RetroArch";
         if (R(@"^ps ?1$|playstation ?1$|^playstation$|duckstation")) return "DuckStation";
         if (R(@"^ps ?2$|playstation ?2|pcsx2")) return "PCSX2";
         if (R(@"^ps ?3$|playstation ?3|rpcs3")) return "RPCS3";
@@ -51,7 +51,7 @@ static class PlatformTile
         return box;
     }
 
-    /// <summary>Tuile de plateforme : logo en haut, nom de la console et nombre de jeux dessous ; l'émulateur est dans l'infobulle.</summary>
+    /// <summary>Tuile de plateforme : logo en haut, nom de la console et nombre de jeux dessous ; pas d'infobulle.</summary>
     public static Border Make(string logoName, string label, int count, bool on, Func<string, Brush> res, double width = 116)
     {
         var text = res("TextBrush"); var muted = res("MutedBrush");
@@ -61,12 +61,10 @@ static class PlatformTile
         line.Inlines.Add(new System.Windows.Documents.Run(label + "  "));
         line.Inlines.Add(new System.Windows.Documents.Run(count.ToString()) { FontWeight = FontWeights.Bold, Foreground = on ? Brushes.White : text });
         col.Children.Add(line);
-        var emu = EmulatorOf(logoName) ?? EmulatorOf(label);
         var tile = new Border
         {
             Width = width, CornerRadius = new CornerRadius(12), Padding = new Thickness(6, 9, 6, 8), Margin = new Thickness(0, 0, 8, 8), Cursor = Cursors.Hand, Child = col,
             Background = on ? res("AccentBrush") : res("CardBrush"), BorderThickness = new Thickness(1.5), BorderBrush = on ? res("AccentBrush") : Brushes.Transparent,
-            ToolTip = label + (emu != null ? " · émulateur : " + emu : "") + " · " + count + " jeu(x)",
         };
         tile.MouseEnter += (s1, e1) => { if (!on) tile.BorderBrush = res("AccentBrush"); };
         tile.MouseLeave += (s2, e2) => { if (!on) tile.BorderBrush = Brushes.Transparent; };
