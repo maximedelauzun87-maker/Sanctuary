@@ -68,15 +68,10 @@
     <local:PlatKeyConverter x:Key="PlatKey"/>
     <DataTemplate x:Key="GameCard">
       <StackPanel Width="180" Margin="8,8,8,12" Cursor="Hand" Background="Transparent"
-                  MouseLeftButtonUp="Card_Click">
+                  MouseLeftButtonUp="Card_Click" ContextMenuOpening="Card_ContextMenuOpening">
         <StackPanel.ContextMenu>
           <ContextMenu>
             <MenuItem Header="Ouvrir la fiche" Click="CardMenu_Open"/>
-            <MenuItem Header="⬇  Télécharger sur IndieGala" Click="CardMenu_IndieDownload"/>
-            <MenuItem Header="🔄  IndieGala : vérifier / mettre à jour" Click="CardMenu_IgVerify"/>
-            <MenuItem Header="🙈  Masquer / réafficher ce jeu" Click="CardMenu_Hide"/>
-            <MenuItem Header="🚫  Exclure (retirer et ne plus réimporter)" Click="CardMenu_Exclude"/>
-            <MenuItem Header="Retirer de ma bibliothèque" Foreground="#f87171" Click="CardMenu_Remove"/>
           </ContextMenu>
         </StackPanel.ContextMenu>
         <Grid x:Name="CardGrid">
