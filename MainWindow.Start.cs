@@ -158,8 +158,20 @@ public partial class MainWindow
             StartCover(g, CancellationToken.None);
             var img = new Image { Stretch = Stretch.UniformToFill, Source = g.Cover, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
             RenderOptions.SetBitmapScalingMode(img, BitmapScalingMode.HighQuality);
+            var wideBg = new Image { Stretch = Stretch.UniformToFill, Visibility = Visibility.Collapsed, Effect = new BlurEffect { Radius = 14 } };
+            var wideShade = new System.Windows.Shapes.Rectangle { Fill = new SolidColorBrush(Color.FromArgb(0x80, 0, 0, 0)), Visibility = Visibility.Collapsed };
+            void FitCover(System.Windows.Media.Imaging.BitmapSource s)
+            {
+                img.Source = s;
+                bool wide = s != null && s.PixelHeight > 0 && (double)s.PixelWidth / s.PixelHeight > 0.8;
+                img.Stretch = wide ? Stretch.Uniform : Stretch.UniformToFill;
+                wideBg.Source = wide ? s : null;
+                wideBg.Visibility = wide ? Visibility.Visible : Visibility.Collapsed;
+                wideShade.Visibility = wideBg.Visibility;
+            }
+            FitCover(g.Cover);
             var gg = g;
-            gg.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(Game.Cover)) Dispatcher.BeginInvoke(() => img.Source = gg.Cover); };
+            gg.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(Game.Cover)) Dispatcher.BeginInvoke(() => FitCover(gg.Cover)); };
             var cap = new Border { VerticalAlignment = VerticalAlignment.Bottom, Padding = new Thickness(4, 14, 4, 4),
                 Background = new LinearGradientBrush(Color.FromArgb(0, 0, 0, 0), Color.FromArgb(0xE0, 0, 0, 0), 90),
                 Child = new TextBlock { Text = g.Name + (r == 1 && DateTime.TryParse(g.Released, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var rd) ? "\n" + rd.ToString("ddd d MMM", new System.Globalization.CultureInfo("fr-FR")) : ""), FontSize = 11, FontWeight = FontWeights.SemiBold, Foreground = Brushes.White, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center, MaxHeight = 46, TextTrimming = TextTrimming.CharacterEllipsis } };
@@ -170,6 +182,8 @@ public partial class MainWindow
             // sans jaquette : le nom du jeu reste lisible derrière l'image
             gr.Children.Add(new TextBlock { Text = g.Name, FontSize = 12, FontWeight = FontWeights.SemiBold, Foreground = HomeMuted, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center,
                 VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8), TextTrimming = TextTrimming.CharacterEllipsis, MaxHeight = 100 });
+            gr.Children.Add(wideBg);
+            gr.Children.Add(wideShade);
             gr.Children.Add(img);
             // logos des plateformes (Steam, Epic, PlayStation 3…) sur la jaquette
             try { ApplyPlats(g); } catch { }
