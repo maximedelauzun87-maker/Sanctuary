@@ -9,6 +9,20 @@ public partial class MainWindow
 {
     const string GamePassPcList = "fdd9e2a7-0fee-49f6-ad69-4354098401ff";      // « PC Game Pass » (liste publique du catalogue Microsoft)
 
+    /// <summary>Jeux Xbox de console de ta bibliothèque qui figurent au catalogue Game Pass : ajoutés aussi à la collection « Xbox Game Pass » (ils restent dans Xbox One / Series).</summary>
+    void TagGamePassConsole()
+    {
+        var gp = colStore.Collections.FirstOrDefault(k => k.Name.Trim().Equals("Xbox Game Pass", StringComparison.OrdinalIgnoreCase));
+        if (gp == null || gp.Games.Count == 0) return;
+        var inGp = new HashSet<string>(gp.Games.Select(x => NormName(x.Name)));
+        List<Game> hit;
+        lock (lib.Lock)
+            hit = lib.Games.Values.Where(g => (g.Platforms ?? new()).Any(p => PlatformIcons.KeyOf(p ?? "") == "xbox") && inGp.Contains(NormName(g.Name)) && !gp.Games.Any(x => x.Id == g.Id)).ToList();
+        if (hit.Count == 0) return;
+        BulkAddToCollection(gp, hit); BuildColList();
+        LogAdd("Xbox Game Pass : " + hit.Count + " jeu(x) Xbox de ta bibliothèque aussi rangé(s) dans la collection : " + string.Join(", ", hit.Select(g => g.Name).Take(15)));
+    }
+
     /// <summary>Titres du catalogue Game Pass PC ; vide si Microsoft ne répond pas.</summary>
     static async Task<List<(string Title, string Pub)>> GamePassEntriesAsync()
     {
