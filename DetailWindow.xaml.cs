@@ -1227,6 +1227,7 @@ public partial class DetailWindow : Window
                     RenderTransformOrigin = new Point(0.5, 0.5), RenderTransform = new ScaleTransform(1, 1),
                     Child = PlatformIcons.Create(info.Store, 30, Brushes.White)
                 };
+                if (circle.Child is System.Windows.Controls.Image rimg && rimg.Width > 46) { rimg.Height = rimg.Height * 46 / rimg.Width; rimg.Width = 46; rimg.Margin = new Thickness(0); }          // logo large (NES, Neo Geo, Mega Drive…) : réduit pour ne pas être coupé par le rond
                 if (circle.Child is FrameworkElement fe) { fe.HorizontalAlignment = HorizontalAlignment.Center; fe.VerticalAlignment = VerticalAlignment.Center; }
                 bool install = info.Action.StartsWith("INST", StringComparison.OrdinalIgnoreCase);
                 var cell = new StackPanel { Width = 82, Margin = new Thickness(2, 0, 2, 6), Cursor = Cursors.Hand, ToolTip = info.Action + " via " + info.Label };

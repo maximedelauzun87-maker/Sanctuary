@@ -170,7 +170,7 @@ public static class PlatformIcons
     }
 
     static readonly Dictionary<string, System.Windows.Media.Imaging.BitmapImage> customLogos = new();
-    static readonly HashSet<string> BundledLogos = new() { "n64", "dc", "saturn", "md", "sms", "wii", "wiiu", "wiiumark", "snes", "gc", "quest", "questmark" };          // logos livrés dans l'application ; un fichier du même nom dans le dossier logos des données les remplace
+    static readonly HashSet<string> BundledLogos = new() { "n64", "dc", "saturn", "md", "sms", "wii", "wiiu", "wiiumark", "snes", "gc", "quest", "questmark", "nes", "neo", "pce" };          // logos livrés dans l'application ; un fichier du même nom dans le dossier logos des données les remplace
 
     /// <summary>Logo choisi par l'utilisateur pour une plateforme (PNG, JPG ou ICO nommé comme la clé), ou null. Les logos très larges sont réduits pour ne pas déborder.</summary>
     static FrameworkElement CustomLogo(string key, double size)
