@@ -41,7 +41,7 @@ public class MetaAchWindow : Window
     {
         var res = new List<AchGame>();
         var lines = (text ?? "").Replace("\r", "").Split('\n').Select(x => x.Trim()).Where(x => x.Length > 0).ToList();
-        var skip = new Regex(@"^[^\p{L}\p{N}]*(Game Page.*|Meta Store.*|Quest|Rift|Go|Gear VR|Quest\s?\d.*)$|[↗→]", RegexOptions.IgnoreCase);
+        var skip = new Regex(@"^[^\p{L}\p{N}]*$|^[^\p{L}\p{N}]*(Game Page.*|Meta Store.*|Quest|Rift|Go|Gear VR|Quest\s?\d.*)$|[↗→]", RegexOptions.IgnoreCase);
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         for (int i = 0; i + 5 < lines.Count; i++)
         {

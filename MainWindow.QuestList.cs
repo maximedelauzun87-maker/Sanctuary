@@ -9,7 +9,7 @@ public partial class MainWindow
     /// <summary>Retire les faux jeux « 🥽 Meta Store ↗ » / « Game Page → » (boutons de la page lus à tort comme des titres par une version précédente).</summary>
     void CleanMetaJunk()
     {
-        bool Junk(string n) => !string.IsNullOrEmpty(n) && (n.Contains("Meta Store") || n.Contains("Game Page") || n.Contains('↗') || n.Contains('→'));
+        bool Junk(string n) => !string.IsNullOrEmpty(n) && (!n.Any(char.IsLetterOrDigit) || n.Contains("Meta Store") || n.Contains("Game Page") || n.Contains('↗') || n.Contains('→'));
         bool lc = false, cc = false;
         lock (lib.Lock)
         {
