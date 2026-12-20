@@ -206,19 +206,19 @@ public partial class MainWindow
     static readonly string[] Families = { "PC", "Abonnement", "PlayStation", "Xbox", "Nintendo", "Rétro", "Réalité virtuelle", "Autres", "Émulation", "Recompilation" };
     static int FamilyOrder(string f) => Array.IndexOf(Families, f);
     /// <summary>Collection d'émulation (RPCS3, PS1, PS2, PSP) : rangée avec PlayStation, mais ses jeux restent ceux de l'émulation détectée.</summary>
-    internal static bool IsEmuName(string name) => System.Text.RegularExpressions.Regex.IsMatch((name ?? "").ToLowerInvariant(), @"\brpcs3\b|émulat|emulat|\bps\s?[12]\b|playstation\s?[12]\b|^playstation$|^wii$|dolphin|^snes$|^super nintendo$|^n64$|^nintendo 64$|game ?cube|^mega drive$|^master system$|^saturn$|^dreamcast$");
+    internal static bool IsEmuName(string name) => System.Text.RegularExpressions.Regex.IsMatch((name ?? "").ToLowerInvariant(), @"\brpcs3\b|émulat|emulat|\bps\s?[12]\b|playstation\s?[12]\b|^playstation$|^wii$|^wii ?u$|cemu|dolphin|^snes$|^super nintendo$|^n64$|^nintendo 64$|game ?cube|^mega drive$|^master system$|^saturn$|^dreamcast$");
 
     /// <summary>Nom du logo à afficher sur le bouton JOUER d'un jeu émulé : celui de l'émulateur (PCSX2, DuckStation…).</summary>
     internal static string EmuLogoName(string console)
     {
         var c = (console ?? "").Trim().ToLowerInvariant();
-        return c switch { "ps1" => "PlayStation 1", "ps2" => "PCSX2", "ps3" => "RPCS3", "wii" => "Dolphin", "snes" => "Snes9x", "n64" => "RMG", "md" => "Mega Drive", "sms" => "Master System", "saturn" => "Saturn", "dc" => "Dreamcast", _ => (console ?? "").ToUpperInvariant() };
+        return c switch { "ps1" => "PlayStation 1", "ps2" => "PCSX2", "ps3" => "RPCS3", "wii" => "Dolphin", "wiiu" => "Wii U", "snes" => "Snes9x", "n64" => "RMG", "md" => "Mega Drive", "sms" => "Master System", "saturn" => "Saturn", "dc" => "Dreamcast", _ => (console ?? "").ToUpperInvariant() };
     }
 
     /// <summary>Nom du programme qui lance les jeux de la console (bouton « JOUER / VIA … ») : DuckStation, PCSX2, PPSSPP, Dolphin, RetroArch…</summary>
     internal static string EmuAppName(string console) => (console ?? "").Trim().ToLowerInvariant() switch
     {
-        "ps1" => "DuckStation", "ps2" => "PCSX2", "ps3" => "RPCS3", "psp" => "PPSSPP", "wii" or "gc" => "Dolphin",
+        "ps1" => "DuckStation", "ps2" => "PCSX2", "ps3" => "RPCS3", "psp" => "PPSSPP", "wii" or "gc" => "Dolphin", "wiiu" => "Cemu",
         "snes" or "n64" or "md" or "sms" or "saturn" or "dc" => "RetroArch",
         var c => Emulators.Of(c)?.Label ?? "émulateur",
     };
@@ -229,6 +229,7 @@ public partial class MainWindow
         var n = (shown ?? "").ToLowerInvariant();
         if (System.Text.RegularExpressions.Regex.IsMatch(n, @"\bps\s?1\b|playstation\s?1\b|^playstation$") && !n.Contains("duckstation")) return "DuckStation";
         if (System.Text.RegularExpressions.Regex.IsMatch(n, @"\bps\s?2\b|playstation\s?2\b") && !n.Contains("pcsx2")) return "PCSX2";
+        if (System.Text.RegularExpressions.Regex.IsMatch(n, @"^wii ?u$|cemu")) return "Cemu";
         if (System.Text.RegularExpressions.Regex.IsMatch(n, @"^wii$|dolphin")) return "Dolphin";
         if (System.Text.RegularExpressions.Regex.IsMatch(n, @"^snes$|^super nintendo$")) return "Snes9x";
         if (System.Text.RegularExpressions.Regex.IsMatch(n, @"^game ?cube$")) return "Dolphin";

@@ -48,6 +48,7 @@ public partial class MainWindow
                 if (!m.Success) return null;
                 var href = m.Groups[1].Value; return href.StartsWith("http") ? href : new Uri(new Uri("https://www.ppsspp.org/"), href).ToString();
             }
+            case "wiiu": return await GitHubAssetAsync(http, "cemu-project/Cemu", n => Zip(n) && n.Contains("windows-x64", StringComparison.OrdinalIgnoreCase));
             case "wii":
             {
                 var html = await http.GetStringAsync("https://dolphin-emu.org/download/");
@@ -120,10 +121,11 @@ public partial class MainWindow
             // mode portable : les réglages restent dans le dossier de l'émulateur
             string exe = null;
             foreach (var name in def.Exes) { exe = Directory.EnumerateFiles(dir, name, SearchOption.AllDirectories).FirstOrDefault(); if (exe != null) break; }
-            exe ??= Directory.EnumerateFiles(dir, "*.exe", SearchOption.AllDirectories).FirstOrDefault(f => Regex.IsMatch(Path.GetFileName(f), key switch { "ps1" => "duckstation", "ps2" => "pcsx2", "psp" => "ppsspp", "snes" => "snes9x", "n64" => "rmg", _ => "dolphin" }, RegexOptions.IgnoreCase));
+            exe ??= Directory.EnumerateFiles(dir, "*.exe", SearchOption.AllDirectories).FirstOrDefault(f => Regex.IsMatch(Path.GetFileName(f), key switch { "ps1" => "duckstation", "ps2" => "pcsx2", "psp" => "ppsspp", "snes" => "snes9x", "n64" => "rmg", "wiiu" => "cemu", _ => "dolphin" }, RegexOptions.IgnoreCase));
             if (exe == null) return $"{def.Label} téléchargé, mais son programme est introuvable dans l'archive.";
             if (key is "ps1" or "ps2" or "wii") { try { File.WriteAllText(Path.Combine(Path.GetDirectoryName(exe), "portable.txt"), ""); } catch { } }
             if (key == "psp") { try { Directory.CreateDirectory(Path.Combine(Path.GetDirectoryName(exe), "memstick")); } catch { } }
+            if (key == "wiiu") { try { Directory.CreateDirectory(Path.Combine(Path.GetDirectoryName(exe), "portable")); } catch { } }          // Cemu en mode portable : réglages et clés restent dans son dossier
             if (RetroKeys.Contains(key))
             {
                 try

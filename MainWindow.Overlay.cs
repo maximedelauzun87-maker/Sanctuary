@@ -83,7 +83,7 @@ public partial class MainWindow
         return IsEmuProc(fgName);
     }
 
-    static readonly string[] EmuProcs = { "rpcs3", "duckstation", "pcsx2", "ppsspp", "dolphin", "snes9x", "rmg", "retroarch", "bsnes", "mesen", "mupen64", "simple64", "project64" };          // seulement les émulateurs de la famille Émulation
+    static readonly string[] EmuProcs = { "rpcs3", "duckstation", "pcsx2", "ppsspp", "dolphin", "cemu", "snes9x", "rmg", "retroarch", "bsnes", "mesen", "mupen64", "simple64", "project64" };          // seulement les émulateurs de la famille Émulation
     /// <summary>Touche qui ouvre le menu de l'émulateur : Échap (DuckStation, PCSX2…), aucune touche pour RPCS3 (Échap y quitte le plein écran : RPCS3 lit lui-même le bouton Guide, mappé sur « PS Button »).
     /// Modifiable dans config.json : "emu_menu_keys": { "rpcs3": "f1" } (esc, backspace, tab, enter, space, p, f1…f12).</summary>
     byte EmuMenuKey(string proc)

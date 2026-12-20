@@ -36,7 +36,7 @@ public partial class MainWindow
                     if (pid != 0 && pid != (uint)Environment.ProcessId)
                     {
                         var n = Process.GetProcessById((int)pid).ProcessName.ToLowerInvariant();
-                        want = n.StartsWith("rpcs3") || n.StartsWith("duckstation") || n.StartsWith("pcsx2") || n.StartsWith("ppsspp") || n.StartsWith("snes9x") || n.StartsWith("rmg") || n.StartsWith("retroarch") || n.StartsWith("xenia") || n.StartsWith("bsnes") || n.StartsWith("mesen") || n.StartsWith("dolphin");
+                        want = n.StartsWith("rpcs3") || n.StartsWith("duckstation") || n.StartsWith("pcsx2") || n.StartsWith("ppsspp") || n.StartsWith("snes9x") || n.StartsWith("rmg") || n.StartsWith("retroarch") || n.StartsWith("xenia") || n.StartsWith("bsnes") || n.StartsWith("mesen") || n.StartsWith("dolphin") || n.StartsWith("cemu");
                         // seulement quand le jeu est en plein écran : dans une fenêtre normale (menus de l'émulateur) le pointeur reste visible
                         if (want) want = GetWindowRect(h, out var rc) && rc.Right - rc.Left >= GetSystemMetrics(0) - 2 && rc.Bottom - rc.Top >= GetSystemMetrics(1) - 2;
                     }
@@ -77,7 +77,7 @@ public partial class MainWindow
     /// <summary>Seul RPCS3 gère de l'émulation dans Sanctuary : les ROM PS1 / PS2 / PSP / SNES / Wii ne sont plus lues.</summary>
     const bool OtherEmulators = true;
     /// <summary>Consoles dont l'émulateur est géré par Sanctuary (en plus de RPCS3).</summary>
-    internal static readonly HashSet<string> EmuEnabled = new() { "ps1", "ps2", "wii", "snes", "n64", "md", "sms", "saturn", "dc" };      // Wii / GameCube : Dolphin
+    internal static readonly HashSet<string> EmuEnabled = new() { "ps1", "ps2", "wii", "wiiu", "snes", "n64", "md", "sms", "saturn", "dc" };      // Wii / GameCube : Dolphin ; Wii U : Cemu
 
     readonly Dictionary<string, EmuEntry> emuOfCache = new(); int emuOfSig; long emuOfAt;
     /// <summary>Entrée d'émulateur d'un jeu. Les réponses sont gardées 5 s (et jusqu'au prochain changement de la liste) : cette recherche est appelée plusieurs fois par jeu quand on recalcule les boutons de toute la bibliothèque.</summary>
@@ -189,7 +189,7 @@ public partial class MainWindow
     {
         var n = (name ?? "").ToLowerInvariant();
         string[][] order = {
-            new[] { "snes", "super nintendo", "super nes", "snes9x" }, new[] { "n64", "nintendo 64", "rmg" }, new[] { "gamecube", "game cube", "gcn" }, new[] { "wii", "dolphin" },
+            new[] { "snes", "super nintendo", "super nes", "snes9x" }, new[] { "n64", "nintendo 64", "rmg" }, new[] { "gamecube", "game cube", "gcn" }, new[] { "wii u", "wiiu", "cemu" }, new[] { "wii", "dolphin" },
             new[] { "ps1", "playstation 1", "duckstation" }, new[] { "ps2", "playstation 2", "pcsx2" }, new[] { "ps3", "playstation 3", "rpcs3" }, new[] { "psp", "portable" },
             new[] { "master system", "sms" }, new[] { "mega drive", "genesis" }, new[] { "saturn" }, new[] { "dreamcast" } };
         if (System.Text.RegularExpressions.Regex.IsMatch(n, @"game\s?cube|\bgcn\b")) return 2;
@@ -205,7 +205,7 @@ public partial class MainWindow
         if (k == "rpcs3") return ps3Cache.Entries.Count > 0;
         k = k == "pcsx2" ? "ps2" : k == "duckstation" ? "ps1" : k == "dolphin" ? "wii" : k;
         if (k == "gc") return emuCache.Entries.Any(x => x.Console == "wii" && IsGameCubeFile(x.Path));
-        return (k is "ps1" or "ps2" or "wii" or "snes" or "n64" or "md" or "sms" or "saturn" or "dc") && emuCache.Entries.Any(x => x.Console == k);
+        return (k is "ps1" or "ps2" or "wii" or "wiiu" or "snes" or "n64" or "md" or "sms" or "saturn" or "dc") && emuCache.Entries.Any(x => x.Console == k);
     }
 
     static readonly Dictionary<string, bool> gcCache = new();
@@ -277,7 +277,7 @@ public partial class MainWindow
         {
             if (e.Game != null) { Add(e.Game); continue; }
             var id = LocalId(e.Title + "|" + e.Console);
-            Add(new Game { Id = id, Name = e.Title, Slug = "loc-" + Math.Abs(id), Platforms = new List<string> { e.Console == "wii" && IsGameCubeFile(e.Path) ? "GameCube" : e.Console switch { "ps1" => "PlayStation", "ps2" => "PlayStation 2", "psp" => "PlayStation Portable", "snes" => "Super Nintendo", "n64" => "Nintendo 64", "md" => "Mega Drive", "sms" => "Master System", "saturn" => "Sega Saturn", "dc" => "Dreamcast", "x360" => "Xbox 360", _ => "Wii" } } });
+            Add(new Game { Id = id, Name = e.Title, Slug = "loc-" + Math.Abs(id), Platforms = new List<string> { e.Console == "wii" && IsGameCubeFile(e.Path) ? "GameCube" : e.Console switch { "ps1" => "PlayStation", "ps2" => "PlayStation 2", "psp" => "PlayStation Portable", "snes" => "Super Nintendo", "n64" => "Nintendo 64", "md" => "Mega Drive", "sms" => "Master System", "saturn" => "Sega Saturn", "dc" => "Dreamcast", "x360" => "Xbox 360", "wiiu" => "Wii U", _ => "Wii" } } });
         }
         return res;
     }
@@ -411,7 +411,7 @@ public partial class MainWindow
         try
         {
             // dossiers habituels : tout ce qui est dans le dossier PS2 est un jeu PCSX2, tout ce qui est dans le dossier PS1 un jeu DuckStation
-            foreach (var (k0, cands0) in new[] { ("ps2", new[] { @"F:\Emulation\PS2", @"F:\PS2" }), ("ps1", new[] { @"F:\Emulation\PS1", @"F:\Emulation\PSX", @"F:\PS1", @"F:\PSX" }), ("snes", new[] { @"F:\Emulation\SNES", @"F:\Emulation\Super Nintendo", @"F:\SNES" }), ("n64", new[] { @"F:\Emulation\N64", @"F:\Emulation\Nintendo 64", @"F:\N64" }), ("wii", new[] { @"F:\Emulation\Wii", @"F:\Emulation\GameCube", @"F:\Emulation\Dolphin", @"F:\Wii" }) })
+            foreach (var (k0, cands0) in new[] { ("ps2", new[] { @"F:\Emulation\PS2", @"F:\PS2" }), ("ps1", new[] { @"F:\Emulation\PS1", @"F:\Emulation\PSX", @"F:\PS1", @"F:\PSX" }), ("snes", new[] { @"F:\Emulation\SNES", @"F:\Emulation\Super Nintendo", @"F:\SNES" }), ("n64", new[] { @"F:\Emulation\N64", @"F:\Emulation\Nintendo 64", @"F:\N64" }), ("wii", new[] { @"F:\Emulation\Wii", @"F:\Emulation\GameCube", @"F:\Emulation\Dolphin", @"F:\Wii" }), ("wiiu", new[] { @"F:\Emulation\WiiU", @"F:\Emulation\Wii U", @"F:\Emulation\Cemu", @"F:\WiiU" }) })
                 if (!cfg.RomDirs.TryGetValue(k0, out var cur0) || !Directory.Exists(cur0))
                 { var d0 = cands0.FirstOrDefault(Directory.Exists); if (d0 != null) { cfg.RomDirs[k0] = d0; cfg.Save(); } }
             var root = Emulators.RomRoot(cfg.RomRoot);
@@ -515,7 +515,7 @@ public partial class MainWindow
                 {
                     if (e.Game != null) { games.Add(e.Game); continue; }
                     var id = LocalId(e.Title + "|" + def.Key);
-                    games.Add(new Game { Id = id, Name = e.Title, Slug = "loc-" + Math.Abs(id), Platforms = new List<string> { def.Key == "wii" && gcMode ? "GameCube" : def.Key switch { "ps1" => "PlayStation", "ps2" => "PlayStation 2", "psp" => "PlayStation Portable", "snes" => "Super Nintendo", "n64" => "Nintendo 64", "md" => "Mega Drive", "sms" => "Master System", "saturn" => "Sega Saturn", "dc" => "Dreamcast", "x360" => "Xbox 360", _ => "Wii" } } });
+                    games.Add(new Game { Id = id, Name = e.Title, Slug = "loc-" + Math.Abs(id), Platforms = new List<string> { def.Key == "wii" && gcMode ? "GameCube" : def.Key switch { "ps1" => "PlayStation", "ps2" => "PlayStation 2", "psp" => "PlayStation Portable", "snes" => "Super Nintendo", "n64" => "Nintendo 64", "md" => "Mega Drive", "sms" => "Master System", "saturn" => "Sega Saturn", "dc" => "Dreamcast", "x360" => "Xbox 360", "wiiu" => "Wii U", _ => "Wii" } } });
                 }
                 // dossier de ROM introuvable (disque débranché…) : on ne touche à rien
                 bool scanned = Emulators.RomRoot(cfg.RomRoot).Length > 0 || (cfg.RomDirs.TryGetValue(def.Key, out var rdir) && Directory.Exists(rdir));

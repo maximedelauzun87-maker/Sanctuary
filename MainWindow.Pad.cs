@@ -177,7 +177,7 @@ public partial class MainWindow
     void WiimoteQuitGame() => QuitDolphin("Wiimote : + et − maintenus");
 
     long dolphinChk, quitSince; bool dolphinRun;
-    static readonly string[] QuitProcs = { "Dolphin", "snes9x", "snes9x-x64", "RMG", "retroarch", "bsnes", "Mesen" };      // émulateurs fermés par le combo manette (Dolphin, Snes9x, RMG…)
+    static readonly string[] QuitProcs = { "Dolphin", "Cemu", "snes9x", "snes9x-x64", "RMG", "retroarch", "bsnes", "Mesen" };      // émulateurs fermés par le combo manette (Dolphin, Snes9x, RMG…)
     static System.Diagnostics.Process[] QuitTargets() => QuitProcs.SelectMany(n => System.Diagnostics.Process.GetProcessesByName(n)).ToArray();
     /// <summary>Dolphin tourne-t-il ? (vérifié au plus une fois par seconde)</summary>
     bool DolphinRunning()

@@ -49,6 +49,8 @@ public static class Emulators
             new[] { ".gdi", ".cdi", ".chd" }, p => new[] { "-L", @"cores\flycast_libretro.dll", "-f", p }),
         new("wii", "Wii", "Wii (Dolphin)", "5", new[] { "Dolphin.exe" },
             new[] { ".wbfs", ".rvz", ".wad", ".wia", ".gcz", ".gcm", ".ciso", ".iso" }, p => MainWindow.IsGameCubeFile(p) ? new[] { "-b", "-C", "Dolphin.Display.Fullscreen=True", "-C", "GFX.Settings.AspectRatio=1", "-e", p } : new[] { "-b", "-C", "Dolphin.Display.Fullscreen=True", "-e", p }),      // -C : plein écran forcé pour cette partie (GameCube comme Wii)
+        new("wiiu", "Wii U", "Wii U (Cemu)", "41", new[] { "Cemu.exe" },
+            new[] { ".wua", ".wud", ".wux", ".rpx" }, p => new[] { "-g", p, "-f" }),
     };
 
     public static EmuDef Of(string key) => All.FirstOrDefault(d => d.Key == key);
@@ -68,10 +70,13 @@ public static class Emulators
         if (ext is ".gdi" or ".cdi") return "dc";
         if (ext == ".md" && IsDocFile(low)) return null;
         if (ext is ".wbfs" or ".rvz" or ".wad" or ".wia" or ".gcz" or ".gcm" or ".ciso") return "wii";
+        if (ext is ".wua" or ".wud" or ".wux") return "wiiu";
+        if (ext == ".rpx") return low.Contains("\\code\\") && !low.Contains("\\mlc01\\") ? "wiiu" : null;          // jeu Wii U décompressé : dossier du jeu\code\xxx.rpx (les mises à jour de Cemu, dans mlc01, sont ignorées)
         if (ext == ".pbp" || ext == ".cso") return Regex.IsMatch(low, @"ps2|playstation ?2") ? "ps2" : (Regex.IsMatch(low, @"ps1|psx|psone|playstation ?1") ? "ps1" : "psp");
         var dirs = System.IO.Path.GetDirectoryName(low) ?? "";
         bool H(string rx) => Regex.IsMatch(dirs, rx);
-        if (H(@"(^|[\\ _\-\.])(wii ?u|nes|gba|ds|3ds)([\\ _\-\.]|$)")) return null;
+        if (H(@"(^|[\\ _\-\.])(wii ?u|cemu)([\\ _\-\.]|$)")) return "wiiu";
+        if (H(@"(^|[\\ _\-\.])(nes|gba|ds|3ds)([\\ _\-\.]|$)")) return null;
         if (H(@"(^|[\\ _\-\.])(saturn|sega ?saturn)([\\ _\-\.]|$)")) return "saturn";
         if (H(@"(^|[\\ _\-\.])(dreamcast|sega ?dreamcast|dc)([\\ _\-\.]|$)")) return "dc";
         if (H(@"(^|[\\ _\-\.])(mega ?drive|megadrive|genesis|sega ?genesis|md)([\\ _\-\.]|$)")) return "md";
@@ -96,12 +101,13 @@ public static class Emulators
         return Directory.Exists(p) ? p : "";
     }
 
-    static readonly HashSet<string> SkipDirs = new(StringComparer.OrdinalIgnoreCase) { "$RECYCLE.BIN", "System Volume Information", "Windows", "Program Files", "Program Files (x86)", "node_modules", ".git" };
+    static readonly HashSet<string> SkipDirs = new(StringComparer.OrdinalIgnoreCase) { "$RECYCLE.BIN", "mlc01", "System Volume Information", "Windows", "Program Files", "Program Files (x86)", "node_modules", ".git" };
 
     /// <summary>Titre sans région, langue ni numéro de disque : « Final Fantasy VII (Disc 2) », « … - CD2 », « … Disc 3 » donnent un seul jeu.</summary>
     public static string CleanTitle(string path)
     {
         var n = System.IO.Path.GetFileNameWithoutExtension(path);
+        if (System.IO.Path.GetExtension(path).Equals(".rpx", StringComparison.OrdinalIgnoreCase)) n = System.IO.Path.GetFileName(System.IO.Path.GetDirectoryName(System.IO.Path.GetDirectoryName(path) ?? "") ?? "") ?? n;          // Wii U : le titre est le nom du dossier du jeu (dossier\code\xxx.rpx)
         if (n.Equals("default", StringComparison.OrdinalIgnoreCase)) n = System.IO.Path.GetFileName(System.IO.Path.GetDirectoryName(path) ?? "") ?? n;          // default.xex : le titre est celui du dossier
         return CleanName(n);
     }
