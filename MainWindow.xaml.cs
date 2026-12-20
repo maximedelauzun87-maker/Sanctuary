@@ -1467,15 +1467,20 @@ public partial class MainWindow : Window
             // épuré : les plateformes du groupe choisi directement en dessous, rien quand « Tous »
             LibGroupCols.Children.Clear();
             if (libGroup == "any" || libGroup == "recomp") return;          // une seule plateforme : pas de doublon avec le groupe
-            if (libGroup == "emu")          // émulation : une rangée par marque, avec son titre
+            if (libGroup == "emu")          // émulation : les marques côte à côte (titre au-dessus, vignettes en ligne), un filet vertical entre deux marques
             {
+                var brandRow = new WrapPanel { Margin = new Thickness(0, 0, 0, 2) };
                 foreach (var bgp in famChips.Values.SelectMany(x => x).GroupBy(chip => chipBrand.TryGetValue(chip, out var bnm) ? bnm : "Autres").OrderBy(x => EmuBrandOrder(x.Key)))
                 {
-                    LibGroupCols.Children.Add(new TextBlock { Text = bgp.Key.ToUpperInvariant(), FontSize = 11, FontWeight = FontWeights.Bold, Foreground = Res("MutedBrush"), Margin = new Thickness(2, 8, 0, 5) });
-                    var bwp = new WrapPanel { Margin = new Thickness(0, 0, 0, 2) };
+                    var bblock = new StackPanel();
+                    bblock.Children.Add(new TextBlock { Text = bgp.Key.ToUpperInvariant(), FontSize = 11, FontWeight = FontWeights.Bold, Foreground = Res("MutedBrush"), Margin = new Thickness(2, 4, 0, 5) });
+                    var bwp = new WrapPanel();
                     foreach (var chip2 in bgp) { if (chip2.Parent is Panel pp2) pp2.Children.Remove(chip2); bwp.Children.Add(chip2); }
-                    LibGroupCols.Children.Add(bwp);
+                    bblock.Children.Add(bwp);
+                    bool firstBrand = brandRow.Children.Count == 0;
+                    brandRow.Children.Add(new Border { Child = bblock, BorderBrush = Res("LineBrush"), BorderThickness = new Thickness(firstBrand ? 0 : 1, 0, 0, 0), Padding = new Thickness(firstBrand ? 0 : 14, 0, 6, 0), Margin = new Thickness(firstBrand ? 0 : 6, 0, 0, 0) });
                 }
+                LibGroupCols.Children.Add(brandRow);
                 return;
             }
             var wp = new WrapPanel { Margin = new Thickness(0, 0, 0, 2) };
