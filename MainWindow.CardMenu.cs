@@ -81,6 +81,8 @@ public partial class MainWindow
         web.Items.Add(Mi("HowLongToBeat", (_, _) => OpenUrl("https://howlongtobeat.com/?q=" + q)));
         web.Items.Add(Mi("PCGamingWiki", (_, _) => OpenUrl("https://www.pcgamingwiki.com/w/index.php?search=" + q)));
         web.Items.Add(Mi("Bande-annonce (YouTube)", (_, _) => OpenUrl("https://www.youtube.com/results?search_query=" + q + "+trailer")));
+        web.Items.Add(Mi("📘  Manuel du jeu (archive.org)", (_, _) => OpenUrl("https://archive.org/search?query=" + q + "+manual&and%5B%5D=mediatype%3A%22texts%22")));
+        web.Items.Add(Mi("📰  Magazines (archive.org)", (_, _) => OpenUrl("https://archive.org/search?query=" + q + "+magazine&and%5B%5D=mediatype%3A%22texts%22")));
         cm.Items.Add(web);
         cm.Items.Add(Mi("📋  Copier le nom", (_, _) => { try { Clipboard.SetText(g.Name); SetStatus("Nom copié : " + g.Name); } catch { } }));
 

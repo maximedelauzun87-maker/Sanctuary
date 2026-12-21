@@ -280,4 +280,7 @@ public partial class MainWindow
         card.MouseLeftButtonUp += (s, e) => { if (e.OriginalSource is not System.Windows.Controls.Primitives.ButtonBase && !string.IsNullOrEmpty(url)) OpenUrl(url); };
         return card;
     }
+
+    /// <summary>Ouvre archive.org.</summary>
+    void FreeArchive_Click(object sender, RoutedEventArgs e) => OpenUrl("https://archive.org");
 }
