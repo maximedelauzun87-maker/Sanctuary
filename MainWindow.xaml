@@ -385,6 +385,7 @@
               <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,10,0,0">
                 <Button Content="↻  Actualiser" Padding="18,7" Click="FreeRefresh_Click"/>
                 <Button Content="📚  archive.org" Margin="10,0,0,0" Padding="18,7" Click="FreeArchive_Click"/>
+                <Button Content="🕹  Homebrew (itch.io)" Margin="10,0,0,0" Padding="18,7" Click="FreeHomebrew_Click"/>
                 <Button Content="👑  Connexion Prime Gaming" Margin="10,0,0,0" Padding="18,7" Click="PrimeLogin_Click" ToolTip="Ouvre le site Prime Gaming dans Sanctuary : connecte-toi à Amazon, tes jeux « Récupérez des jeux » arrivent ici"/>
               </StackPanel>
             </StackPanel>
