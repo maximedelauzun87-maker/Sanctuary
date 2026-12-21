@@ -283,5 +283,4 @@ public partial class MainWindow
 
     /// <summary>Ouvre archive.org dans le navigateur intégré de Sanctuary.</summary>
     void FreeArchive_Click(object sender, RoutedEventArgs e) => new WebPageWindow(this, "archive.org", "https://archive.org").Show();
-    void FreeHomebrew_Click(object sender, RoutedEventArgs e) => OpenUrl("https://itch.io/games/free/tag-homebrew");
 }
