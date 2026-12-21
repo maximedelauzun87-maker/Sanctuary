@@ -41,6 +41,7 @@ public partial class MainWindow
         cm.Items.Add(pic);
         cm.Items.Add(Mi("🔄  Actualiser les infos et la jaquette", (_, _) => RefreshGameInfo(g)));
         cm.Items.Add(Mi("🏆  Voir les succès", (_, _) => ShowAchOf(g)));
+        try { if (RaPlatformOf(g) != null) cm.Items.Add(Mi("🔎  Compatible RetroAchievements ?", (_, _) => _ = RaCheckAsync(g))); } catch { }
         if (g.LaunchVisibility == Visibility.Visible) cm.Items.Add(Mi("📂  Ouvrir le dossier du jeu", (_, _) => OpenGameFolder(g)));
         cm.Items.Add(new Separator());
 
@@ -125,6 +126,46 @@ public partial class MainWindow
         try { a ??= RaEmuGame(g); } catch { }
         if (a == null) { SetStatus("Aucun succès connu pour « " + g.Name + " »."); return; }
         new AchGridWindow(this, this, a).Show();
+    }
+
+    /// <summary>Libellé « RetroAchievements · console » si la plateforme du jeu est couverte par RetroAchievements, sinon null.</summary>
+    string RaPlatformOf(Game g)
+    {
+        var d = RaEmuGame(g)?.Detail; if (d != null) return d;
+        foreach (var p in g.Platforms ?? new()) if (AchSources.RaConsoleId(p) > 0) return "RetroAchievements · " + p;
+        return null;
+    }
+
+    /// <summary>Interroge RetroAchievements : le jeu a-t-il une liste de succès ? Réponse dans une boîte de dialogue.</summary>
+    async Task RaCheckAsync(Game g)
+    {
+        try
+        {
+            if (string.IsNullOrWhiteSpace(cfg.RaUser) || string.IsNullOrWhiteSpace(cfg.RaKey))
+            { MessageBox.Show(this, "Renseigne ton compte et ta clé RetroAchievements dans Paramètres pour tester la compatibilité.", "RetroAchievements", MessageBoxButton.OK, MessageBoxImage.Information); return; }
+            var detail = RaPlatformOf(g);
+            if (detail == null) { MessageBox.Show(this, "RetroAchievements ne couvre pas la plateforme de « " + g.Name + " ».", "RetroAchievements", MessageBoxButton.OK, MessageBoxImage.Information); return; }
+            SetStatus("RetroAchievements : recherche de « " + g.Name + " »…");
+            var (raId, raNames) = await Sources.RaGameHashesAsync(new AchGame { Source = "ra", Name = g.Name, Detail = detail });
+            var items = raId > 0 ? await Sources.GetAsync(new AchGame { Source = "ra", Name = g.Name, Detail = detail, AppId = raId }) : null;
+            SetStatus("");
+            var cons = detail.Replace("RetroAchievements · ", "");
+            if (items != null && items.Count > 0)
+            {
+                var rx = new System.Text.RegularExpressions.Regex(@"\b(USA|Europe|Japan|World|France|Germany|Spain|Italy|Korea|Australia|Asia|Brazil|UK|Netherlands|Sweden|Russia)\b");
+                var regs = raNames.SelectMany(n => rx.Matches(n).Select(m => m.Value)).Distinct().ToList();
+                string mine = null;
+                try { var ep = EmuEntryOf(g)?.Path; if (!string.IsNullOrEmpty(ep)) mine = rx.Matches(System.IO.Path.GetFileName(ep)).Select(m => m.Value).FirstOrDefault(); } catch { }
+                var msg = "✔ « " + g.Name + " » est compatible RetroAchievements.\n\n" + items.Count + " succès trouvés (" + cons + ").\n\n";
+                msg += regs.Count > 0 ? "Versions reconnues : " + string.Join(", ", regs) + " (" + raNames.Count + " fichier(s) de référence).\n" : "Les noms des versions reconnues ne précisent pas la région (" + raNames.Count + " fichier(s) de référence).\n";
+                if (mine != null && regs.Count > 0) msg += "\nTa version (« " + mine + " ») : " + (regs.Contains(mine) || regs.Contains("World") ? "elle devrait être reconnue." : "pas dans la liste : elle risque de ne pas être reconnue. Une ROM USA est le plus sûr.");
+                else msg += "\nRetroAchievements reconnaît une version précise du jeu (par son empreinte) : une ROM d'une autre région, ou modifiée, peut ne pas fonctionner.";
+                MessageBox.Show(this, msg, "RetroAchievements", MessageBoxButton.OK, MessageBoxImage.Information);
+            }
+            else
+                MessageBox.Show(this, "✘ Aucune liste de succès RetroAchievements trouvée pour « " + g.Name + " » (" + cons + ").\n\nCauses possibles : le jeu n'a pas de succès, son titre est écrit autrement dans RetroAchievements, ou (PS1, PS2) seule la version USA est reconnue. Vérifie sur retroachievements.org.", "RetroAchievements", MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+        catch (Exception ex) { SetStatus(""); LogAdd("RetroAchievements : " + ex.Message); MessageBox.Show(this, "Vérification impossible : " + ex.Message, "RetroAchievements", MessageBoxButton.OK, MessageBoxImage.Warning); }
     }
 
     void OpenGameFolder(Game g)

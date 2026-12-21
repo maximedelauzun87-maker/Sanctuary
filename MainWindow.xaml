@@ -808,6 +808,11 @@
                 <TextBox x:Name="RaUserBox"/>
                 <TextBlock Text="Clé API" Style="{StaticResource Hint}" Margin="0,6,0,2"/>
                 <TextBox x:Name="RaKeyBox" Margin="0,0,0,8"/>
+                <TextBlock Text="Compatibilité de mes jeux" Style="{StaticResource SubTitle}" Margin="0,14,0,2"/>
+                <TextBlock Style="{StaticResource Hint}" Text="Compare tes jeux émulés (PS1, PS2, PSP, SNES, N64, GameCube, Wii, NES, Mega Drive…) à la liste des jeux qui ont des succès sur RetroAchievements. La première vérification se fait d'après le nom du jeu. Dans chaque console, « Vérifier la région de ma version » lit les versions reconnues par RetroAchievements (USA, Europe, Japon…) et les compare à la région de ton fichier, lue dans son nom ou son code disque (SLES, SLUS, SLPS…)."/>
+                <Button x:Name="RaCompatBtn" Content="🎯  Vérifier la compatibilité de mes jeux" HorizontalAlignment="Left" Margin="0,8,0,4" Click="RaCompat_Click"/>
+                <TextBlock x:Name="RaCompatInfo" Style="{StaticResource Hint}" Margin="0,2,0,4"/>
+                <StackPanel x:Name="RaCompatList" Margin="0,0,0,8"/>
                 </StackPanel>
                 <StackPanel x:Name="LK_meta" Visibility="Collapsed" Margin="0,4,0,0" Loaded="MetaSet_Loaded">
                 <TextBlock Text="Meta Achievements (Meta Quest)" Style="{StaticResource SubTitle}" Margin="0,12,0,2"/>

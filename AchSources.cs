@@ -452,7 +452,7 @@ public class AchSources
         return s.StartsWith("the") ? s.Substring(3) : s;
     }
 
-    static int RaConsoleId(string text)
+    internal static int RaConsoleId(string text)
     {
         var t = (text ?? "").ToLowerInvariant();
         if (System.Text.RegularExpressions.Regex.IsMatch(t, @"ps2|playstation ?2")) return 21;
@@ -494,6 +494,41 @@ public class AchSources
             if (hit.x != null) return (int)Num(hit.x["ID"]);
         }
         return 0;
+    }
+
+    /// <summary>Liste des jeux d'une console qui ont des succès sur RetroAchievements (titre, identifiant, nombre de succès) ; null si la liste est illisible.</summary>
+    internal async Task<List<(string Title, int Id, int Ach)>> RaConsoleListAsync(int cid)
+    {
+        var u = Uri.EscapeDataString(cfg.RaUser.Trim());
+        var k = Uri.EscapeDataString(cfg.RaKey.Trim());
+        var j = Parse(await GetAsync($"https://retroachievements.org/API/API_GetGameList.php?z={u}&y={k}&i={cid}&f=1"));
+        var arr = j as JsonArray ?? j?["Results"] as JsonArray;
+        if (arr == null) return null;
+        var res = new List<(string Title, int Id, int Ach)>();
+        foreach (var x in arr) if (x != null) res.Add((Str(x["Title"]) ?? "", (int)Num(x["ID"]), (int)Num(x["NumAchievements"])));
+        return res;
+    }
+
+    /// <summary>Jeu de la liste RetroAchievements qui correspond au nom (Id = 0 si aucun).</summary>
+    internal static (string Title, int Id, int Ach) RaPickMatch(List<(string Title, int Id, int Ach)> list, string name)
+    {
+        var want = Loose(name);
+        return list.Where(t => { var l = Loose(t.Title); return l == want || (l.Length >= 6 && want.Length >= 6 && (l.Length <= want.Length ? ContainsSameGame(l, want) : ContainsSameGame(want, l))); })
+            .OrderByDescending(t => Loose(t.Title) == want ? 1 : 0).ThenByDescending(t => t.Ach).FirstOrDefault();
+    }
+
+    /// <summary>Trouve le jeu dans RetroAchievements et lit la liste de ses versions reconnues (noms des fichiers de référence, avec leur région).</summary>
+    internal async Task<(int Id, List<string> Names)> RaGameHashesAsync(AchGame g)
+    {
+        var u = Uri.EscapeDataString(cfg.RaUser.Trim());
+        var k = Uri.EscapeDataString(cfg.RaKey.Trim());
+        int id = g.AppId;
+        if (id == 0) id = await RaFindInConsoleAsync(g, u, k);
+        if (id == 0) return (0, new List<string>());
+        var j = Parse(await GetAsync($"https://retroachievements.org/API/API_GetGameHashes.php?z={u}&y={k}&i={id}"));
+        var arr = j?["Results"] as JsonArray ?? j as JsonArray;
+        var names = arr == null ? new List<string>() : arr.Where(x => x != null).Select(x => Str(x["Name"]) ?? "").Where(n => n != "").ToList();
+        return (id, names);
     }
 
     async Task<List<AchItem>> RetroAsync(AchGame g)
