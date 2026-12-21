@@ -1285,11 +1285,25 @@ public partial class BigPictureWindow : Window
             return Sorted(LibGames().Where(g => ids.Contains(g.Id)));
         }));
         tabs.RemoveAll(t => { try { return (t.Items == emuAll || t.Items == emuRecent || (t.Name != "Tous" && t.Name != "Récents")) && t.Items().Count == 0; } catch { return false; } });   // pas de catégorie vide
+        string prevBrand = null;
         for (int i = 0; i < tabs.Count; i++)
         {
             int idx = i;
+            UIElement tabContent = TabContent(tabs[i].Name);
+            if (EmuTabNames.Contains(tabs[i].Name))          // consoles émulées : titre de la marque au-dessus de la première console de chaque marque, filet vertical entre deux marques
+            {
+                var brandName = MainWindow.EmuBrand(tabs[i].Name);
+                bool firstOfBrand = brandName != prevBrand; bool afterOther = firstOfBrand && prevBrand != null; prevBrand = brandName;
+                var brandCol = new StackPanel();
+                brandCol.Children.Add(new TextBlock { Text = firstOfBrand ? brandName.ToUpperInvariant() : " ", FontSize = 12, FontWeight = FontWeights.Bold, Foreground = new SolidColorBrush(Color.FromArgb(0xB0, 255, 255, 255)), Margin = new Thickness(2, 0, 0, 3) });
+                brandCol.Children.Add(tabContent);
+                var brandHost = new StackPanel { Orientation = Orientation.Horizontal };
+                if (afterOther) brandHost.Children.Add(new Border { Width = 2, Background = new SolidColorBrush(Color.FromArgb(0x55, 255, 255, 255)), Margin = new Thickness(-6, 4, 16, 4) });
+                brandHost.Children.Add(brandCol);
+                tabContent = brandHost;
+            }
             var chip = new Border { Padding = new Thickness(6, 7, 6, 7), Margin = new Thickness(0, 0, 18, 0), Cursor = Cursors.Hand, BorderThickness = new Thickness(0, 0, 0, 3), BorderBrush = Brushes.Transparent,
-                Child = TabContent(tabs[i].Name) };
+                Child = tabContent };
             chip.MouseLeftButtonUp += (_, _) => SelectTab(idx);
             tabChips.Add(chip); tabsRow.Children.Add(chip);
         }
