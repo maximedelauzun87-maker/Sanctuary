@@ -28,19 +28,23 @@ public partial class MainWindow
 
     readonly HashSet<object> chunkBusy = new();
 
-    /// <summary>Ajoute la page suivante de jaquettes par petits lots de 8, entre deux images affichées : plus d'à-coups quand on fait défiler vers le bas.</summary>
+    /// <summary>Ajoute la page suivante de jaquettes par tranches de 5 ms, entre deux images affichées : plus d'à-coups quand on fait défiler vers le bas.</summary>
     async void AddChunkSmooth(ObservableCollection<Game> target, List<Game> pending, Action<Game> onAdd, CancellationToken ct)
     {
         if (!chunkBusy.Add(target)) return;
         try
         {
             int total = Math.Min(PageChunk, pending.Count);
-            for (int done = 0; done < total; done += 8)
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            for (int done = 0; done < total; done++)
             {
                 if (ct.IsCancellationRequested || pending.Count == 0) break;
-                int n = Math.Min(8, Math.Min(total - done, pending.Count));
-                for (int j = 0; j < n; j++) { var g0 = pending[0]; pending.RemoveAt(0); target.Add(g0); onAdd(g0); }
-                await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.Background);
+                var g0 = pending[0]; pending.RemoveAt(0); target.Add(g0); onAdd(g0);
+                if (sw.ElapsedMilliseconds >= 5)          // tranche de 5 ms au plus, puis on laisse l'écran respirer (défilement, souris)
+                {
+                    await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.Background);
+                    sw.Restart();
+                }
             }
         }
         catch (Exception ex) { LogAdd("Défilement : " + ex.Message); }
