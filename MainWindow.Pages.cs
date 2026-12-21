@@ -26,23 +26,44 @@ public partial class MainWindow
         pending.RemoveRange(0, take);
     }
 
+    readonly HashSet<object> chunkBusy = new();
+
+    /// <summary>Ajoute la page suivante de jaquettes par petits lots de 8, entre deux images affichées : plus d'à-coups quand on fait défiler vers le bas.</summary>
+    async void AddChunkSmooth(ObservableCollection<Game> target, List<Game> pending, Action<Game> onAdd, CancellationToken ct)
+    {
+        if (!chunkBusy.Add(target)) return;
+        try
+        {
+            int total = Math.Min(PageChunk, pending.Count);
+            for (int done = 0; done < total; done += 8)
+            {
+                if (ct.IsCancellationRequested || pending.Count == 0) break;
+                int n = Math.Min(8, Math.Min(total - done, pending.Count));
+                for (int j = 0; j < n; j++) { var g0 = pending[0]; pending.RemoveAt(0); target.Add(g0); onAdd(g0); }
+                await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.Background);
+            }
+        }
+        catch (Exception ex) { LogAdd("Défilement : " + ex.Message); }
+        finally { chunkBusy.Remove(target); }
+    }
+
     void Bib_Scroll(object sender, ScrollChangedEventArgs e)
     {
         if (!ready || bibPending.Count == 0 || e.VerticalChange == 0 && e.ViewportHeightChange == 0 && e.ExtentHeightChange == 0) return;
-        if (e.VerticalOffset + e.ViewportHeight >= e.ExtentHeight - 600)
+        if (e.VerticalOffset + e.ViewportHeight >= e.ExtentHeight - 1800)          // on charge la suite bien avant d'arriver en bas
         {
             var ct = bibCts.Token;
-            AddChunk(bibGames, bibPending, g => StartCover(g, ct));
+            AddChunkSmooth(bibGames, bibPending, g => StartCover(g, ct), ct);
         }
     }
 
     void Col_Scroll(object sender, ScrollChangedEventArgs e)
     {
         if (colPending.Count == 0 || e.VerticalChange == 0 && e.ViewportHeightChange == 0 && e.ExtentHeightChange == 0) return;
-        if (e.VerticalOffset + e.ViewportHeight >= e.ExtentHeight - 600)
+        if (e.VerticalOffset + e.ViewportHeight >= e.ExtentHeight - 1800)
         {
             var ct = colCts.Token;
-            AddChunk(colGames, colPending, g => StartCover(g, ct));
+            AddChunkSmooth(colGames, colPending, g => StartCover(g, ct), ct);
         }
     }
 
