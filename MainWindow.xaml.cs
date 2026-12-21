@@ -1426,7 +1426,7 @@ public partial class MainWindow : Window
         var pcN = counted.Count(IsPcG);
         foreach (var (key, chip) in groupChips)
         {
-            var label = key == "pc" ? $"PC · {pcN:N0}" : key == "sub" ? $"⭐  Abonnements · {counted.Count(g => inSub.Contains(g.Id)) + subExtra.Count}" : key == "console" ? $"Consoles · {(counted.Count(g => IsConG(g) && !IsEmuG(g))):N0}" : key == "recomp" ? $"Recompilation · {inRec.Count:N0}" : key == "emu" ? $"Émulation · {(all.Where(emuFilt.Matches).Count(IsEmuG) + emuExtra.Count(emuFilt.Matches)):N0}" : "Tous";
+            var label = key == "pc" ? $"🖥  PC · {pcN:N0}" : key == "sub" ? $"⭐  Abonnements · {counted.Count(g => inSub.Contains(g.Id)) + subExtra.Count}" : key == "console" ? $"🎮  Consoles réelles · {(counted.Count(g => IsConG(g) && !IsEmuG(g))):N0}" : key == "recomp" ? $"🧩  Recompilation · {inRec.Count:N0}" : key == "emu" ? $"🕹  Émulation · {(all.Where(emuFilt.Matches).Count(IsEmuG) + emuExtra.Count(emuFilt.Matches)):N0}" : "Tous";
             ((TextBlock)chip.Child).Text = label;
             chip.Visibility = key == "recomp" && inRec.Count < 3 && libGroup != "recomp" ? Visibility.Collapsed : Visibility.Visible;          // un ou deux jeux seulement : pastille cachée
             chip.Background = key == libGroup ? Res("AccentBrush") : Res("CardBrush");
@@ -1444,6 +1444,7 @@ public partial class MainWindow : Window
         }
         LibGroups.Visibility = Visibility.Visible;
         var curPlatName = FPlat.SelectedIndex > 0 ? FPlat.SelectedItem as string : null;
+        var chipRank = new Dictionary<Border, int>();          // rang de sortie de la console : tri des pastilles
         var chipBrand = new Dictionary<Border, string>();          // marque de chaque pastille (groupe Émulation : séparations Nintendo, Sony, Sega…)
         foreach (var c in colStore.Collections.Where(c => PlatformIcons.KeyOf(c.Name) != "pad")
                      .Where(c => { var f = FamilyOf(c.Name); return libGroup == "any" || (libGroup == "pc" ? f == "PC" : libGroup == "sub" ? f == "Abonnement" : libGroup == "emu" ? f == "Émulation" : libGroup == "recomp" ? f == "Recompilation" : f != "PC" && f != "Abonnement" && f != "Émulation" && f != "Recompilation"); })
@@ -1460,7 +1461,7 @@ public partial class MainWindow : Window
             };
             var fam2 = FamilyOf(c.Name);
             if (!famChips.TryGetValue(fam2, out var fl)) famChips[fam2] = fl = new List<Border>();
-            fl.Add(t); chipBrand[t] = EmuBrand(c.Name);
+            fl.Add(t); chipRank[t] = ReleaseRank(c.Name); chipBrand[t] = fam2 == "Émulation" ? EmuBrand(c.Name) : fam2 == "Rétro" ? "Sega & rétro" : fam2;
             if (on) libFamOpen = fam2;          // la famille de la plateforme choisie reste dépliée
         }
         // familles repliables : une pastille par famille (▸ / ▾), un clic déplie ses plateformes en dessous
@@ -1469,15 +1470,15 @@ public partial class MainWindow : Window
             // épuré : les plateformes du groupe choisi directement en dessous, rien quand « Tous »
             LibGroupCols.Children.Clear();
             if (libGroup == "any" || libGroup == "recomp") return;          // une seule plateforme : pas de doublon avec le groupe
-            if (libGroup == "emu")          // émulation : les marques côte à côte (titre au-dessus, vignettes en ligne), un filet vertical entre deux marques
+            if (libGroup == "emu" || libGroup == "console")          // émulation et consoles : les marques côte à côte (titre au-dessus, vignettes en ligne), un filet vertical entre deux marques
             {
                 var brandRow = new WrapPanel { Margin = new Thickness(0, 0, 0, 2) };
-                foreach (var bgp in famChips.Values.SelectMany(x => x).GroupBy(chip => chipBrand.TryGetValue(chip, out var bnm) ? bnm : "Autres").OrderBy(x => EmuBrandOrder(x.Key)))
+                foreach (var bgp in famChips.Values.SelectMany(x => x).GroupBy(chip => chipBrand.TryGetValue(chip, out var bnm) ? bnm : "Autres").OrderBy(x => libGroup == "emu" ? EmuBrandOrder(x.Key) : (Array.IndexOf(new[] { "PlayStation", "Xbox", "Nintendo", "Sega & rétro", "Réalité virtuelle" }, x.Key) is var bi && bi >= 0 ? bi : 99)))
                 {
                     var bblock = new StackPanel();
                     bblock.Children.Add(new TextBlock { Text = bgp.Key.ToUpperInvariant(), FontSize = 11, FontWeight = FontWeights.Bold, Foreground = Res("MutedBrush"), Margin = new Thickness(2, 4, 0, 5) });
                     var bwp = new WrapPanel();
-                    foreach (var chip2 in bgp) { if (chip2.Parent is Panel pp2) pp2.Children.Remove(chip2); bwp.Children.Add(chip2); }
+                    foreach (var chip2 in bgp.OrderBy(cx => chipRank.GetValueOrDefault(cx, 999999))) { if (chip2.Parent is Panel pp2) pp2.Children.Remove(chip2); bwp.Children.Add(chip2); }
                     bblock.Children.Add(bwp);
                     bool firstBrand = brandRow.Children.Count == 0;
                     brandRow.Children.Add(new Border { Child = bblock, BorderBrush = Res("LineBrush"), BorderThickness = new Thickness(firstBrand ? 0 : 1, 0, 0, 0), Padding = new Thickness(firstBrand ? 0 : 14, 0, 6, 0), Margin = new Thickness(firstBrand ? 0 : 6, 0, 0, 0) });

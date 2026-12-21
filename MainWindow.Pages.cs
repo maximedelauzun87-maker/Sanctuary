@@ -174,7 +174,7 @@ public partial class MainWindow
                 sub.Children.Add(PlatformIcons.Create(grp.Key == "Rétro" ? "sega" : grp.Key, 13, Res("MutedBrush")));
                 sub.Children.Add(new TextBlock { Text = "  " + grp.Key, FontSize = 11, FontWeight = FontWeights.SemiBold, Foreground = Res("MutedBrush"), VerticalAlignment = VerticalAlignment.Center });
                 ColList.Children.Add(sub);
-                foreach (var x in grp.OrderBy(x => x.C.Name, StringComparer.CurrentCultureIgnoreCase))
+                foreach (var x in grp.OrderBy(x => ReleaseRank(x.C.Name)).ThenBy(x => x.C.Name, StringComparer.CurrentCultureIgnoreCase))
                     ColList.Children.Add(ColEntry("c:" + x.C.Slug, x.C.Shown, x.C.Games.Count, x.C.Name));
             }
         }
@@ -399,7 +399,7 @@ public partial class MainWindow
             head.Children.Add(new TextBlock { Text = $"   {grp.Count()} console(s)", FontSize = 12, Foreground = Res("MutedBrush"), VerticalAlignment = VerticalAlignment.Center });
             ConList.Children.Add(head);
             var wrap = new WrapPanel();
-            foreach (var c in grp.OrderBy(x => x.Name, StringComparer.CurrentCultureIgnoreCase))
+            foreach (var c in grp.OrderBy(x => ReleaseRank(x.Name)).ThenBy(x => x.Name, StringComparer.CurrentCultureIgnoreCase))
             {
                 var tile = PlatformTile.Make(c.Name, c.Name, c.Count, false, Res, 132);
                 tile.MouseEnter += (_, _) => tile.Background = Res("PanelBrush");
@@ -448,7 +448,7 @@ public partial class MainWindow
             head.Children.Add(new TextBlock { Text = $"   {grp.Cols.Sum(c => c.Games.Count)} jeux", FontSize = 12, Foreground = Res("MutedBrush"), VerticalAlignment = VerticalAlignment.Center });
             ColTiles.Children.Add(head);
             var wrap = new WrapPanel();
-            foreach (var c in (grp.Key == "Émulation" ? grp.Cols.OrderBy(x => EmuRank(x.Name)).ThenBy(x => x.Name, StringComparer.CurrentCultureIgnoreCase) : grp.Cols.OrderBy(x => x.Name, StringComparer.CurrentCultureIgnoreCase))) wrap.Children.Add(CollectionTile(c, grp.Key));
+            foreach (var c in (grp.Key == "PC" ? grp.Cols.OrderBy(x => x.Name, StringComparer.CurrentCultureIgnoreCase) : grp.Cols.OrderBy(x => ReleaseRank(x.Name)).ThenBy(x => x.Name, StringComparer.CurrentCultureIgnoreCase))) wrap.Children.Add(CollectionTile(c, grp.Key));
             ColTiles.Children.Add(wrap);
         }
     }

@@ -185,17 +185,28 @@ public partial class MainWindow
     }
 
     /// <summary>Ordre des consoles d'émulation : Nintendo (SNES, N64, GameCube, Wii), Sony (PS1, PS2, PS3, PSP), Sega (Master System, Mega Drive, Saturn, Dreamcast), puis le reste.</summary>
-    internal static int EmuRank(string name)
+    internal static int EmuRank(string name) => ReleaseRank(name);
+
+    /// <summary>Rang d'une console par date de sortie (année, puis ordre dans l'année) ; les consoles inconnues passent en dernier.</summary>
+    internal static int ReleaseRank(string name)
     {
         var n = (name ?? "").ToLowerInvariant();
-        string[][] order = {
-            new[] { "nes", "famicom", "nintendo entertainment" }, new[] { "snes", "super nintendo", "super nes", "snes9x" }, new[] { "n64", "nintendo 64", "rmg" }, new[] { "gamecube", "game cube", "gcn" }, new[] { "wii u", "wiiu", "cemu" }, new[] { "wii", "dolphin" },
-            new[] { "ps1", "playstation 1", "duckstation" }, new[] { "ps2", "playstation 2", "pcsx2" }, new[] { "ps3", "playstation 3", "rpcs3" }, new[] { "psp", "portable" },
-            new[] { "master system", "sms" }, new[] { "mega drive", "genesis" }, new[] { "saturn" }, new[] { "dreamcast" }, new[] { "pc engine", "turbografx", "pce" }, new[] { "neo geo", "neogeo" } };
-        if (System.Text.RegularExpressions.Regex.IsMatch(n, @"game\s?cube|\bgcn\b")) return 2;
-        if (n.Trim() == "playstation") return 4;
-        for (int i = 0; i < order.Length; i++) foreach (var w in order[i]) if (w.Length <= 3 ? System.Text.RegularExpressions.Regex.IsMatch(n, @"\b" + w + @"\b") : n.Contains(w)) return i;
-        return 99;
+        bool R(string rx) => System.Text.RegularExpressions.Regex.IsMatch(n, rx);
+        (string Rx, int Year)[] list =
+        {
+            (@"switch ?2", 2025), (@"switch|\bnx\b|ryujinx|yuzu", 2017),
+            (@"series|xbox ?x|xbox ?s", 2020), (@"xbox ?one", 2013), (@"xbox ?360|\bx360\b|xenia", 2005), (@"^xbox$|xbox classic|original xbox|xemu", 2001),
+            (@"ps ?5|playstation ?5", 2020), (@"ps ?4|playstation ?4", 2013), (@"vita", 2011), (@"ps ?3|playstation ?3|rpcs3", 2006),
+            (@"\bpsp\b|ppsspp", 2004), (@"ps ?2|playstation ?2|pcsx2", 2000), (@"ps ?1|playstation ?1|^playstation$|duckstation|psx", 1994),
+            (@"wii ?u|wiiu|cemu", 2012), (@"game ?cube|\bgcn\b|\bgc\b", 2001), (@"\bwii\b|dolphin", 2006),
+            (@"\bn64\b|nintendo 64|\brmg\b|mupen", 1996), (@"snes|super ?nintendo|super ?famicom|super ?nes|\bsfc\b", 1990),
+            (@"\bnes\b|famicom|nintendo entertainment", 1983),
+            (@"dreamcast|flycast", 1998), (@"saturn", 1994), (@"mega ?drive|genesis", 1988), (@"master ?system|\bsms\b", 1985), (@"game ?gear", 1990),
+            (@"neo[\s-]?geo", 1990), (@"pc[\s-]?engine|turbo ?grafx", 1987),
+            (@"quest ?3", 2023), (@"quest ?2", 2020), (@"quest", 2019), (@"ps ?vr ?2|psvr ?2", 2023), (@"ps ?vr|psvr|playstation vr", 2016), (@"rift|vive|steam ?vr", 2016),
+        };
+        for (int i = 0; i < list.Length; i++) if (R(list[i].Rx)) return list[i].Year * 100 + i;
+        return 999999;
     }
 
     internal bool EmuColActive(CollectionData c)
