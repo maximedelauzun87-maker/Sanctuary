@@ -82,6 +82,26 @@ public partial class MainWindow
         return r.Count == 1 ? r.First() : null;
     }
 
+    readonly Dictionary<int, bool> raVerCache = new();
+
+    /// <summary>Vrai si la région de ton fichier est connue ET absente des versions reconnues par RetroAchievements (alors les succès ne s'affichent pas sur la fiche). En cas de doute ou d'erreur : faux (les succès s'affichent).</summary>
+    internal async Task<bool> RaVersionNotRecognizedAsync(Game g)
+    {
+        try
+        {
+            lock (raVerCache) { if (raVerCache.TryGetValue(g.Id, out var c)) return c; }
+            var ee = EmuEntryOf(g); var ra = RaEmuGame(g); if (ee == null || ra == null) return false;
+            var mine = RaFileRegion(ee); if (mine == null) return false;
+            var res = await Sources.RaGameHashesAsync(new AchGame { Source = "ra", Name = ra.Name, Detail = ra.Detail });
+            if (res.Names.Count == 0) return false;
+            var regions = RaRegionsIn(res.Names);
+            bool bad = regions.Count > 0 && !regions.Contains(mine);
+            lock (raVerCache) raVerCache[g.Id] = bad;
+            return bad;
+        }
+        catch { return false; }
+    }
+
     static readonly (string Name, string Rx)[] RaRegionRx =
     {
         ("USA", @"\b(usa|us|ntsc-u|north america)\b|\bS[LC]US\b"),

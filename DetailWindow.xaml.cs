@@ -1028,6 +1028,17 @@ public partial class DetailWindow : Window
         catch (Exception ex) { main.LogAdd("Page Exophase : " + ex.Message); }
     }
 
+    async Task ShowRaIfRecognizedAsync(AchGame raGame)
+    {
+        bool notRecognized = false;
+        try { notRecognized = await main.RaVersionNotRecognizedAsync(game); } catch { }
+        if (notRecognized || !IsLoaded) return;
+        AchTitle.Text = "🏆 Succès RetroAchievements";
+        AchBar.Visibility = Visibility.Collapsed; AchSub.Text = "";
+        AchBox.Visibility = Visibility.Visible; AchListBox.Visibility = Visibility.Visible;
+        _ = LoadAchListAsync(raGame);
+    }
+
     void ShowAchievements()
     {
         AchExoBtn.Visibility = Visibility.Collapsed; AchLinkBtn.Visibility = Visibility.Collapsed; achGameView = null; AchWebHost.Visibility = Visibility.Collapsed;
@@ -1052,10 +1063,8 @@ public partial class DetailWindow : Window
         }
         if (hits.Count == 0 && main.RaEmuGame(game) is { } raGame)
         {
-            AchTitle.Text = "🏆 Succès RetroAchievements";
-            AchBar.Visibility = Visibility.Collapsed; AchSub.Text = "";
-            AchBox.Visibility = Visibility.Visible; AchListBox.Visibility = Visibility.Visible;
-            _ = LoadAchListAsync(raGame);
+            AchBox.Visibility = Visibility.Collapsed;          // affiché seulement si ta version est reconnue par RetroAchievements
+            _ = ShowRaIfRecognizedAsync(raGame);
             return;
         }
         if (hits.Count == 0 && main.XboxPcAchGame(game) is { } xbGame)
