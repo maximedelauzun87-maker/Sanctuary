@@ -34,7 +34,7 @@ public partial class MainWindow
         if (!chunkBusy.Add(target)) return;
         try
         {
-            int total = Math.Min(PageChunk, pending.Count);
+            int total = Math.Min(Math.Max(PageChunk, (cfg.LibCols > 0 ? cfg.LibCols : 8) * 6), pending.Count);          // au moins 6 rangées par page : avec 12-14 jeux par ligne, 48 cartes ne font que 3 rangées et la suite se chargeait en continu
             var sw = System.Diagnostics.Stopwatch.StartNew();
             for (int done = 0; done < total; done++)
             {
