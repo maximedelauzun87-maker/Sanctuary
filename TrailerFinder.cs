@@ -44,7 +44,7 @@ public static class TrailerFinder
             res = (vid != null ? new[] { vid } : Array.Empty<IgdbClient.MediaItem>()).Concat(pics).ToList();
         }
         catch (Exception ex) { main.LogAdd("Bande-annonce : " + ex.Message); }
-        lock (cache) cache[key] = res;
+        if (res.Count > 0) lock (cache) cache[key] = res;          // un résultat vide (réseau coupé un instant, IGDB occupé) n'est pas mémorisé : la prochaine ouverture de la fiche réessaie
         return res;
     }
 

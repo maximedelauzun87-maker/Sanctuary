@@ -576,6 +576,7 @@ public partial class DetailWindow : Window
         try
         {
             var media = await TrailerFinder.FindAsync(main, game);
+            if (media.Count == 0 && IsLoaded) { await Task.Delay(2500); if (IsLoaded) media = await TrailerFinder.FindAsync(main, game); }          // rien au premier essai : un seul nouvel essai (échec réseau passager)
             if (!IsLoaded) return;
             if (media.Count == 0)
             {
