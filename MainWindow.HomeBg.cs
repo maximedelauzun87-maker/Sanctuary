@@ -40,7 +40,7 @@ public partial class MainWindow
         btn.Click += (_, _) => { menu.PlacementTarget = btn; menu.IsOpen = true; };
         PageHome.Children.Add(btn);
 
-        homeBgTimer.Tick += (_, _) => ApplyHomeWallpaper(false);
+        homeBgTimer.Tick += (_, _) => { if (IsVisible && WindowState != WindowState.Minimized && PageHome.Visibility == Visibility.Visible) ApplyHomeWallpaper(false); };          // le fond ne change que si l'accueil est affiché
         homeBgTimer.Start();
     }
 

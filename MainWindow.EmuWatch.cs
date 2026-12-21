@@ -84,7 +84,7 @@ public partial class MainWindow
         {
             try
             {
-                await Task.Delay(3000);
+                await Task.Delay(emuWatchPending ? 3000 : 20000);          // au repos : un réveil toutes les 20 s seulement
                 if (Environment.TickCount64 - lastFull > 300000) { lastFull = Environment.TickCount64; EmuWatchKick(); }
                 if (!emuWatchPending || Environment.TickCount64 - emuWatchLastEvent < 6000) continue;
                 if (emuBusy) continue;

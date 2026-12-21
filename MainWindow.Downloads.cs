@@ -42,7 +42,17 @@ public partial class MainWindow
     {
         SteamUnfreeze();          // au démarrage : un Steam gelé par une pause précédente est relancé
         dlTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(1000) };
-        dlTimer.Tick += (_, _) => { try { SyncInstallStates(); } catch { } };
+        dlTimer.Tick += (_, _) =>
+        {
+            try { SyncInstallStates(); } catch { }
+            try          // une vérification par seconde seulement s'il y a un téléchargement ou une installation en cours ; sinon toutes les 6 s
+            {
+                bool busy; lock (InstallStates) busy = steamDl.Count > 0 || InstallStates.Values.Any(v => !v.Done);
+                var want = TimeSpan.FromSeconds(busy ? 1 : 6);
+                if (dlTimer.Interval != want) dlTimer.Interval = want;
+            }
+            catch { }
+        };
         dlTimer.Start();
     }
 

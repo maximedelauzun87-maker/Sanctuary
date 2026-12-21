@@ -240,7 +240,7 @@ public partial class MainWindow
             if (page == "home" && (DateTime.Now - homeRefreshedAt).TotalSeconds > 2) { homeRefreshedAt = DateTime.Now; try { OpenHomePage(); } catch { } }
             _ = AutoRefreshAchAsync(true);
         };      // retour sur Sanctuary : on actualise si les données ont plus de 3 min
-        achTimer.Tick += (_, _) => _ = AutoRefreshAchAsync(false);
+        achTimer.Tick += (_, _) => { if (IsVisible || livePlaying.Count > 0 || AnyEmulatorRunning()) _ = AutoRefreshAchAsync(false); };          // fenêtre cachée et aucun jeu lancé : pas de requêtes réseau (retour sur Sanctuary : actualisation immédiate)
         achTimer.Start();
     }
 

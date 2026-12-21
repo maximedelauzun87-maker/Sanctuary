@@ -46,6 +46,8 @@ public partial class MainWindow
                 if (want && !cursorHidden) HideCursorNow();
                 else if (!want && cursorHidden) ShowCursorBack();
                 if (!want && cursorHidden) ShowCursorBack();
+                var cwant = TimeSpan.FromMilliseconds(want || cursorHidden || AnyEmulatorRunning() ? 700 : 2500);          // aucun émulateur : on ne regarde que toutes les 2,5 s
+                if (cursorTimer.Interval != cwant) cursorTimer.Interval = cwant;
             }
             catch { }
         };
