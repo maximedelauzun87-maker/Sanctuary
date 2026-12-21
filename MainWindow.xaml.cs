@@ -103,7 +103,9 @@ public partial class MainWindow : Window
             if (string.IsNullOrWhiteSpace(cfg.RaUser) || string.IsNullOrWhiteSpace(cfg.RaKey)) return null;
             var ee = EmuEntryOf(g); if (ee == null) return null;
             var label = ee.Console switch { "ps2" => "PlayStation 2", "ps1" => "PlayStation", "psp" => "PlayStation Portable", "snes" => "Super Nintendo", "n64" => "Nintendo 64", "md" => "Mega Drive", "sms" => "Master System", "saturn" => "Saturn", "dc" => "Dreamcast", "wii" => "Wii", "nes" => "NES", "pce" => "PC Engine", _ => null };
-            return label == null ? null : new AchGame { Source = "ra", Name = string.IsNullOrWhiteSpace(ee.Title) ? g.Name : ee.Title, Detail = "RetroAchievements · " + label };
+            if (label == null) return null;
+            var raGame = new AchGame { Source = "ra", Name = string.IsNullOrWhiteSpace(ee.Title) ? g.Name : ee.Title, Detail = "RetroAchievements · " + label };
+            return RaVersionAllowed(ee, raGame) ? raGame : null;          // ta version (région) n'est pas reconnue par RetroAchievements : pas de succès affichés
         }
         catch { return null; }
     }

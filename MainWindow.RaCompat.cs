@@ -123,6 +123,7 @@ public partial class MainWindow
                     else if (mine == null) { verdict = "région de ton fichier inconnue ; reconnues : " + string.Join(", ", ra); color = Res("MutedBrush"); }
                     else if (ra.Contains(mine)) { verdict = "ta version (" + mine + ") est reconnue"; color = new SolidColorBrush(Color.FromRgb(0x4a, 0xde, 0x80)); }
                     else { verdict = "ta version (" + mine + ") n'est PAS reconnue ; reconnues : " + string.Join(", ", ra); color = new SolidColorBrush(Color.FromRgb(0xfb, 0xbf, 0x24)); }
+                    if (ra.Count > 0 && mine != null) RaRegionStore(en, ra.Contains(mine));          // retenu : les succès d'une version non reconnue ne sont plus affichés
                     row.Text = (color is SolidColorBrush sb && sb.Color.R == 0xfb ? "⚠  " : "✔  ") + en.Title + $"   ·   {hit.Ach} succès   ·   " + verdict;
                     row.Foreground = color;
                     await Task.Delay(250);
