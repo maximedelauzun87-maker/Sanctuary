@@ -69,7 +69,7 @@ public partial class MainWindow
         Hero("🎮", games.Count.ToString("N0"), "Ma collection", $"{touched:N0} déjà lancés · {backlog:N0} dans le backlog", "#7c5cff", "#00e5ff", games.Count > 0 ? (double)touched / games.Count : 0);
         Hero("⏱", playTot >= 1 ? PlayFmt(playTot) : "—", "Temps de jeu total",
             playList.Count > 0 ? $"{playList.Count:N0} jeux suivis · moyenne {PlayFmt(playTot / playList.Count)} par jeu" : "lance un jeu depuis Sanctuary pour commencer le suivi", "#10b981", "#00e5ff");
-        Hero("🏁", games.Count > 0 ? $"{100.0 * beat / games.Count:0} %" : "—", "Terminés à 100 %", $"{beat:N0} jeux · {story:N0} avec l'histoire terminée", "#eab308", "#f97316", games.Count > 0 ? (double)beat / games.Count : 0);
+        Hero("🏁", games.Count > 0 ? $"{100.0 * beat / games.Count:0} %" : "—", "100 % complétés", $"{beat:N0} jeux · {story:N0} avec l'histoire terminée", "#eab308", "#f97316", games.Count > 0 ? (double)beat / games.Count : 0);
         if (tot > 0) Hero("🏆", $"{got:N0}", "Succès débloqués", $"sur {tot:N0} · {ach.Count(a => a.Earned >= a.Total):N0} jeux à 100 %", "#4ade80", "#00e5ff", (double)got / tot);
         if (rated.Count > 0) Hero("⭐", $"{rated.Average(g => g.MyRating):0.0} / 5", "Ma note moyenne", $"{rated.Count:N0} jeux notés", "#f59e0b", "#ec4899", rated.Average(g => g.MyRating) / 5.0);
 

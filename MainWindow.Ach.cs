@@ -298,7 +298,7 @@ public partial class MainWindow
             try { achStore.Ra = await Sources.RaGamesAsync(); achStore.Combine(); _ = SyncFromExophase(); }
             catch (Exception rx) { LogAdd("RetroAchievements : " + rx.Message); }
             achStore.Save();
-            try { AutoBeatFromAch(); } catch (Exception bx) { LogAdd("Terminé à 100 % : " + bx.Message); }
+            try { AutoBeatFromAch(); } catch (Exception bx) { LogAdd("100 % complété : " + bx.Message); }
             if (page == "ach") ApplyAchView();
             if (page == "home") { homeRefreshedAt = DateTime.Now; try { OpenHomePage(); } catch { } }          // dernières parties lues sur Exophase : l'accueil suit
         }

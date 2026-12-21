@@ -1022,7 +1022,7 @@ public partial class MainWindow : Window
         {
             var chip = new Border
             {
-                CornerRadius = new CornerRadius(16), Padding = new Thickness(14, 5, 14, 5), Margin = new Thickness(0, 0, 6, 4), Cursor = Cursors.Hand, Tag = key,
+                CornerRadius = new CornerRadius(16), Padding = new Thickness(14, 3, 14, 3), Margin = new Thickness(0, 0, 6, 2), Cursor = Cursors.Hand, Tag = key,
                 Background = Res("CardBrush"), BorderThickness = new Thickness(0), BorderBrush = Brushes.Transparent,
                 Child = new TextBlock { Foreground = Res("TextBrush"), FontSize = 13, FontWeight = FontWeights.SemiBold },
             };
@@ -1044,8 +1044,8 @@ public partial class MainWindow : Window
             card.Children.Add(new TextBlock { FontSize = 12, Foreground = Res("MutedBrush"), Margin = new Thickness(8, 1, 0, 0), VerticalAlignment = VerticalAlignment.Center });
             var chip = new Border
             {
-                CornerRadius = new CornerRadius(8), Padding = new Thickness(12, 5, 12, 5),
-                Margin = new Thickness(0, 0, 8, 6), Cursor = Cursors.Hand, Tag = key,
+                CornerRadius = new CornerRadius(8), Padding = new Thickness(12, 3, 12, 3),
+                Margin = new Thickness(0, 0, 8, 4), Cursor = Cursors.Hand, Tag = key,
                 Background = Res("CardBrush"), BorderThickness = new Thickness(0, 0, 0, 2),
                 BorderBrush = key is "all" or "col" or "ps3" or "hidden" ? Res("AccentBrush") : FromHex(Statuts.Color(key)),
                 Child = card,
@@ -1082,9 +1082,9 @@ public partial class MainWindow : Window
         {
             var chip = new Border
             {
-                CornerRadius = new CornerRadius(5), Padding = new Thickness(7, 3, 7, 3), Margin = new Thickness(0, 0, 3, 3),
+                CornerRadius = new CornerRadius(5), Padding = new Thickness(8, 3, 8, 3), Margin = new Thickness(0, 0, 3, 3),
                 Cursor = Cursors.Hand, Tag = l, Background = Res("CardBrush"),
-                Child = new TextBlock { Text = l, FontSize = 11, Foreground = Res("TextBrush") },
+                Child = new TextBlock { Text = l, FontSize = 12, Foreground = Res("TextBrush") },
             };
             chip.MouseLeftButtonUp += (s, _) =>
             {
@@ -1144,6 +1144,7 @@ public partial class MainWindow : Window
 
     void LibSearch_TextChanged(object sender, TextChangedEventArgs e)
     {
+        if (LibSearchHint != null) LibSearchHint.Visibility = string.IsNullOrEmpty(LibSearch.Text) ? Visibility.Visible : Visibility.Collapsed;
         if (!ready) return;
         if (!libDebounceHooked)
         {
@@ -1425,8 +1426,9 @@ public partial class MainWindow : Window
         var pcN = counted.Count(IsPcG);
         foreach (var (key, chip) in groupChips)
         {
-            var label = key == "pc" ? $"PC · {pcN}" : key == "sub" ? $"⭐  Abonnements · {counted.Count(g => inSub.Contains(g.Id)) + subExtra.Count}" : key == "console" ? $"Consoles · {counted.Count(g => IsConG(g) && !IsEmuG(g))}" : key == "recomp" ? $"Recompilation · {inRec.Count}" : key == "emu" ? $"Émulation · {all.Where(emuFilt.Matches).Count(IsEmuG) + emuExtra.Count(emuFilt.Matches)}" : $"Tous · {counted.Count}";
+            var label = key == "pc" ? $"PC · {pcN:N0}" : key == "sub" ? $"⭐  Abonnements · {counted.Count(g => inSub.Contains(g.Id)) + subExtra.Count}" : key == "console" ? $"Consoles · {(counted.Count(g => IsConG(g) && !IsEmuG(g))):N0}" : key == "recomp" ? $"Recompilation · {inRec.Count:N0}" : key == "emu" ? $"Émulation · {(all.Where(emuFilt.Matches).Count(IsEmuG) + emuExtra.Count(emuFilt.Matches)):N0}" : "Tous";
             ((TextBlock)chip.Child).Text = label;
+            chip.Visibility = key == "recomp" && inRec.Count < 3 && libGroup != "recomp" ? Visibility.Collapsed : Visibility.Visible;          // un ou deux jeux seulement : pastille cachée
             chip.Background = key == libGroup ? Res("AccentBrush") : Res("CardBrush");
             chip.BorderBrush = Brushes.Transparent;
         }
@@ -1501,7 +1503,7 @@ public partial class MainWindow : Window
         foreach (var (l, chip) in letterChips)
         {
             chip.Background = l == libLetter ? Res("AccentBrush") : Res("CardBrush");
-            chip.Opacity = present.Contains(l) || l == libLetter ? 1 : 0.35;
+            chip.Opacity = present.Contains(l) || l == libLetter ? 1 : 0.3; chip.IsHitTestVisible = present.Contains(l) || l == libLetter;          // lettre sans jeu : grisée et non cliquable
         }
         if (libLetter.Length > 0) games = games.Where(g => Initial(g.Name) == libLetter);
         LetterBar.Visibility = LibSortBox.SelectedIndex <= 1 ? Visibility.Visible : Visibility.Collapsed;   // lettres seulement en tri par nom

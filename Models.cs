@@ -19,8 +19,8 @@ public static class Statuts
         ("owned", "Pas joué", "#a855f7"),
         ("playing", "En cours", "#22c55e"),
         ("played", "Joué", "#38bdf8"),
-        ("dropped", "Histoire terminée", "#ef4444"),
-        ("beat", "Terminé à 100 %", "#eab308"),
+        ("dropped", "✔ Histoire terminée", "#ef4444"),
+        ("beat", "★ 100 % complété", "#eab308"),
         ("toplay", "Liste de souhaits", "#3b82f6"),
     };
 

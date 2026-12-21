@@ -4,7 +4,7 @@ namespace RAWGame;
 
 public partial class MainWindow
 {
-    /// <summary>Un jeu dont tous les succès sont débloqués passe en « Terminé à 100 % ». Chaque jeu n'est traité qu'une fois (fichier autobeat.txt) : si tu changes son statut ensuite, Sanctuary n'y retouche plus.</summary>
+    /// <summary>Un jeu dont tous les succès sont débloqués passe en « 100 % complété ». Chaque jeu n'est traité qu'une fois (fichier autobeat.txt) : si tu changes son statut ensuite, Sanctuary n'y retouche plus.</summary>
     void AutoBeatFromAch()
     {
         var file = Path.Combine(Paths.Data, "autobeat.txt");
@@ -29,7 +29,7 @@ public partial class MainWindow
         var ids = changed.Select(x => x.Id).ToHashSet();
         foreach (var o in decGames.Concat(colGames).Concat(calGames).Concat(bibGames).Where(x => ids.Contains(x.Id))) o.Status = "beat";
         lib.Save();
-        LogAdd("Succès : " + changed.Count + " jeu(x) passé(s) en « Terminé à 100 % » (tous les succès débloqués) : " + string.Join(", ", changed.Take(8).Select(x => x.Name)) + (changed.Count > 8 ? "…" : ""));
+        LogAdd("Succès : " + changed.Count + " jeu(x) passé(s) en « 100 % complété » (tous les succès débloqués) : " + string.Join(", ", changed.Take(8).Select(x => x.Name)) + (changed.Count > 8 ? "…" : ""));
         SetStatus("🏆 " + changed.Count + " jeu(x) terminé(s) à 100 % d'après tes succès.");
         var push = changed.Take(40).Select(x => x.Id).ToList();
         _ = Task.Run(async () => { foreach (var id in push) { try { await PushAsync(id, "beat"); } catch { } await Task.Delay(400); } });
