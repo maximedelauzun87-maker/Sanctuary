@@ -79,6 +79,10 @@ public partial class BigPictureWindow : Window
     readonly StackPanel tabsRow = new() { Orientation = Orientation.Horizontal };
     readonly TextBlock title = new(), clock = new(), empty = new(), counter = new(), sub = new();
     readonly WrapPanel pills = new() { Margin = new Thickness(0, 10, 0, 0) };
+    readonly TextBlock pillsAch = new() { FontSize = 15, FontWeight = FontWeights.Bold, Foreground = Brushes.White, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(16, 14, 0, 0), Visibility = Visibility.Collapsed };
+
+    /// <summary>Succès / trophées : texte et pourcentage à droite de la ligne de pastilles.</summary>
+    void SetPillsAch(string text) { pillsAch.Text = text; pillsAch.Foreground = accentBrush; pillsAch.Visibility = Visibility.Visible; }
     static readonly Dictionary<string, (string Name, string Wiki)> ConsoleInfo = new()
     {
         ["ps1"] = ("PlayStation", "PlayStation_(console)"),
@@ -297,7 +301,7 @@ public partial class BigPictureWindow : Window
         sheetBtn.MouseLeftButtonUp += (_, _) => OpenSheet();
         var btnRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 18, 0, 0) };
         btnRow.Children.Add(playBtn); btnRow.Children.Add(sheetBtn);
-        info.Children.Add(sub); info.Children.Add(title); info.Children.Add(plats); info.Children.Add(pills);      // plus de boutons Jouer / Fiche au-dessus de la jaquette : A ouvre la fiche
+        DockPanel.SetDock(pillsAch, Dock.Right); var pillRow = new DockPanel(); pillRow.Children.Add(pillsAch); pillRow.Children.Add(pills); info.Children.Add(sub); info.Children.Add(title); info.Children.Add(plats); info.Children.Add(pillRow);      // plus de boutons Jouer / Fiche au-dessus de la jaquette : A ouvre la fiche
         Grid.SetRow(info, 1); layout.Children.Add(info); infoF = info;
         BuildSide();
         var sideBox = sideBoxF = new Viewbox { Child = sidePanel, StretchDirection = StretchDirection.DownOnly, Stretch = Stretch.Uniform, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, 0) };
@@ -1739,7 +1743,7 @@ public partial class BigPictureWindow : Window
     {
         int v = ++sideVer;
         StopTrailer();
-        trailer = null; trailerCard.Visibility = Visibility.Collapsed; achCard.Visibility = Visibility.Collapsed; achInner.Children.Clear();
+        trailer = null; trailerCard.Visibility = Visibility.Collapsed; achCard.Visibility = Visibility.Collapsed; achInner.Children.Clear(); pillsAch.Visibility = Visibility.Collapsed;
 
         // succès
         try
@@ -1749,18 +1753,7 @@ public partial class BigPictureWindow : Window
             if (a == null && main.RaEmuGame(g) != null) _ = LoadEmuAchAsync(g, v);                                // jeu émulé (PS1, PS2…) : succès RetroAchievements lus puis affichés
             if (a != null && a.Total > 0)
             {
-                var head = new DockPanel();
-                var pct = new TextBlock { Text = $"{Math.Round(a.Percent)} %", FontSize = 18, FontWeight = FontWeights.Black, Foreground = accentBrush };
-                DockPanel.SetDock(pct, Dock.Right); head.Children.Add(pct);
-                head.Children.Add(new TextBlock { Text = $"🏆  SUCCÈS   {a.Earned} / {a.Total}", FontSize = 14, FontWeight = FontWeights.Bold });
-                achInner.Children.Add(head);
-                var bar = new Grid { Height = 7, Margin = new Thickness(0, 8, 0, 8) };
-                bar.Children.Add(new Border { CornerRadius = new CornerRadius(4), Background = new SolidColorBrush(Color.FromArgb(0x50, 255, 255, 255)) });
-                var fill = new Border { CornerRadius = new CornerRadius(4), HorizontalAlignment = HorizontalAlignment.Left, Background = accentBrush };
-                bar.Children.Add(fill);
-                bar.SizeChanged += (_, e) => fill.Width = e.NewSize.Width * Math.Clamp(a.Percent / 100, 0, 1);
-                achInner.Children.Add(bar);
-                achCard.Visibility = Visibility.Visible;
+                SetPillsAch($"🏆  SUCCÈS {a.Earned} / {a.Total}  ·  {Math.Round(a.Percent)} %");
             }
         }
         catch { }
@@ -1791,18 +1784,7 @@ public partial class BigPictureWindow : Window
             var r = (Earned: items.Count(x => x.Earned == true), Total: items.Count);
             double pc = 100.0 * r.Earned / Math.Max(1, r.Total);
             achInner.Children.Clear();
-            var head = new DockPanel();
-            var pct = new TextBlock { Text = $"{Math.Round(pc)} %", FontSize = 18, FontWeight = FontWeights.Black, Foreground = accentBrush };
-            DockPanel.SetDock(pct, Dock.Right); head.Children.Add(pct);
-            head.Children.Add(new TextBlock { Text = $"🏆  SUCCÈS   {r.Earned} / {r.Total}", FontSize = 14, FontWeight = FontWeights.Bold });
-            achInner.Children.Add(head);
-            var bar = new Grid { Height = 7, Margin = new Thickness(0, 8, 0, 8) };
-            bar.Children.Add(new Border { CornerRadius = new CornerRadius(4), Background = new SolidColorBrush(Color.FromArgb(0x50, 255, 255, 255)) });
-            var fill = new Border { CornerRadius = new CornerRadius(4), HorizontalAlignment = HorizontalAlignment.Left, Background = accentBrush };
-            bar.Children.Add(fill);
-            bar.SizeChanged += (_, ev) => fill.Width = ev.NewSize.Width * Math.Clamp(pc / 100, 0, 1);
-            achInner.Children.Add(bar);
-            achCard.Visibility = Visibility.Visible;
+            SetPillsAch($"🏆  SUCCÈS {r.Earned} / {r.Total}  ·  {Math.Round(pc)} %");
         }
         catch { }
     }
@@ -1817,17 +1799,7 @@ public partial class BigPictureWindow : Window
             if (v != sideVer || items == null || items.Count == 0) return;
             int e = items.Count(x => x.Earned == true); double pc = 100.0 * e / items.Count;
             achInner.Children.Clear();
-            var head = new DockPanel();
-            var pct = new TextBlock { Text = $"{Math.Round(pc)} %", FontSize = 18, FontWeight = FontWeights.Black, Foreground = accentBrush };
-            DockPanel.SetDock(pct, Dock.Right); head.Children.Add(pct);
-            head.Children.Add(new TextBlock { Text = $"🏆  TROPHÉES PS3   {e} / {items.Count}", FontSize = 14, FontWeight = FontWeights.Bold });
-            achInner.Children.Add(head);
-            var bar = new Grid { Height = 7, Margin = new Thickness(0, 8, 0, 8) };
-            bar.Children.Add(new Border { CornerRadius = new CornerRadius(4), Background = new SolidColorBrush(Color.FromArgb(0x50, 255, 255, 255)) });
-            var fill = new Border { CornerRadius = new CornerRadius(4), HorizontalAlignment = HorizontalAlignment.Left, Background = accentBrush };
-            bar.Children.Add(fill);
-            bar.SizeChanged += (_, ev) => fill.Width = ev.NewSize.Width * Math.Clamp(pc / 100, 0, 1);
-            achInner.Children.Add(bar);
+            SetPillsAch($"🏆  TROPHÉES PS3 {e} / {items.Count}  ·  {Math.Round(pc)} %");
             var icons = new WrapPanel { Margin = new Thickness(0, 2, 0, 0) };
             foreach (var it in items.Where(x => x.Earned == true).OrderByDescending(x => x.Date).Take(10))
             {
@@ -1840,8 +1812,7 @@ public partial class BigPictureWindow : Window
                 }
                 catch { }
             }
-            if (icons.Children.Count > 0) achInner.Children.Add(icons);
-            achCard.Visibility = Visibility.Visible;
+            if (icons.Children.Count > 0) { achInner.Children.Add(icons); achCard.Visibility = Visibility.Visible; }
         }
         catch { }
     }
@@ -1969,7 +1940,6 @@ public partial class BigPictureWindow : Window
         }
         timePill = null; timeGame = g;
         var ptxt = main.PlayTimeText(g); if (ptxt != null) { timePill = Pill("⏱ " + ptxt); pills.Children.Add(timePill); }
-        try { var ap = main.AchProgress(g); if (ap != null) pills.Children.Add(Pill("🏆 " + ap.Value.Earned + " / " + ap.Value.Total)); } catch { }
         if (ck != null) { try { var rg = main.EmuRegionOf(g); if (rg != null) pills.Children.Add(Pill("🌍 " + rg)); } catch { } }
         _ = AddDurationPillAsync(g);          // durée pour finir le jeu (IGDB, puis HowLongToBeat), ajoutée quand elle est connue
         plats.Children.Clear();
