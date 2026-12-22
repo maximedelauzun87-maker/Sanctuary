@@ -82,7 +82,15 @@ public partial class BigPictureWindow : Window
     readonly TextBlock pillsAch = new() { FontSize = 15, FontWeight = FontWeights.Bold, Foreground = Brushes.White, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(16, 14, 0, 0), Visibility = Visibility.Collapsed };
 
     /// <summary>Succès / trophées : texte et pourcentage à droite de la ligne de pastilles.</summary>
-    void SetPillsAch(string text) { pillsAch.Text = text; pillsAch.Foreground = accentBrush; pillsAch.Visibility = Visibility.Visible; }
+    string achText; Game achGame;
+    void SetPillsAch(string text) { achText = text; achGame = Selected; ApplyAchPill(); }
+    void ApplyAchPill()          // les succès sont une pastille de la ligne (refaite avec la ligne si elle est reconstruite)
+    {
+        var old = pills.Children.OfType<Border>().FirstOrDefault(x => (x.Tag as string) == "ach");
+        if (old != null) pills.Children.Remove(old);
+        if (achText == null || achGame == null || achGame != Selected) return;
+        var b = Pill(achText, null, accentBrush); b.Tag = "ach"; pills.Children.Add(b);
+    }
     static readonly Dictionary<string, (string Name, string Wiki)> ConsoleInfo = new()
     {
         ["ps1"] = ("PlayStation", "PlayStation_(console)"),
@@ -1743,7 +1751,7 @@ public partial class BigPictureWindow : Window
     {
         int v = ++sideVer;
         StopTrailer();
-        trailer = null; trailerCard.Visibility = Visibility.Collapsed; achCard.Visibility = Visibility.Collapsed; achInner.Children.Clear(); pillsAch.Visibility = Visibility.Collapsed;
+        trailer = null; trailerCard.Visibility = Visibility.Collapsed; achCard.Visibility = Visibility.Collapsed; achInner.Children.Clear(); pillsAch.Visibility = Visibility.Collapsed; achText = null; achGame = null;
 
         // succès
         try
@@ -1993,6 +2001,7 @@ public partial class BigPictureWindow : Window
         }
         timePill = null; timeGame = g;
         var ptxt = main.PlayTimeText(g); if (ptxt != null) { timePill = Pill("⏱ " + ptxt); pills.Children.Add(timePill); }
+        ApplyAchPill();
         _ = AddDurationPillAsync(g);          // durée pour finir le jeu (IGDB, puis HowLongToBeat), ajoutée quand elle est connue
         plats.Children.Clear();
         if (ck != null && ConsoleInfo.TryGetValue(ck, out var ci))
