@@ -38,6 +38,7 @@ public partial class MainWindow
             bool changed = false;
             bool tap = pads.Count > 2 && MultitapGame(title);          // 3 ou 4 manettes ET jeu connu pour gérer le multitap : multitap sur le port 1 (Pad1, Pad3, Pad4, Pad5) ; sinon une manette par port (Pad1, Pad2) et multitap coupé
             var slotNames = tap ? new[] { "Pad1", "Pad3", "Pad4", "Pad5" } : new[] { "Pad1", "Pad2" };
+            for (uint xi = 0; pads.Count < slotNames.Length && xi < 4; xi++) if (!pads.Contains(xi)) pads.Add(xi);          // ports des manettes pas encore allumées : réglés aussi, elles marcheront dès qu'elles seront allumées en cours de jeu
             for (int i = 0; i < pads.Count && i < slotNames.Length; i++)
             {
                 var secName = slotNames[i];
@@ -71,7 +72,7 @@ public partial class MainWindow
             if (raw.Length > 0 && !File.Exists(ini + ".sanctuary.bak")) File.Copy(ini, ini + ".sanctuary.bak", true);
             File.WriteAllText(ini, crlf ? t.Replace("\n", "\r\n") : t);
             File.WriteAllText(marker, DateTime.Now.ToString("s"));
-            LogAdd((ps2 ? "PCSX2" : "DuckStation") + " : manette(s) XInput réglée(s) (port 1" + (tap ? " à 4, multitap" : pads.Count > 1 ? " et 2" : "") + ")");
+            LogAdd((ps2 ? "PCSX2" : "DuckStation") + " : manette(s) XInput réglée(s) (port 1" + (tap ? " à 4, multitap" : " et 2") + ")");
         }
         catch (Exception ex) { LogAdd("Manettes émulateur : réglage automatique impossible (" + ex.Message + ")"); }
     }
