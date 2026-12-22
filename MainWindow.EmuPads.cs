@@ -7,7 +7,7 @@ namespace RAWGame;
 public partial class MainWindow
 {
     /// <summary>Avant de lancer DuckStation (ps1) ou PCSX2 (ps2) : les manettes Xbox / XInput branchées (dont une DualShock 4 vue par DS4Windows comme une Xbox 360) deviennent les manettes 1 et 2 de l'émulateur. Un port déjà réglé à la main (SDL, DInput, ou XInput que Sanctuary n'a pas écrit) n'est JAMAIS touché ; le fichier d'origine est sauvegardé une fois (.sanctuary.bak).</summary>
-    void PrepareEmuPads(string exe, string console)
+    void PrepareEmuPads(string exe, string console, string title = "")
     {
         try
         {
@@ -36,7 +36,7 @@ public partial class MainWindow
             bool crlf = raw.Contains("\r\n");
             var t = raw.Replace("\r\n", "\n");
             bool changed = false;
-            bool tap = pads.Count > 2;          // 3 ou 4 manettes : multitap sur le port 1 (emplacements Pad1, Pad3, Pad4, Pad5) ; sinon une manette par port (Pad1, Pad2)
+            bool tap = pads.Count > 2 && MultitapGame(title);          // 3 ou 4 manettes ET jeu connu pour gérer le multitap : multitap sur le port 1 (Pad1, Pad3, Pad4, Pad5) ; sinon une manette par port (Pad1, Pad2) et multitap coupé
             var slotNames = tap ? new[] { "Pad1", "Pad3", "Pad4", "Pad5" } : new[] { "Pad1", "Pad2" };
             for (int i = 0; i < pads.Count && i < slotNames.Length; i++)
             {
@@ -52,10 +52,18 @@ public partial class MainWindow
                 t = m.Success ? t.Remove(m.Index, m.Length).Insert(m.Index, block) : t + (t.Length > 0 && !t.EndsWith("\n") ? "\n" : "") + block;
                 changed = true;
             }
+            var tapMarker = Path.Combine(cfgDir, "sanctuary_tap.txt");
+            if (!tap && File.Exists(tapMarker))          // multitap activé par Sanctuary pour un autre jeu : on le coupe pour celui-ci
+            {
+                t = ps2 ? DuckSetIni(t, "Pad", "MultitapPort1", "false") : DuckSetIni(t, "ControllerPorts", "MultitapMode", "Disabled");
+                try { File.Delete(tapMarker); } catch { }
+                changed = true;
+            }
             if (!changed) return;
             t = DuckSetIni(t, "InputSources", "XInput", "true");
             if (tap)
             {
+                try { File.WriteAllText(tapMarker, DateTime.Now.ToString("s")); } catch { }
                 if (ps2) t = DuckSetIni(t, "Pad", "MultitapPort1", "true");
                 else if (!Regex.IsMatch(t, @"^MultitapMode\s*=\s*(Port1Only|BothPorts)\s*$", RegexOptions.Multiline)) t = DuckSetIni(t, "ControllerPorts", "MultitapMode", "Port1Only");
             }
@@ -66,6 +74,22 @@ public partial class MainWindow
             LogAdd((ps2 ? "PCSX2" : "DuckStation") + " : manette(s) XInput réglée(s) (port 1" + (tap ? " à 4, multitap" : pads.Count > 1 ? " et 2" : "") + ")");
         }
         catch (Exception ex) { LogAdd("Manettes émulateur : réglage automatique impossible (" + ex.Message + ")"); }
+    }
+
+    static readonly Regex MultitapRx = new(@"crash (team racing|bash)|\bctr\b|bomberman|micro machines|worms|rampage|poy poy|pro evolution|winning eleven|fifa|nba live|nhl|madden|smash court|everybody.s golf|hot shots golf|gauntlet|timesplitters|bust.a.move|monopoly|tony hawk|mario party", RegexOptions.IgnoreCase);
+
+    /// <summary>Jeux connus pour gérer 3 ou 4 joueurs sur un multitap (liste intégrée) ; tu peux en ajouter dans multitap.txt du dossier de données de Sanctuary, un nom (ou un morceau de nom) par ligne.</summary>
+    static bool MultitapGame(string title)
+    {
+        if (string.IsNullOrWhiteSpace(title)) return false;
+        if (MultitapRx.IsMatch(title)) return true;
+        try
+        {
+            var f = Path.Combine(Paths.Data, "multitap.txt");
+            if (File.Exists(f)) foreach (var l in File.ReadAllLines(f)) { var s = l.Trim(); if (s.Length > 2 && !s.StartsWith("#") && title.IndexOf(s, StringComparison.OrdinalIgnoreCase) >= 0) return true; }
+        }
+        catch { }
+        return false;
     }
 
     static string PsPadBlock(string sec, uint xi, bool ps2)
