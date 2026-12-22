@@ -89,7 +89,7 @@ public partial class BigPictureWindow : Window
         var old = pills.Children.OfType<Border>().FirstOrDefault(x => (x.Tag as string) == "ach");
         if (old != null) pills.Children.Remove(old);
         if (achText == null || achGame == null || achGame != Selected) return;
-        var b = Pill(achText, null, accentBrush); b.Tag = "ach"; pills.Children.Add(b);
+        var b = Pill(achText); b.Tag = "ach"; pills.Children.Add(b);
     }
     static readonly Dictionary<string, (string Name, string Wiki)> ConsoleInfo = new()
     {
@@ -1761,7 +1761,7 @@ public partial class BigPictureWindow : Window
             if (a == null && main.RaEmuGame(g) != null) _ = LoadEmuAchAsync(g, v);                                // jeu émulé (PS1, PS2…) : succès RetroAchievements lus puis affichés
             if (a != null && a.Total > 0)
             {
-                SetPillsAch($"🏆  SUCCÈS {a.Earned} / {a.Total}  ·  {Math.Round(a.Percent)} %");
+                SetPillsAch($"🏆 {a.Earned} / {a.Total}");
             }
         }
         catch { }
@@ -1794,7 +1794,7 @@ public partial class BigPictureWindow : Window
             var r = (Earned: items.Count(x => x.Earned == true), Total: items.Count);
             double pc = 100.0 * r.Earned / Math.Max(1, r.Total);
             achInner.Children.Clear();
-            SetPillsAch($"🏆  SUCCÈS {r.Earned} / {r.Total}  ·  {Math.Round(pc)} %");
+            SetPillsAch($"🏆 {r.Earned} / {r.Total}");
         }
         catch { }
     }
@@ -1809,7 +1809,7 @@ public partial class BigPictureWindow : Window
             if (v != sideVer || items == null || items.Count == 0) return;
             int e = items.Count(x => x.Earned == true); double pc = 100.0 * e / items.Count;
             achInner.Children.Clear();
-            SetPillsAch($"🏆  TROPHÉES PS3 {e} / {items.Count}  ·  {Math.Round(pc)} %");
+            SetPillsAch($"🏆 {e} / {items.Count}");
             var icons = new WrapPanel { Margin = new Thickness(0, 2, 0, 0) };
             foreach (var it in items.Where(x => x.Earned == true).OrderByDescending(x => x.Date).Take(10))
             {
@@ -1988,7 +1988,7 @@ public partial class BigPictureWindow : Window
         if (ck != null && string.IsNullOrEmpty(g.Released) && (g.Genres == null || g.Genres.Count == 0) && main.Igdb.HasIgdb && emuInfoTried.Add(g.Name ?? "")) _ = FetchEmuInfoAsync(g);
         var year = (g.Released ?? "").Length >= 4 ? g.Released.Substring(0, 4) : "";
         if (year != "") { var yb = Pill(year); yb.Tag = "year"; pills.Children.Add(yb); }
-        foreach (var gn in g.Genres.Take(3)) { var gb = Pill(Fr.Genre(gn)); gb.Tag = "genre"; pills.Children.Add(gb); }
+        foreach (var gn in g.Genres.Take(2)) { var gb = Pill(Fr.Genre(gn)); gb.Tag = "genre"; pills.Children.Add(gb); }
         var pp = PlayersPill(g); if (pp != null) pills.Children.Add(pp);          // « 1 », « 1-2 », « 1-4 »
         if (ck != null) { try { var rg = main.EmuRegionOf(g); if (rg != null) { var rb = Pill("🌍 " + rg); rb.Tag = "region"; pills.Children.Add(rb); } } catch { } }
         if (g.PlayersMax == 0 && !g.PlayersChecked) _ = FetchPlayersAsync(g, 0);          // jeux d'émulation (pas dans la bibliothèque) : le nombre de joueurs est demandé à IGDB à l'affichage
