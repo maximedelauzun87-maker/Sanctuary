@@ -1883,7 +1883,8 @@ public partial class BigPictureWindow : Window
         if (g.PlayersMax == 1) t = "👤 1";
         else if (g.PlayersMax > 1) t = "👥 1-" + g.PlayersMax;
         else if ((g.ModesBits & (4 | 8 | 16 | 32)) == 0 && (g.ModesBits & 2) != 0) t = "👤 1";
-        if (t == null) return null;          // nombre inconnu : pas de pastille
+        else if ((g.ModesBits & (4 | 8 | 16 | 32)) != 0) t = "👥 1-2";          // multijoueur sans maximum connu : 2 par défaut
+        t ??= g.PlayersChecked ? "👥 ?" : "👥 …";          // toujours une pastille : « ? » si inconnu, « … » pendant la recherche
         var b = Pill(t); b.Tag = "players"; return b;
     }
 
@@ -1900,7 +1901,6 @@ public partial class BigPictureWindow : Window
         var old = pills.Children.OfType<Border>().FirstOrDefault(x => (x.Tag as string) == "players");
         if (old != null) pills.Children.Remove(old);
         var np = PlayersPill(g);
-        if (np == null) return;
         int at = 0;
         while (at < pills.Children.Count && pills.Children[at] is Border x && x.Tag is string tg && (tg == "year" || tg == "genre")) at++;
         pills.Children.Insert(at, np);
@@ -1952,7 +1952,7 @@ public partial class BigPictureWindow : Window
             if (Selected != g) return;
             ReplacePlayersPill(g);
         }
-        catch { }
+        catch { g.PlayersChecked = true; try { if (Selected == g) ReplacePlayersPill(g); } catch { } }
     }
 
     readonly HashSet<string> emuInfoTried = new();
@@ -1985,7 +1985,7 @@ public partial class BigPictureWindow : Window
         if (g == null) return;
         pills.Children.Clear();
         string ck = null; try { if (retro) ck = main.EmuConsoleOf(g); } catch { }
-        if (ck != null && string.IsNullOrEmpty(g.Released) && (g.Genres == null || g.Genres.Count == 0) && main.Igdb.HasIgdb && emuInfoTried.Add(g.Name ?? "")) _ = FetchEmuInfoAsync(g);
+        if (string.IsNullOrEmpty(g.Released) && (g.Genres == null || g.Genres.Count == 0) && main.Igdb.HasIgdb && emuInfoTried.Add(g.Name ?? "")) _ = FetchEmuInfoAsync(g);
         var year = (g.Released ?? "").Length >= 4 ? g.Released.Substring(0, 4) : "";
         if (year != "") { var yb = Pill(year); yb.Tag = "year"; pills.Children.Add(yb); }
         foreach (var gn in g.Genres.Take(2)) { var gb = Pill(Fr.Genre(gn)); gb.Tag = "genre"; pills.Children.Add(gb); }

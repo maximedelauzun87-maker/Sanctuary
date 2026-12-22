@@ -21,6 +21,7 @@ public class BigSheet : Grid
     readonly TextBlock info = new() { FontSize = 15, Foreground = new SolidColorBrush(Color.FromRgb(200, 205, 222)), TextWrapping = TextWrapping.Wrap, LineHeight = 24 };
     readonly TextBlock desc = new() { FontSize = 16, Foreground = new SolidColorBrush(Color.FromRgb(225, 228, 238)), TextWrapping = TextWrapping.Wrap, LineHeight = 25, Text = "Chargement de la description…" };
     readonly StackPanel achBox = new();
+    Border achCardEl;
     readonly WrapPanel mediaBox = new();
     readonly List<Action> launchers = new();
     List<IgdbClient.MediaItem> media = new();
@@ -93,7 +94,7 @@ public class BigSheet : Grid
 
         BuildGuides();
         body.Children.Add(Card("À PROPOS DE CE JEU", desc));
-        body.Children.Add(Card("MES SUCCÈS ET TROPHÉES", achBox));
+        achCardEl = Card("MES SUCCÈS ET TROPHÉES", achBox); body.Children.Add(achCardEl);
         body.Children.Add(Card("DURÉE POUR FINIR LE JEU", ttbBox));
         body.Children.Add(Card("SOLUCE ET GUIDES", guidesBox));
         body.Children.Add(Card("CAPTURES ET VIDÉOS", mediaBox));
@@ -663,6 +664,8 @@ public class BigSheet : Grid
         try
         {
             if (await LoadPs3Card()) return;
+            bool notRec = false; try { if (main.EmuEntryOf(game) != null) notRec = await main.RaVersionNotRecognizedAsync(game); } catch { }
+            if (notRec) { if (achCardEl != null) achCardEl.Visibility = Visibility.Collapsed; return; }          // version (région) non reconnue par RetroAchievements : pas de carte de succès
             if (await LoadEmuCard()) return;
             var n = MainWindow.NormName(game.Name);
             var a = main.AchGamesFor(game).Where(x => x.Total > 0).FirstOrDefault();          // même rapprochement que la fiche du bureau (et non plus le nom exact seulement)

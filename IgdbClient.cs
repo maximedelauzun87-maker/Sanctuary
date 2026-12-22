@@ -477,7 +477,13 @@ public class IgdbClient
         lock (infoByName) if (infoByName.TryGetValue(key, out var c)) return c;
         (string, List<string>, double?, int, int)? res = null;
         var js = await Q("games", $"search \"{name.Replace("\"", " ")}\"; fields id,name,first_release_date,total_rating,genres.name,game_modes,multiplayer_modes.offlinemax,multiplayer_modes.offlinecoopmax,multiplayer_modes.onlinemax,multiplayer_modes.onlinecoopmax; where version_parent = null; limit 10;");
-        var x = (js as JsonArray)?.FirstOrDefault(h => Norm(S(h?["name"])) == key);
+        var arr0 = js as JsonArray;
+        var x = arr0?.FirstOrDefault(h => Norm(S(h?["name"])) == key);
+        if (x == null && key.Length >= 6)          // pas de nom identique : un seul jeu dont le nom commence par le même texte (sous-titre, édition…)
+        {
+            var near = arr0?.Where(h => { var nk = Norm(S(h?["name"])); return nk.StartsWith(key) || key.StartsWith(nk) && nk.Length >= 6; }).ToList();
+            if (near != null && near.Count == 1) x = near[0];
+        }
         if (x != null)
         {
             string rel = null;
