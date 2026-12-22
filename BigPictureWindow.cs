@@ -1895,6 +1895,59 @@ public partial class BigPictureWindow : Window
 
     System.Windows.Threading.DispatcherTimer selTimer; long lastSelAt;
 
+    /// <summary>Pastille « nombre de joueurs » d'après les données IGDB déjà connues ; null s'il n'y en a pas.</summary>
+    Border PlayersPill(Game g)
+    {
+        string t = null;
+        if (g.PlayersMax == 1) t = "👤 1 joueur";
+        else if (g.PlayersMax > 1) t = "👥 1–" + g.PlayersMax + " joueurs";
+        else if ((g.ModesBits & (4 | 8 | 16 | 32)) != 0) t = "👥 Multijoueur";
+        else if ((g.ModesBits & 2) != 0) t = "👤 1 joueur";
+        t ??= g.PlayersChecked ? "👥 ? joueurs" : "👥 …";          // inconnu : « ? » ; en cours de recherche : « … »
+        var b = Pill(t); b.Tag = "players"; return b;
+    }
+
+    static readonly Dictionary<int, string> ttbPills = new();
+
+    async Task AddDurationPillAsync(Game g)
+    {
+        try
+        {
+            string txt;
+            lock (ttbPills) ttbPills.TryGetValue(g.Id, out txt);
+            if (txt == null)
+            {
+                (int Fast, int Normal, int Full)? r = null;
+                try { if (main.Igdb.HasIgdb) r = await main.Igdb.TimeToBeatAsync(g.Id); } catch { }
+                if (r != null && r.Value.Fast > 1440000) r = null;
+                if (r == null) { try { r = await HltbClient.LookupAsync(g.Name); } catch { } }
+                int sec = r == null ? 0 : (r.Value.Normal > 0 ? r.Value.Normal : r.Value.Fast > 0 ? r.Value.Fast : r.Value.Full);
+                txt = sec <= 0 ? "" : sec < 3600 ? "🏁 " + Math.Max(1, sec / 60) + " min" : "🏁 " + (Math.Round(sec / 3600.0 * 2) / 2).ToString("0.#") + " h";
+                lock (ttbPills) ttbPills[g.Id] = txt;
+            }
+            if (txt.Length == 0 || Selected != g || pills.Children.OfType<Border>().Any(x => (x.Tag as string) == "ttb")) return;
+            var b = Pill(txt); b.Tag = "ttb"; pills.Children.Add(b);
+        }
+        catch { }
+    }
+
+    async Task FetchPlayersAsync(Game g, int idx)
+    {
+        try
+        {
+            if (!main.Igdb.HasIgdb) { g.PlayersChecked = true; if (Selected == g) { var o2 = pills.Children.OfType<Border>().FirstOrDefault(x => (x.Tag as string) == "players"); if (o2 != null) { int a2 = pills.Children.IndexOf(o2); pills.Children.Remove(o2); pills.Children.Insert(a2, PlayersPill(g)); } } return; }
+            var res = await main.Igdb.ModesOfAsync(new[] { g.Id });
+            g.PlayersChecked = true; g.ModesChecked = true;
+            if (res.TryGetValue(g.Id, out var md)) { if (md.Bits != 0) g.ModesBits = md.Bits; if (md.Max > 0) g.PlayersMax = md.Max; }
+            if (Selected != g) return;
+            var old = pills.Children.OfType<Border>().FirstOrDefault(x => (x.Tag as string) == "players");
+            int at = old != null ? pills.Children.IndexOf(old) : Math.Min(idx, pills.Children.Count);
+            if (old != null) pills.Children.Remove(old);
+            pills.Children.Insert(Math.Min(at, pills.Children.Count), PlayersPill(g));
+        }
+        catch { }
+    }
+
     void OnSelectedDeferred()
     {
         var g = Selected;
@@ -1904,7 +1957,9 @@ public partial class BigPictureWindow : Window
         var year = (g.Released ?? "").Length >= 4 ? g.Released.Substring(0, 4) : "";
         if (year != "") pills.Children.Add(Pill(year));
         foreach (var gn in g.Genres.Take(3)) pills.Children.Add(Pill(Fr.Genre(gn)));
-        if (g.PlayersMax > 0) pills.Children.Add(Pill(g.PlayersMax == 1 ? "👤 1 joueur" : "👥 1–" + g.PlayersMax + " joueurs"));
+        int playersIdx = pills.Children.Count;
+        pills.Children.Add(PlayersPill(g));          // une pastille pour tous les jeux
+        if (g.PlayersMax == 0 && g.ModesBits == 0 && !g.PlayersChecked) _ = FetchPlayersAsync(g, playersIdx);          // jeux d'émulation (pas dans la bibliothèque) : le nombre de joueurs est demandé à IGDB à l'affichage
         if (g.MyRating > 0) pills.Children.Add(Pill("★ " + g.MyRating + " / 5", Color.FromArgb(0x70, 234, 179, 8), Brushes.White));
         else if (g.Rating.GetValueOrDefault() > 0) pills.Children.Add(Pill($"IGDB {g.Rating * 20:0}", Color.FromArgb(0x70, 234, 179, 8)));
         if (!string.IsNullOrEmpty(g.Status))
@@ -1914,6 +1969,9 @@ public partial class BigPictureWindow : Window
         }
         timePill = null; timeGame = g;
         var ptxt = main.PlayTimeText(g); if (ptxt != null) { timePill = Pill("⏱ " + ptxt); pills.Children.Add(timePill); }
+        try { var ap = main.AchProgress(g); if (ap != null) pills.Children.Add(Pill("🏆 " + ap.Value.Earned + " / " + ap.Value.Total)); } catch { }
+        if (ck != null) { try { var rg = main.EmuRegionOf(g); if (rg != null) pills.Children.Add(Pill("🌍 " + rg)); } catch { } }
+        _ = AddDurationPillAsync(g);          // durée pour finir le jeu (IGDB, puis HowLongToBeat), ajoutée quand elle est connue
         plats.Children.Clear();
         if (ck != null && ConsoleInfo.TryGetValue(ck, out var ci))
         {
