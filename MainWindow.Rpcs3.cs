@@ -398,6 +398,7 @@ public partial class MainWindow
         {
             if (System.IO.Directory.Exists(entry.Path) && !System.IO.File.Exists(System.IO.Path.Combine(entry.Path, "USRDIR", "EBOOT.BIN")) && !System.IO.File.Exists(System.IO.Path.Combine(entry.Path, "PS3_GAME", "USRDIR", "EBOOT.BIN")) && !System.IO.File.Exists(System.IO.Path.Combine(entry.Path, "EBOOT.BIN")))
                 return "Ce dossier n'est pas un jeu lançable (pas de EBOOT.BIN) : " + entry.Path + "\nC'est probablement une mise à jour, un DLC ou des données du jeu. Ajoute plutôt le dossier du jeu complet ou son ISO dans RPCS3 (Fichier > Ajouter des jeux).";
+            PrepareRpcs3Pads(exe);
             var psi = new ProcessStartInfo(exe) { UseShellExecute = false, WorkingDirectory = System.IO.Path.GetDirectoryName(exe) };
             psi.ArgumentList.Add("--no-gui");
             psi.ArgumentList.Add(entry.Path);

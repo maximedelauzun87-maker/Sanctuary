@@ -148,7 +148,7 @@ public partial class MainWindow
             });
             return null;
         }
-        if (def.Exes.Length > 0 && def.Exes[0] == "retroarch.exe") { var exeTune = exe; try { Task.Run(() => RetroTuneAsync(exeTune)).Wait(); } catch { } }          // réglages graphiques / notifications, une fois par version (même si RetroArch est déjà installé)
+        if (def.Exes.Length > 0 && def.Exes[0] == "retroarch.exe") { var exeTune = exe; try { Task.Run(() => RetroTuneAsync(exeTune)).Wait(); } catch { } RetroPads(exe); }          // réglages graphiques / notifications, une fois par version (même si RetroArch est déjà installé)
         if (def.Exes.Length > 0 && def.Exes[0] == "retroarch.exe" && !AnyXPad()) SetStatus("🎮 Aucune manette détectée : allume-la avant de lancer le jeu (RetroArch ne reconnaît pas toujours une manette allumée en cours de partie).");
         if (def.Exes.Length > 0 && def.Exes[0] == "retroarch.exe" && !File.Exists(Path.Combine(Path.GetDirectoryName(exe), "cores", RetroCoreOf(entry.Console) + "_libretro.dll")))
         {
@@ -165,6 +165,7 @@ public partial class MainWindow
         {
             if (entry.Console == "ps1") { PrepareDuckGfx(exe); PrepareEmuPads(exe, "ps1", g.Name + " " + Path.GetFileNameWithoutExtension(entry.Path)); }
             if (entry.Console == "ps2") PrepareEmuPads(exe, "ps2", g.Name + " " + Path.GetFileNameWithoutExtension(entry.Path));
+            if (entry.Console == "wiiu") PrepareCemuPads(exe);
             if (entry.Console == "wii") { PrepareDolphinPads(exe); PrepareDolphinGfx(exe, IsGameCubeFile(entry.Path)); }      // GameCube : les manettes Xbox / XInput branchées sont réglées automatiquement
             var psi = new ProcessStartInfo(exe) { UseShellExecute = false, WorkingDirectory = Path.GetDirectoryName(exe) };
             foreach (var a in def.Args(entry.Path)) psi.ArgumentList.Add(a);

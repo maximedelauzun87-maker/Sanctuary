@@ -100,6 +100,43 @@ public static class PlayersLookup
         return 0;
     }
 
+    static int Num(string w)
+    {
+        w = w.ToLowerInvariant();
+        string[] names = { "", "one", "two", "three", "four", "five", "six", "seven", "eight" };
+        int i = Array.IndexOf(names, w); if (i > 0) return i;
+        return int.TryParse(w, out var n) ? n : 0;
+    }
+
+    /// <summary>Recherche poussée : article Wikipédia du jeu (anglais), dont le texte dit souvent « up to four players », « two-player »…</summary>
+    static async Task<int> WikipediaAsync(string name)
+    {
+        try
+        {
+            var s = JsonNode.Parse(await http.GetStringAsync("https://en.wikipedia.org/w/api.php?action=query&list=search&format=json&srlimit=5&srsearch=" + Uri.EscapeDataString(name + " video game")));
+            var titles = s?["query"]?["search"]?.AsArray().Select(x => x?["title"]?.GetValue<string>()).Where(t => t != null && Clean(t).StartsWith(Clean(name))).Take(2).ToList();
+            if (titles == null || titles.Count == 0) return 0;
+            foreach (var t in titles)
+            {
+                var e = JsonNode.Parse(await http.GetStringAsync("https://en.wikipedia.org/w/api.php?action=query&prop=extracts&explaintext=1&format=json&redirects=1&titles=" + Uri.EscapeDataString(t)));
+                string text = null;
+                foreach (var kv in e?["query"]?["pages"]?.AsObject() ?? new JsonObject()) text = kv.Value?["extract"]?.GetValue<string>();
+                if (string.IsNullOrEmpty(text) || !text.Contains("video game", StringComparison.OrdinalIgnoreCase)) continue;
+                if (text.Length > 30000) text = text.Substring(0, 30000);
+                const string w = @"(one|two|three|four|five|six|seven|eight|[1-8])";
+                int best = 0;
+                foreach (Match m in Regex.Matches(text, @"\b(?:up to |as many as |maximum of |max of )" + w + @"\s+(?:local |simultaneous |human |online |offline )?players", RegexOptions.IgnoreCase)) best = Math.Max(best, Num(m.Groups[1].Value));
+                foreach (Match m in Regex.Matches(text, @"\b" + w + @"\s*(?:to|-|–)\s*" + w + @"[\s-]+players?", RegexOptions.IgnoreCase)) best = Math.Max(best, Num(m.Groups[2].Value));
+                foreach (Match m in Regex.Matches(text, @"\b" + w + @"[\s-]+player\b", RegexOptions.IgnoreCase)) { int k = Num(m.Groups[1].Value); if (k > 1) best = Math.Max(best, k); }
+                foreach (Match m in Regex.Matches(text, @"\b" + w + @"\s+players\b", RegexOptions.IgnoreCase)) { int k = Num(m.Groups[1].Value); if (k > 1) best = Math.Max(best, k); }
+                if (best > 1 && best <= 8) return best;
+                if (best == 0 && Regex.IsMatch(text, @"single[- ]player", RegexOptions.IgnoreCase) && !Regex.IsMatch(text, @"multi[- ]?player|co-?op|two-player|versus|split[- ]screen", RegexOptions.IgnoreCase)) return 1;
+            }
+        }
+        catch { }
+        return 0;
+    }
+
     /// <summary>Nombre maximum de joueurs (0 = inconnu). console : clé d'émulateur ou null ; romPath : fichier du jeu émulé ou null.</summary>
     public static async Task<int> MaxAsync(string name, string console, string romPath)
     {
@@ -118,6 +155,7 @@ public static class PlayersLookup
                 }
             }
             if (n == 0) n = await WikidataAsync(name);
+            if (n == 0) n = await WikipediaAsync(name);
             lock (gate) { if (n > 0) { cache[key] = n; SaveCache(); } else missed.Add(key); }
             return n;
         }

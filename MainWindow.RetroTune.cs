@@ -38,6 +38,26 @@ public partial class MainWindow
         catch { return ("", 8); }
     }
 
+    /// <summary>RetroArch : jusqu'à 4 manettes XInput, la 1re sur le joueur 1, etc. (une fois par PC ; une manette allumée plus tard est prise en compte toute seule).</summary>
+    void RetroPads(string exe)
+    {
+        try
+        {
+            var dir = Path.GetDirectoryName(exe);
+            var marker = Path.Combine(dir, "sanctuary_pads4.txt");
+            if (File.Exists(marker)) return;
+            if (Process.GetProcessesByName("retroarch").Length > 0) return;          // RetroArch ouvert : il réécrirait son fichier
+            var rcfg = Path.Combine(dir, "retroarch.cfg");
+            if (!File.Exists(rcfg)) return;
+            SetCfgLine(rcfg, "input_autodetect_enable", "true");
+            SetCfgLine(rcfg, "input_max_users", "4");
+            for (int p = 1; p <= 4; p++) SetCfgLine(rcfg, "input_player" + p + "_joypad_index", (p - 1).ToString());
+            File.WriteAllText(marker, DateTime.Now.ToString("s"));
+            LogAdd("RetroArch : 4 manettes réglées (joueurs 1 à 4).");
+        }
+        catch { }
+    }
+
     async Task RetroTuneAsync(string exe)
     {
         try
