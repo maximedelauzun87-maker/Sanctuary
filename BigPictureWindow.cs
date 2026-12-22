@@ -84,6 +84,7 @@ public partial class BigPictureWindow : Window
         ["ps1"] = ("PlayStation", "PlayStation_(console)"),
         ["ps2"] = ("PlayStation 2", "PlayStation_2"),
         ["ps3"] = ("PlayStation 3", "PlayStation_3"),
+        ["psp"] = ("PSP", "PlayStation_Portable"),
         ["wii"] = ("Wii", "Wii"),
         ["wiiu"] = ("Wii U", "Wii_U"),
         ["gc"] = ("GameCube", "GameCube"),
@@ -114,16 +115,41 @@ public partial class BigPictureWindow : Window
             {
                 var data = await Task.Run(async () =>
                 {
-                    var json = await consoleHttp.GetStringAsync("https://en.wikipedia.org/api/rest_v1/page/summary/" + ConsoleInfo[key].Wiki);
-                    var node = System.Text.Json.Nodes.JsonNode.Parse(json);
-                    var url = node?["thumbnail"]?["source"]?.GetValue<string>() ?? node?["originalimage"]?["source"]?.GetValue<string>();
-                    return url == null ? null : await consoleHttp.GetByteArrayAsync(url);
+                    var wiki = ConsoleInfo[key].Wiki;
+                    // plusieurs chemins : résumé de la page (vignette, puis image d'origine), puis l'image principale de la page ; la première qui répond gagne
+                    var urls = new List<string>();
+                    try
+                    {
+                        var json = await consoleHttp.GetStringAsync("https://en.wikipedia.org/api/rest_v1/page/summary/" + wiki);
+                        var node = System.Text.Json.Nodes.JsonNode.Parse(json);
+                        var u1 = node?["thumbnail"]?["source"]?.GetValue<string>(); if (u1 != null) urls.Add(u1);
+                        var u2 = node?["originalimage"]?["source"]?.GetValue<string>(); if (u2 != null) urls.Add(u2);
+                    }
+                    catch { }
+                    try
+                    {
+                        var json = await consoleHttp.GetStringAsync("https://en.wikipedia.org/w/api.php?action=query&prop=pageimages&format=json&redirects=1&pithumbsize=600&titles=" + wiki);
+                        var pages = System.Text.Json.Nodes.JsonNode.Parse(json)?["query"]?["pages"] as System.Text.Json.Nodes.JsonObject;
+                        if (pages != null) foreach (var kv in pages) { var u3 = kv.Value?["thumbnail"]?["source"]?.GetValue<string>(); if (u3 != null) urls.Add(u3); }
+                    }
+                    catch { }
+                    foreach (var url in urls)
+                    {
+                        try
+                        {
+                            var bytes = await consoleHttp.GetByteArrayAsync(url);
+                            if (bytes.Length > 1000) { try { using var ms = new System.IO.MemoryStream(bytes); var test = new BitmapImage(); test.BeginInit(); test.CacheOption = BitmapCacheOption.OnLoad; test.StreamSource = ms; test.EndInit(); return bytes; } catch { } }          // l'image doit être lisible (pas un SVG ni un format inconnu)
+                        }
+                        catch { }
+                    }
+                    return null;
                 });
-                if (data == null) return;
+                if (data == null) { try { main.LogAdd("Photo de console « " + key + " » introuvable sur Wikipédia (le nom seul s'affiche)"); } catch { } return; }
                 System.IO.File.WriteAllBytes(file, data);
             }
             var bi = new BitmapImage();
-            bi.BeginInit(); bi.CacheOption = BitmapCacheOption.OnLoad; bi.UriSource = new Uri(file); bi.DecodePixelHeight = 260; bi.EndInit(); bi.Freeze();
+            try { bi.BeginInit(); bi.CacheOption = BitmapCacheOption.OnLoad; bi.UriSource = new Uri(file); bi.DecodePixelHeight = 260; bi.EndInit(); bi.Freeze(); }
+            catch { try { System.IO.File.Delete(file); } catch { } return; }          // fichier abîmé : supprimé, il sera retéléchargé au prochain affichage
             consoleImgs[key] = bi;
             target.Source = bi;
         }
@@ -1874,9 +1900,11 @@ public partial class BigPictureWindow : Window
         var g = Selected;
         if (g == null) return;
         pills.Children.Clear();
+        string ck = null; try { if (retro) ck = main.EmuConsoleOf(g); } catch { }
         var year = (g.Released ?? "").Length >= 4 ? g.Released.Substring(0, 4) : "";
         if (year != "") pills.Children.Add(Pill(year));
         foreach (var gn in g.Genres.Take(3)) pills.Children.Add(Pill(Fr.Genre(gn)));
+        if (g.PlayersMax > 0) pills.Children.Add(Pill(g.PlayersMax == 1 ? "👤 1 joueur" : "👥 1–" + g.PlayersMax + " joueurs"));
         if (g.MyRating > 0) pills.Children.Add(Pill("★ " + g.MyRating + " / 5", Color.FromArgb(0x70, 234, 179, 8), Brushes.White));
         else if (g.Rating.GetValueOrDefault() > 0) pills.Children.Add(Pill($"IGDB {g.Rating * 20:0}", Color.FromArgb(0x70, 234, 179, 8)));
         if (!string.IsNullOrEmpty(g.Status))
@@ -1887,7 +1915,6 @@ public partial class BigPictureWindow : Window
         timePill = null; timeGame = g;
         var ptxt = main.PlayTimeText(g); if (ptxt != null) { timePill = Pill("⏱ " + ptxt); pills.Children.Add(timePill); }
         plats.Children.Clear();
-        string ck = null; try { if (retro) ck = main.EmuConsoleOf(g); } catch { }
         if (ck != null && ConsoleInfo.TryGetValue(ck, out var ci))
         {
             // espace émulation : la photo de la console (PS1 / PS2 / PS3 / Wii) et son nom tiennent lieu de plateforme
