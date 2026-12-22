@@ -114,6 +114,7 @@ public partial class MainWindow
         copies.AddRange(bibGames.Concat(colGames).Concat(decGames).Concat(calGames).Where(x => x.Id == g.Id));
         foreach (var x in copies.Distinct()) { x.Cover = null; x.Landscape = null; x.CoverChecked = false; }
         StartCover(g, CancellationToken.None);
+        try { bigWin?.CoverChanged(g.Id); } catch { }
         SetStatus("🔄 « " + g.Name + " » : jaquette et infos relues.");
     }
 

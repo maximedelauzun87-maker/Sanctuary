@@ -368,6 +368,7 @@ public partial class MainWindow : Window
             foreach (var c in colStore.Collections) copies.AddRange(c.Games.Where(x => x.Id == g.Id));
             copies.AddRange(bibGames.Concat(colGames).Concat(decGames).Concat(calGames).Where(x => x.Id == g.Id));
             foreach (var x in copies.Distinct()) { x.Cover = null; x.Landscape = null; x.CoverChecked = false; if (m != null) MetaOverrides.Apply(x); }
+            try { bigWin?.CoverChanged(g.Id); } catch { }          // le Big Picture change lui aussi de jaquette
         }
         RefreshLibrary();
         SetStatus(m == null

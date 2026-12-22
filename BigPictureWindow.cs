@@ -1915,6 +1915,25 @@ public partial class BigPictureWindow : Window
         g.PropertyChanged += watchHandler;
     }
 
+    /// <summary>La jaquette d'un jeu vient de changer sur le bureau : les cartes du Big Picture déjà affichées repartent de zéro et reprennent la nouvelle image.</summary>
+    internal void CoverChanged(int id)
+    {
+        try
+        {
+            var seen = new HashSet<Game>();
+            foreach (var x in current.ToList())
+            {
+                if (x == null || x.Id != id || !seen.Add(x)) continue;
+                x.Cover = null; x.Landscape = null; x.CoverChecked = false;
+                MetaOverrides.Apply(x);
+                main.StartCoverFor(x, CancellationToken.None);
+            }
+            var sel = Selected;
+            if (sel != null && sel.Id == id) ApplyArt(sel);
+        }
+        catch { }
+    }
+
     void ApplyArt(Game g)
     {
         SetBackground((ImageSource)g.Landscape ?? g.Cover);
