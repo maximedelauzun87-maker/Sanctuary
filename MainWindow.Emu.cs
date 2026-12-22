@@ -163,7 +163,8 @@ public partial class MainWindow
         }
         try
         {
-            if (entry.Console == "ps1") PrepareDuckGfx(exe);
+            if (entry.Console == "ps1") { PrepareDuckGfx(exe); PrepareEmuPads(exe, "ps1"); }
+            if (entry.Console == "ps2") PrepareEmuPads(exe, "ps2");
             if (entry.Console == "wii") { PrepareDolphinPads(exe); PrepareDolphinGfx(exe, IsGameCubeFile(entry.Path)); }      // GameCube : les manettes Xbox / XInput branchées sont réglées automatiquement
             var psi = new ProcessStartInfo(exe) { UseShellExecute = false, WorkingDirectory = Path.GetDirectoryName(exe) };
             foreach (var a in def.Args(entry.Path)) psi.ArgumentList.Add(a);
