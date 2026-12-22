@@ -265,7 +265,22 @@ public partial class MainWindow
 
     /// <summary>Console d'un jeu d'émulation détecté : ps1, ps2, psp, snes, wii, gc (GameCube) ou ps3 (RPCS3) ; null sinon.</summary>
     Game lastEmuGame; DateTime lastEmuGameAt;
+    readonly Dictionary<string, string> emuConsoleMemo = new(); long emuConsoleAt;
+
     internal string EmuConsoleOf(Game g)
+    {
+        if (g == null) return null;
+        lock (emuConsoleMemo)
+        {
+            long now = Environment.TickCount64;
+            if (now - emuConsoleAt > 5000) { emuConsoleMemo.Clear(); emuConsoleAt = now; }          // résultat gardé 5 s : la page Statistiques le demande pour chaque jeu
+            var key = g.Id + "|" + g.Name;
+            if (emuConsoleMemo.TryGetValue(key, out var hit)) return hit;
+            var r = EmuConsoleOfCore(g); emuConsoleMemo[key] = r; return r;
+        }
+    }
+
+    string EmuConsoleOfCore(Game g)
     {
         var e = EmuEntryOf(g); if (e != null) return e.Console == "wii" && IsGameCubeFile(e.Path) ? "gc" : e.Console;      // Dolphin : les jeux GameCube ont leur propre console
         if (Ps3EntryOf(g) != null) return "ps3";

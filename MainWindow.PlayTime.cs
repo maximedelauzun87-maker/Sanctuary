@@ -158,12 +158,24 @@ public partial class MainWindow
     }
 
     /// <summary>Temps de jeu lu sur ton profil Exophase (toutes plateformes), 0 si absent.</summary>
+    Dictionary<string, double> exoMinMap; int exoMinSig; long exoMinAt; readonly object exoMinLock = new();
+
     double ExoMinutes(Game g)
     {
         try
         {
-            var ln = AchLoose(g.Name);
-            return (achStore?.Exo ?? new()).Where(a => a.Minutes > 0 && AchLoose(a.Name) == ln).Select(a => a.Minutes).DefaultIfEmpty(0).Max();
+            var list = achStore?.Exo; if (list == null) return 0;
+            lock (exoMinLock)
+            {
+                int sig = list.Count ^ System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(list); long now = Environment.TickCount64;
+                if (exoMinMap == null || sig != exoMinSig || now - exoMinAt > 5000)          // table nom → minutes refaite au plus toutes les 5 s (avant : toute la liste relue pour chaque jeu, très lent sur la page Statistiques)
+                {
+                    var map = new Dictionary<string, double>();
+                    foreach (var a in list.ToList()) { if (!(a.Minutes > 0)) continue; var k = AchLoose(a.Name); if (!map.TryGetValue(k, out var old) || a.Minutes > old) map[k] = a.Minutes; }
+                    exoMinMap = map; exoMinSig = sig; exoMinAt = now;
+                }
+                return exoMinMap.TryGetValue(AchLoose(g.Name), out var v) ? v : 0;
+            }
         }
         catch { return 0; }
     }
