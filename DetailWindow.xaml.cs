@@ -1052,7 +1052,7 @@ public partial class DetailWindow : Window
         {
             // jeu RPCS3 : trophées de RPCS3 uniquement (Exophase ne gère pas RPCS3) : trophées lus directement dans le dossier de RPCS3 (toujours à jour)
             if (main.Cfg.Ps3TrophyLinks != null && main.Cfg.Ps3TrophyLinks.TryGetValue(Rpcs3Client.NameKey(main.Ps3TrophyName(game)), out var lk) && lk == "none")
-            { AchTitle.Text = "🏆 Trophées PS3 (RPCS3)"; AchBar.Visibility = Visibility.Collapsed; AchSub.Text = "Aucun trophée (choix manuel)."; AchBox.Visibility = Visibility.Visible; AchListBox.Visibility = Visibility.Collapsed; return; }
+            { AchTitle.Text = "🏆 Trophées PS3 (RPCS3)"; AchBar.Visibility = Visibility.Collapsed; AchBox.Visibility = Visibility.Collapsed; return; }
             AchListBox.Visibility = Visibility.Visible;
             AchTitle.Text = "🏆 Trophées PS3 (RPCS3)";
             AchBar.Visibility = Visibility.Collapsed;
@@ -1078,12 +1078,7 @@ public partial class DetailWindow : Window
         }
         if (hits.Count == 0)
         {
-            AchTitle.Text = "🏆 Succès : aucune donnée pour ce jeu";
-            AchBar.Visibility = Visibility.Collapsed;
-            AchSub.Text = !all.Any()
-                ? "Importez vos jeux dans la page Succès (« Actualiser Exophase ») pour voir ici votre progression."
-                : "Ce jeu n'est pas dans votre liste Exophase (ou son nom diffère). Actualisez Exophase dans la page Succès.";
-            AchBox.Visibility = Visibility.Visible;
+            AchBox.Visibility = Visibility.Collapsed;          // pas de succès connus : rien à afficher (comme dans le Big Picture)
             return;
         }
         try { main.LogAdd($"Fiche « {game.Name} » : succès liés → " + string.Join(" | ", hits.Select(h => $"« {h.Name} » ({h.Source}, {h.Earned}/{h.Total})"))); } catch { }

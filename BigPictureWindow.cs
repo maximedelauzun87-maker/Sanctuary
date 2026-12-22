@@ -1870,12 +1870,30 @@ public partial class BigPictureWindow : Window
     Border PlayersPill(Game g)
     {
         string t = null;
-        if (g.PlayersMax == 1) t = "👤 1 joueur";
-        else if (g.PlayersMax > 1) t = "👥 1–" + g.PlayersMax + " joueurs";
-        else if ((g.ModesBits & (4 | 8 | 16 | 32)) != 0) t = "👥 Multijoueur";
-        else if ((g.ModesBits & 2) != 0) t = "👤 1 joueur";
-        t ??= g.PlayersChecked ? "👥 ? joueurs" : "👥 …";          // inconnu : « ? » ; en cours de recherche : « … »
+        if (g.PlayersMax == 1) t = "👤 1";
+        else if (g.PlayersMax > 1) t = "👥 1-" + g.PlayersMax;
+        else if ((g.ModesBits & (4 | 8 | 16 | 32)) == 0 && (g.ModesBits & 2) != 0) t = "👤 1";
+        if (t == null) return null;          // nombre inconnu : pas de pastille
         var b = Pill(t); b.Tag = "players"; return b;
+    }
+
+    /// <summary>Position juste après les pastilles d'information (année, genres, joueurs, région).</summary>
+    int InfoEnd()
+    {
+        int i = 0;
+        while (i < pills.Children.Count && pills.Children[i] is Border x && x.Tag is string tg && (tg == "year" || tg == "genre" || tg == "players" || tg == "region")) i++;
+        return i;
+    }
+
+    void ReplacePlayersPill(Game g)
+    {
+        var old = pills.Children.OfType<Border>().FirstOrDefault(x => (x.Tag as string) == "players");
+        if (old != null) pills.Children.Remove(old);
+        var np = PlayersPill(g);
+        if (np == null) return;
+        int at = 0;
+        while (at < pills.Children.Count && pills.Children[at] is Border x && x.Tag is string tg && (tg == "year" || tg == "genre")) at++;
+        pills.Children.Insert(at, np);
     }
 
     static readonly Dictionary<int, string> ttbPills = new();
@@ -1897,7 +1915,7 @@ public partial class BigPictureWindow : Window
                 lock (ttbPills) ttbPills[g.Id] = txt;
             }
             if (txt.Length == 0 || Selected != g || pills.Children.OfType<Border>().Any(x => (x.Tag as string) == "ttb")) return;
-            var b = Pill(txt); b.Tag = "ttb"; pills.Children.Add(b);
+            var b = Pill(txt); b.Tag = "ttb"; pills.Children.Insert(Math.Min(InfoEnd(), pills.Children.Count), b);
         }
         catch { }
     }
@@ -1906,15 +1924,22 @@ public partial class BigPictureWindow : Window
     {
         try
         {
-            if (!main.Igdb.HasIgdb) { g.PlayersChecked = true; if (Selected == g) { var o2 = pills.Children.OfType<Border>().FirstOrDefault(x => (x.Tag as string) == "players"); if (o2 != null) { int a2 = pills.Children.IndexOf(o2); pills.Children.Remove(o2); pills.Children.Insert(a2, PlayersPill(g)); } } return; }
-            var res = await main.Igdb.ModesOfAsync(new[] { g.Id });
-            g.PlayersChecked = true; g.ModesChecked = true;
-            if (res.TryGetValue(g.Id, out var md)) { if (md.Bits != 0) g.ModesBits = md.Bits; if (md.Max > 0) g.PlayersMax = md.Max; }
+            if (main.Igdb.HasIgdb && g.PlayersMax == 0 && !g.ModesChecked)
+            {
+                var res = await main.Igdb.ModesOfAsync(new[] { g.Id });
+                g.ModesChecked = true;
+                if (res.TryGetValue(g.Id, out var md)) { if (md.Bits != 0) g.ModesBits = md.Bits; if (md.Max > 0) g.PlayersMax = md.Max; }
+            }
+            if (g.PlayersMax == 0)          // IGDB n'a pas de nombre : Wikidata, puis la base libretro pour les jeux d'émulateur
+            {
+                string ck2 = null, rom = null;
+                try { if (retro) ck2 = main.EmuConsoleOf(g); rom = main.EmuEntryOf(g)?.Path; } catch { }
+                int n = await PlayersLookup.MaxAsync(g.Name, ck2, rom);
+                if (n > 0) g.PlayersMax = n;
+            }
+            g.PlayersChecked = true;
             if (Selected != g) return;
-            var old = pills.Children.OfType<Border>().FirstOrDefault(x => (x.Tag as string) == "players");
-            int at = old != null ? pills.Children.IndexOf(old) : Math.Min(idx, pills.Children.Count);
-            if (old != null) pills.Children.Remove(old);
-            pills.Children.Insert(Math.Min(at, pills.Children.Count), PlayersPill(g));
+            ReplacePlayersPill(g);
         }
         catch { }
     }
@@ -1926,11 +1951,11 @@ public partial class BigPictureWindow : Window
         pills.Children.Clear();
         string ck = null; try { if (retro) ck = main.EmuConsoleOf(g); } catch { }
         var year = (g.Released ?? "").Length >= 4 ? g.Released.Substring(0, 4) : "";
-        if (year != "") pills.Children.Add(Pill(year));
-        foreach (var gn in g.Genres.Take(3)) pills.Children.Add(Pill(Fr.Genre(gn)));
-        int playersIdx = pills.Children.Count;
-        pills.Children.Add(PlayersPill(g));          // une pastille pour tous les jeux
-        if (g.PlayersMax == 0 && g.ModesBits == 0 && !g.PlayersChecked) _ = FetchPlayersAsync(g, playersIdx);          // jeux d'émulation (pas dans la bibliothèque) : le nombre de joueurs est demandé à IGDB à l'affichage
+        if (year != "") { var yb = Pill(year); yb.Tag = "year"; pills.Children.Add(yb); }
+        foreach (var gn in g.Genres.Take(3)) { var gb = Pill(Fr.Genre(gn)); gb.Tag = "genre"; pills.Children.Add(gb); }
+        var pp = PlayersPill(g); if (pp != null) pills.Children.Add(pp);          // « 1 », « 1-2 », « 1-4 »
+        if (ck != null) { try { var rg = main.EmuRegionOf(g); if (rg != null) { var rb = Pill("🌍 " + rg); rb.Tag = "region"; pills.Children.Add(rb); } } catch { } }
+        if (g.PlayersMax == 0 && !g.PlayersChecked) _ = FetchPlayersAsync(g, 0);          // jeux d'émulation (pas dans la bibliothèque) : le nombre de joueurs est demandé à IGDB à l'affichage
         if (g.MyRating > 0) pills.Children.Add(Pill("★ " + g.MyRating + " / 5", Color.FromArgb(0x70, 234, 179, 8), Brushes.White));
         else if (g.Rating.GetValueOrDefault() > 0) pills.Children.Add(Pill($"IGDB {g.Rating * 20:0}", Color.FromArgb(0x70, 234, 179, 8)));
         if (!string.IsNullOrEmpty(g.Status))
@@ -1940,7 +1965,6 @@ public partial class BigPictureWindow : Window
         }
         timePill = null; timeGame = g;
         var ptxt = main.PlayTimeText(g); if (ptxt != null) { timePill = Pill("⏱ " + ptxt); pills.Children.Add(timePill); }
-        if (ck != null) { try { var rg = main.EmuRegionOf(g); if (rg != null) pills.Children.Add(Pill("🌍 " + rg)); } catch { } }
         _ = AddDurationPillAsync(g);          // durée pour finir le jeu (IGDB, puis HowLongToBeat), ajoutée quand elle est connue
         plats.Children.Clear();
         if (ck != null && ConsoleInfo.TryGetValue(ck, out var ci))
