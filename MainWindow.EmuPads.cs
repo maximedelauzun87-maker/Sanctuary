@@ -7,6 +7,28 @@ namespace RAWGame;
 public partial class MainWindow
 {
     /// <summary>Avant de lancer DuckStation (ps1) ou PCSX2 (ps2) : les manettes Xbox / XInput branchées (dont une DualShock 4 vue par DS4Windows comme une Xbox 360) deviennent les manettes 1 et 2 de l'émulateur. Un port déjà réglé à la main (SDL, DInput, ou XInput que Sanctuary n'a pas écrit) n'est JAMAIS touché ; le fichier d'origine est sauvegardé une fois (.sanctuary.bak).</summary>
+    /// <summary>Point d'entrée unique des manettes avant le lancement d'un jeu émulé. Toute nouvelle plateforme doit y avoir son réglage : les plateformes RetroArch sont déjà couvertes (RetroPads, 4 manettes) ; pour un autre émulateur, ajouter une ligne ici. Sinon le Journal le signale.</summary>
+    void PreparePadsFor(EmuDef def, EmuEntry entry, string exe, Game g)
+    {
+        try
+        {
+            string title = g.Name + " " + Path.GetFileNameWithoutExtension(entry.Path);
+            switch (entry.Console)
+            {
+                case "ps1": PrepareEmuPads(exe, "ps1", title); break;          // DuckStation
+                case "ps2": PrepareEmuPads(exe, "ps2", title); break;          // PCSX2
+                case "wii": PrepareDolphinPads(exe); break;          // Dolphin
+                case "wiiu": PrepareCemuPads(exe); break;          // Cemu
+                case "psp": break;          // PPSSPP : XInput reconnu d'office
+                default:
+                    if (def.Exes.Length > 0 && def.Exes[0] == "retroarch.exe") break;          // RetroArch : RetroPads (au lancement, plus haut)
+                    LogAdd("Manettes : aucun réglage automatique prévu pour « " + def.Label + " » (à ajouter dans PreparePadsFor).");
+                    break;
+            }
+        }
+        catch { }
+    }
+
     void PrepareEmuPads(string exe, string console, string title = "")
     {
         try
