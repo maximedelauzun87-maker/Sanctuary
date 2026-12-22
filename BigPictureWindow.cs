@@ -1776,6 +1776,8 @@ public partial class BigPictureWindow : Window
                 await Task.Delay(450);          // on attend que la sélection se stabilise (défilement dans la liste)
                 if (v != sideVer) return;
                 var ra = main.RaEmuGame(g); if (ra == null) return;
+                bool notRec = false; try { notRec = await main.RaVersionNotRecognizedAsync(g); } catch { }
+                if (notRec || v != sideVer) return;          // version (région) non reconnue par RetroAchievements : pas de succès affichés
                 items = await main.LoadAchItemsAsync(ra);
                 if (items == null || items.Count == 0) return;
                 emuAchSeen[g.Id] = (items, Environment.TickCount64);
@@ -1938,8 +1940,33 @@ public partial class BigPictureWindow : Window
                 if (n > 0) g.PlayersMax = n;
             }
             g.PlayersChecked = true;
+            try { main.LogAdd($"Joueurs « {g.Name} » : max {g.PlayersMax}, modes {g.ModesBits}"); } catch { }
             if (Selected != g) return;
             ReplacePlayersPill(g);
+        }
+        catch { }
+    }
+
+    readonly HashSet<string> emuInfoTried = new();
+
+    /// <summary>Jeu d'émulateur sans date ni genre : IGDB est interrogé par le nom, puis la ligne de pastilles est refaite.</summary>
+    async Task FetchEmuInfoAsync(Game g)
+    {
+        try
+        {
+            var r = await main.Igdb.InfoByNameAsync(g.Name);
+            if (r != null)
+            {
+                var v = r.Value;
+                if (string.IsNullOrEmpty(g.Released) && v.Released != null) g.Released = v.Released;
+                if ((g.Genres == null || g.Genres.Count == 0) && v.Genres.Count > 0) g.Genres = v.Genres;
+                if (g.Rating.GetValueOrDefault() <= 0 && v.Rating != null) g.Rating = v.Rating;
+                if (v.Bits != 0) g.ModesBits = v.Bits;
+                if (v.Max > 0) g.PlayersMax = v.Max;
+                g.ModesChecked = true;
+            }
+            try { main.LogAdd($"Infos « {g.Name} » : " + (r == null ? "introuvable chez IGDB" : $"{r.Value.Released}, {string.Join("/", r.Value.Genres)}, joueurs {r.Value.Max}")); } catch { }
+            if (Selected == g) OnSelectedDeferred();
         }
         catch { }
     }
@@ -1950,6 +1977,7 @@ public partial class BigPictureWindow : Window
         if (g == null) return;
         pills.Children.Clear();
         string ck = null; try { if (retro) ck = main.EmuConsoleOf(g); } catch { }
+        if (ck != null && string.IsNullOrEmpty(g.Released) && (g.Genres == null || g.Genres.Count == 0) && main.Igdb.HasIgdb && emuInfoTried.Add(g.Name ?? "")) _ = FetchEmuInfoAsync(g);
         var year = (g.Released ?? "").Length >= 4 ? g.Released.Substring(0, 4) : "";
         if (year != "") { var yb = Pill(year); yb.Tag = "year"; pills.Children.Add(yb); }
         foreach (var gn in g.Genres.Take(3)) { var gb = Pill(Fr.Genre(gn)); gb.Tag = "genre"; pills.Children.Add(gb); }

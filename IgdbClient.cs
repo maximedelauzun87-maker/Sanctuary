@@ -466,6 +466,35 @@ public class IgdbClient
         return map;
     }
 
+    static readonly Dictionary<string, (string Released, List<string> Genres, double? Rating, int Bits, int Max)?> infoByName = new();
+
+    /// <summary>Informations de base d'un jeu retrouvé par son nom seul (jeux d'émulateur qui ne sont pas dans la bibliothèque) : date, genres, note, modes et nombre de joueurs. Null si IGDB ne le trouve pas avec ce nom exact.</summary>
+    public async Task<(string Released, List<string> Genres, double? Rating, int Bits, int Max)?> InfoByNameAsync(string name)
+    {
+        name = Regex.Replace(name ?? "", @"\s*[\(\[][^\)\]]*[\)\]]", "").Trim();
+        if (name.Length < 2 || !HasIgdb) return null;
+        var key = Norm(name);
+        lock (infoByName) if (infoByName.TryGetValue(key, out var c)) return c;
+        (string, List<string>, double?, int, int)? res = null;
+        var js = await Q("games", $"search \"{name.Replace("\"", " ")}\"; fields id,name,first_release_date,total_rating,genres.name,game_modes,multiplayer_modes.offlinemax,multiplayer_modes.offlinecoopmax,multiplayer_modes.onlinemax,multiplayer_modes.onlinecoopmax; where version_parent = null; limit 10;");
+        var x = (js as JsonArray)?.FirstOrDefault(h => Norm(S(h?["name"])) == key);
+        if (x != null)
+        {
+            string rel = null;
+            if (x["first_release_date"] != null) { try { rel = DateTimeOffset.FromUnixTimeSeconds(x["first_release_date"].GetValue<long>()).UtcDateTime.ToString("yyyy-MM-dd"); } catch { } }
+            var gen = new List<string>(); if (x["genres"] is JsonArray ga) foreach (var q in ga) if (S(q?["name"]) is string gn) gen.Add(gn);
+            double? rt = D(x["total_rating"]) is double r && r > 0 ? Math.Round(r / 20, 1) : null;
+            int bits = 0; foreach (var m in x["game_modes"] as JsonArray ?? new JsonArray()) { var n = I(m); if (n > 0 && n < 30) bits |= 1 << n; }
+            int mx = 0;
+            foreach (var mm in x["multiplayer_modes"] as JsonArray ?? new JsonArray())
+                foreach (var k in new[] { "offlinemax", "offlinecoopmax", "onlinemax", "onlinecoopmax" }) mx = Math.Max(mx, mm == null ? 0 : I(mm[k]));
+            if (mx == 0 && (bits & 2) != 0 && (bits & 124) == 0) mx = 1;
+            res = (rel, gen, rt, bits, Math.Min(mx, 99));
+        }
+        lock (infoByName) infoByName[key] = res;
+        return res;
+    }
+
     /// <summary>Modes de jeu et nombre maximum de joueurs de plusieurs jeux d'un coup (identifiants Sanctuary, y compris les anciens identifiants et les jeux locaux, retrouvés par leur nom).</summary>
     public async Task<Dictionary<int, (int Bits, int Max)>> ModesOfAsync(IEnumerable<int> sanctuaryIds)
     {
