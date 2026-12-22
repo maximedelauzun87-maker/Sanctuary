@@ -14,7 +14,7 @@ public partial class MainWindow
             bool ps2 = console == "ps2";
             if (Process.GetProcesses().Any(p => { try { return p.ProcessName.StartsWith(ps2 ? "pcsx2" : "duckstation", StringComparison.OrdinalIgnoreCase); } catch { return false; } })) return;          // émulateur déjà ouvert : il réécrirait son fichier à la fermeture
             var pads = new List<uint>();
-            for (uint xi = 0; xi < 4 && pads.Count < 2; xi++) { var st = new byte[16]; if (XInputGetStateDp(xi, st) == 0) pads.Add(xi); }
+            for (uint xi = 0; xi < 4; xi++) { var st = new byte[16]; if (XInputGetStateDp(xi, st) == 0) pads.Add(xi); }
             if (pads.Count == 0) return;
             var dir = Path.GetDirectoryName(exe);
             string cfgDir, ini;
@@ -36,9 +36,11 @@ public partial class MainWindow
             bool crlf = raw.Contains("\r\n");
             var t = raw.Replace("\r\n", "\n");
             bool changed = false;
-            for (int i = 0; i < pads.Count; i++)
+            bool tap = pads.Count > 2;          // 3 ou 4 manettes : multitap sur le port 1 (emplacements Pad1, Pad3, Pad4, Pad5) ; sinon une manette par port (Pad1, Pad2)
+            var slotNames = tap ? new[] { "Pad1", "Pad3", "Pad4", "Pad5" } : new[] { "Pad1", "Pad2" };
+            for (int i = 0; i < pads.Count && i < slotNames.Length; i++)
             {
-                var secName = "Pad" + (i + 1);
+                var secName = slotNames[i];
                 var rx = new Regex(@"^\[" + secName + @"\][ \t]*\n(?:(?!\[).*\n?)*", RegexOptions.Multiline);
                 var m = rx.Match(t);
                 if (m.Success)
@@ -52,11 +54,16 @@ public partial class MainWindow
             }
             if (!changed) return;
             t = DuckSetIni(t, "InputSources", "XInput", "true");
+            if (tap)
+            {
+                if (ps2) t = DuckSetIni(t, "Pad", "MultitapPort1", "true");
+                else if (!Regex.IsMatch(t, @"^MultitapMode\s*=\s*(Port1Only|BothPorts)\s*$", RegexOptions.Multiline)) t = DuckSetIni(t, "ControllerPorts", "MultitapMode", "Port1Only");
+            }
             Directory.CreateDirectory(cfgDir);
             if (raw.Length > 0 && !File.Exists(ini + ".sanctuary.bak")) File.Copy(ini, ini + ".sanctuary.bak", true);
             File.WriteAllText(ini, crlf ? t.Replace("\n", "\r\n") : t);
             File.WriteAllText(marker, DateTime.Now.ToString("s"));
-            LogAdd((ps2 ? "PCSX2" : "DuckStation") + " : manette(s) XInput réglée(s) (port 1" + (pads.Count > 1 ? " et 2" : "") + ")");
+            LogAdd((ps2 ? "PCSX2" : "DuckStation") + " : manette(s) XInput réglée(s) (port 1" + (tap ? " à 4, multitap" : pads.Count > 1 ? " et 2" : "") + ")");
         }
         catch (Exception ex) { LogAdd("Manettes émulateur : réglage automatique impossible (" + ex.Message + ")"); }
     }
