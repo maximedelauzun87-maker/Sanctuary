@@ -41,6 +41,8 @@ public partial class MainWindow
         StatsPanel.Children.Add(new TextBlock { Text = $"{games.Count:N0} jeux dans ta collection · {wish:N0} en liste de souhaits",
             FontSize = 13, Foreground = Res("MutedBrush"), Margin = new Thickness(2, 2, 0, 0) });
 
+        StatsPanel.Children.Add(BuildTonightCard(games));          // « Que jouer ce soir ? »
+
         // ---- grandes cartes
         var hero = new System.Windows.Controls.Primitives.UniformGrid { Rows = 1, Margin = new Thickness(0, 16, -14, 4) };
         StatsPanel.Children.Add(hero);

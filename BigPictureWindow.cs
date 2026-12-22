@@ -927,6 +927,8 @@ public partial class BigPictureWindow : Window
         {
             new BpRow { Name = "Modes de jeu", Opts = modes.ToList(), Vals = g => g.ModesBits == 0 ? new[] { "none" } : modes.Take(6).Where(m => (g.ModesBits & int.Parse(m.Item1)) != 0).Select(m => m.Item1) },
             new BpRow { Name = "Joueurs", Opts = new List<(string, string)> { ("1", "1 joueur"), ("2", "2 joueurs"), ("4", "3 à 4 joueurs"), ("8", "Plus de 4 joueurs"), ("0", "Non renseigné") }, Vals = g => new[] { FilterSpec.BucketOf(g).ToString() } },
+            new BpRow { Name = "À plusieurs", Opts = new List<(string, string)> { ("2", "Jouable à 2"), ("3", "Jouable à 3"), ("4", "Jouable à 4") },
+                Vals = g => { var l = new List<string>(); if (g.PlayersMax >= 2) l.Add("2"); if (g.PlayersMax >= 3) l.Add("3"); if (g.PlayersMax >= 4) l.Add("4"); return l; } },
             new BpRow { Name = "Temps de jeu", Opts = new List<(string, string)> { ("0", "Jamais joué"), ("1", "Moins d'1 h"), ("2", "1 à 10 h"), ("3", "10 à 50 h"), ("4", "Plus de 50 h") }, Vals = g => bpTime(g) is int b ? new[] { b.ToString() } : new string[0] },
             new BpRow { Name = "Note IGDB", Opts = new List<(string, string)> { ("90", "90 et plus"), ("80", "80 à 89"), ("70", "70 à 79"), ("60", "60 à 69"), ("50", "50 à 59"), ("0", "Moins de 50"), ("none", "Sans note") },
                 Vals = g => { int sc = (int)Math.Round(g.Rating.GetValueOrDefault() * 20); return new[] { sc <= 0 ? "none" : sc >= 90 ? "90" : sc >= 80 ? "80" : sc >= 70 ? "70" : sc >= 60 ? "60" : sc >= 50 ? "50" : "0" }; } },
@@ -1079,6 +1081,51 @@ public partial class BigPictureWindow : Window
         BigSound.Move();
         RefreshFilterUi();
         SelectTab(tab, true);
+        if (fRow >= 4 && fRow < SortRow && bpRows[fRow - 4].Name == "À plusieurs" && bpRows[fRow - 4].Cur.Length > 0) _ = FillPlayersAsync();
+    }
+
+    int fillGen;
+
+    /// <summary>Filtre « À plusieurs » : cherche (une fois, à la demande) le nombre de joueurs des jeux d'émulation qui ne l'ont pas encore, puis rafraîchit la liste.</summary>
+    async Task FillPlayersAsync()
+    {
+        int my = ++fillGen;
+        try
+        {
+            var games = tabs[tab].Items().Where(g => g.PlayersMax == 0 && !g.PlayersChecked).ToList();
+            int done = 0;
+            foreach (var g in games)
+            {
+                if (my != fillGen) return;
+                string ck = null, rom = null;
+                try { ck = main.EmuConsoleOf(g); rom = main.EmuEntryOf(g)?.Path; } catch { }
+                if (ck == null) continue;          // jeux de la bibliothèque : déjà renseignés en tâche de fond
+                try
+                {
+                    if (!ApplyCachedEmuInfo(g) && main.Igdb.HasIgdb)
+                    {
+                        var r = await main.Igdb.InfoByNameAsync(g.Name);
+                        var it = new EmuInfoCache.Item { Found = r != null };
+                        if (r != null)
+                        {
+                            var v = r.Value; it.Released = v.Released; it.Genres = v.Genres; it.Rating = v.Rating; it.Bits = v.Bits; it.Max = v.Max;
+                            if (string.IsNullOrEmpty(g.Released) && v.Released != null) g.Released = v.Released;
+                            if ((g.Genres == null || g.Genres.Count == 0) && v.Genres.Count > 0) g.Genres = v.Genres;
+                            if (v.Bits != 0) g.ModesBits = v.Bits;
+                            if (v.Max > 0) g.PlayersMax = v.Max;
+                        }
+                        EmuInfoCache.Set(g.Name, it);
+                    }
+                    if (g.PlayersMax == 0) { int n = await PlayersLookup.MaxAsync(g.Name, ck, rom); if (n > 0) g.PlayersMax = n; }
+                }
+                catch { }
+                g.PlayersChecked = true;
+                if (++done % 8 == 0 && my == fillGen) SelectTab(tab, true);
+                await Task.Delay(150);
+            }
+            if (my == fillGen && done > 0) SelectTab(tab, true);
+        }
+        catch { }
     }
 
     static readonly HashSet<string> ViewTabNames = new() { "Tous", "Récents", "Installés", "Non installés" };
@@ -1957,6 +2004,27 @@ public partial class BigPictureWindow : Window
 
     readonly HashSet<string> emuInfoTried = new();
 
+    /// <summary>Infos déjà trouvées lors d'un lancement précédent : appliquées tout de suite. Renvoie vrai si le jeu est connu du cache (trouvé, ou introuvable récemment) : inutile de redemander à IGDB.</summary>
+    static bool ApplyCachedEmuInfo(Game g)
+    {
+        try
+        {
+            var c = EmuInfoCache.Get(g.Name);
+            if (c == null) return false;
+            if (c.Found)
+            {
+                if (string.IsNullOrEmpty(g.Released) && c.Released != null) g.Released = c.Released;
+                if ((g.Genres == null || g.Genres.Count == 0) && c.Genres.Count > 0) g.Genres = new List<string>(c.Genres);
+                if (g.Rating.GetValueOrDefault() <= 0 && c.Rating != null) g.Rating = c.Rating;
+                if (c.Bits != 0) g.ModesBits = c.Bits;
+                if (c.Max > 0 && g.PlayersMax == 0) g.PlayersMax = c.Max;
+                g.ModesChecked = true;
+            }
+            return true;
+        }
+        catch { return false; }
+    }
+
     /// <summary>Jeu d'émulateur sans date ni genre : IGDB est interrogé par le nom, puis la ligne de pastilles est refaite.</summary>
     async Task FetchEmuInfoAsync(Game g)
     {
@@ -1973,6 +2041,13 @@ public partial class BigPictureWindow : Window
                 if (v.Max > 0) g.PlayersMax = v.Max;
                 g.ModesChecked = true;
             }
+            try
+            {
+                var it = new EmuInfoCache.Item { Found = r != null };
+                if (r != null) { it.Released = r.Value.Released; it.Genres = r.Value.Genres; it.Rating = r.Value.Rating; it.Bits = r.Value.Bits; it.Max = r.Value.Max; }
+                EmuInfoCache.Set(g.Name, it);
+            }
+            catch { }
             try { main.LogAdd($"Infos « {g.Name} » : " + (r == null ? "introuvable chez IGDB" : $"{r.Value.Released}, {string.Join("/", r.Value.Genres)}, joueurs {r.Value.Max}")); } catch { }
             if (Selected == g) OnSelectedDeferred();
         }
@@ -1985,7 +2060,9 @@ public partial class BigPictureWindow : Window
         if (g == null) return;
         pills.Children.Clear();
         string ck = null; try { if (retro) ck = main.EmuConsoleOf(g); } catch { }
-        if (string.IsNullOrEmpty(g.Released) && (g.Genres == null || g.Genres.Count == 0) && main.Igdb.HasIgdb && emuInfoTried.Add(g.Name ?? "")) _ = FetchEmuInfoAsync(g);
+        bool cachedInfo = false;
+        if (string.IsNullOrEmpty(g.Released) && (g.Genres == null || g.Genres.Count == 0)) cachedInfo = ApplyCachedEmuInfo(g);
+        if (!cachedInfo && string.IsNullOrEmpty(g.Released) && (g.Genres == null || g.Genres.Count == 0) && main.Igdb.HasIgdb && emuInfoTried.Add(g.Name ?? "")) _ = FetchEmuInfoAsync(g);
         var year = (g.Released ?? "").Length >= 4 ? g.Released.Substring(0, 4) : "";
         if (year != "") { var yb = Pill(year); yb.Tag = "year"; pills.Children.Add(yb); }
         foreach (var gn in g.Genres.Take(2)) { var gb = Pill(Fr.Genre(gn)); gb.Tag = "genre"; pills.Children.Add(gb); }
