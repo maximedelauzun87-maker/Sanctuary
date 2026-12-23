@@ -13,6 +13,7 @@ static class RawPad
             foreach (var c in RawGameController.RawGameControllers)
             {
                 try { if (Gamepad.FromGameController(c) != null) continue; } catch { }      // les manettes Xbox passent déjà par XInput
+                if (c.HardwareVendorId == 0x057E) continue;      // Nintendo (Pro Controller, Joy-Con, Wiimote) : autre disposition des boutons, elle ouvrait / fermait le Big Picture toute seule
                 var b = new bool[c.ButtonCount]; var s = new GameControllerSwitchPosition[c.SwitchCount]; var a = new double[c.AxisCount];
                 c.GetCurrentReading(b, s, a);
                 if (b.Length < 4) continue;

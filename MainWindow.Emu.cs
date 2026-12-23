@@ -166,7 +166,6 @@ public partial class MainWindow
             if (entry.Console == "ps1") PrepareDuckGfx(exe);
             if (entry.Console == "wii") PrepareDolphinGfx(exe, IsGameCubeFile(entry.Path));
             PreparePadsFor(def, entry, exe, g);
-            StartSindenFor(g, entry);
             var psi = new ProcessStartInfo(exe) { UseShellExecute = false, WorkingDirectory = Path.GetDirectoryName(exe) };
             foreach (var a in def.Args(entry.Path)) psi.ArgumentList.Add(a);
             var proc = Process.Start(psi);
