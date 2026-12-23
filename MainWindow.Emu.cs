@@ -166,7 +166,6 @@ public partial class MainWindow
             if (entry.Console == "ps1") PrepareDuckGfx(exe);
             if (entry.Console == "wii") PrepareDolphinGfx(exe, IsGameCubeFile(entry.Path));
             PreparePadsFor(def, entry, exe, g);
-            BackupEmuSaves(entry.Console switch { "ps1" => "DuckStation", "ps2" => "PCSX2", "wii" => "Dolphin", "wiiu" => "Cemu", "psp" => "PPSSPP", _ => def.Exes.Length > 0 && def.Exes[0] == "retroarch.exe" ? "RetroArch" : "" }, exe);
             var psi = new ProcessStartInfo(exe) { UseShellExecute = false, WorkingDirectory = Path.GetDirectoryName(exe) };
             foreach (var a in def.Args(entry.Path)) psi.ArgumentList.Add(a);
             var proc = Process.Start(psi);
