@@ -279,7 +279,7 @@ public partial class BigPictureWindow : Window
             Child = filterChipText, ToolTip = "Filtrer par genre, boutique, année et trier (manette : clic du stick gauche L3 ; clavier : F4)" };
         filterChip.MouseLeftButtonUp += (_, _) => ToggleFilter();
         filterChip.Visibility = Visibility.Collapsed; searchChip.Visibility = Visibility.Collapsed;      // Rechercher / Filtres : retirés du haut (boutons de la manette en bas, F3 / F4 au clavier) pour laisser toute la place aux logos
-        rightBox.Children.Add(filterChip); rightBox.Children.Add(searchChip); rightBox.Children.Add(clock);
+        rightBox.Children.Add(filterChip); rightBox.Children.Add(searchChip); rightBox.Children.Add(padBat); rightBox.Children.Add(clock);
         Grid.SetColumn(rightBox, 2); top.Children.Add(rightBox);
         musicChip = new Border { CornerRadius = new CornerRadius(18), Padding = new Thickness(14, 6, 14, 6), Cursor = Cursors.Hand, VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Left,
             Background = new SolidColorBrush(Color.FromArgb(0x40, 255, 255, 255)), BorderBrush = new SolidColorBrush(Color.FromArgb(0x30, 255, 255, 255)), BorderThickness = new Thickness(1),
@@ -1298,7 +1298,7 @@ public partial class BigPictureWindow : Window
         CenterSelected();
     }
 
-    void UpdateClock() => clock.Text = DateTime.Now.ToString("HH:mm");
+    void UpdateClock() { clock.Text = DateTime.Now.ToString("HH:mm"); UpdateBatteries(); }
 
     // ---------------------------------------------------------------- catégories
     /// <summary>Tous mes jeux PC : installés (lançables) et pas encore installés (présents dans une collection d'une plateforme PC).</summary>

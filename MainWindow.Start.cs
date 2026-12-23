@@ -83,6 +83,7 @@ public partial class MainWindow
 
     internal void OpenHomePage()
     {
+        _ = CheckPriceAlertsAsync();
         UpdateHomeClock();
         ApplyHomeWallpaper(true);
         List<Game> all; lock (lib.Lock) all = lib.Games.Values.Where(g => g.Status != "toplay" && !g.Hidden).ToList();
