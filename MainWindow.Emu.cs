@@ -79,7 +79,7 @@ public partial class MainWindow
     /// <summary>Seul RPCS3 gère de l'émulation dans Sanctuary : les ROM PS1 / PS2 / PSP / SNES / Wii ne sont plus lues.</summary>
     const bool OtherEmulators = true;
     /// <summary>Consoles dont l'émulateur est géré par Sanctuary (en plus de RPCS3).</summary>
-    internal static readonly HashSet<string> EmuEnabled = new() { "ps1", "ps2", "wii", "wiiu", "snes", "n64", "md", "sms", "saturn", "dc", "nes", "neo", "pce" };      // Wii / GameCube : Dolphin ; Wii U : Cemu
+    internal static readonly HashSet<string> EmuEnabled = new() { "ps1", "ps2", "wii", "wiiu", "snes", "n64", "md", "sms", "saturn", "dc", "nes", "neo", "pce", "arcade" };      // Wii / GameCube : Dolphin ; Wii U : Cemu
 
     readonly Dictionary<string, EmuEntry> emuOfCache = new(); int emuOfSig; long emuOfAt;
     /// <summary>Entrée d'émulateur d'un jeu. Les réponses sont gardées 5 s (et jusqu'au prochain changement de la liste) : cette recherche est appelée plusieurs fois par jeu quand on recalcule les boutons de toute la bibliothèque.</summary>
@@ -220,7 +220,7 @@ public partial class MainWindow
         if (k == "rpcs3") return ps3Cache.Entries.Count > 0;
         k = k == "pcsx2" ? "ps2" : k == "duckstation" ? "ps1" : k == "dolphin" ? "wii" : k;
         if (k == "gc") return emuCache.Entries.Any(x => x.Console == "wii" && IsGameCubeFile(x.Path));
-        return (k is "ps1" or "ps2" or "wii" or "wiiu" or "snes" or "n64" or "md" or "sms" or "saturn" or "dc" or "nes" or "neo" or "pce") && emuCache.Entries.Any(x => x.Console == k);
+        return (k is "ps1" or "ps2" or "wii" or "wiiu" or "snes" or "n64" or "md" or "sms" or "saturn" or "dc" or "nes" or "neo" or "pce" or "arcade") && emuCache.Entries.Any(x => x.Console == k);
     }
 
     static readonly Dictionary<string, bool> gcCache = new();
@@ -307,7 +307,7 @@ public partial class MainWindow
         {
             if (e.Game != null) { Add(e.Game); continue; }
             var id = LocalId(e.Title + "|" + e.Console);
-            Add(new Game { Id = id, Name = e.Title, Slug = "loc-" + Math.Abs(id), Platforms = new List<string> { e.Console == "wii" && IsGameCubeFile(e.Path) ? "GameCube" : e.Console switch { "ps1" => "PlayStation", "ps2" => "PlayStation 2", "psp" => "PlayStation Portable", "snes" => "Super Nintendo", "n64" => "Nintendo 64", "md" => "Mega Drive", "sms" => "Master System", "saturn" => "Sega Saturn", "dc" => "Dreamcast", "x360" => "Xbox 360", "wiiu" => "Wii U", "nes" => "NES", "neo" => "Neo Geo", "pce" => "PC Engine", _ => "Wii" } } });
+            Add(new Game { Id = id, Name = e.Title, Slug = "loc-" + Math.Abs(id), Platforms = new List<string> { e.Console == "wii" && IsGameCubeFile(e.Path) ? "GameCube" : e.Console switch { "ps1" => "PlayStation", "ps2" => "PlayStation 2", "psp" => "PlayStation Portable", "snes" => "Super Nintendo", "n64" => "Nintendo 64", "md" => "Mega Drive", "sms" => "Master System", "saturn" => "Sega Saturn", "dc" => "Dreamcast", "x360" => "Xbox 360", "wiiu" => "Wii U", "nes" => "NES", "neo" => "Neo Geo", "pce" => "PC Engine", "arcade" => "Arcade", _ => "Wii" } } });
         }
         return res;
     }
@@ -425,6 +425,7 @@ public partial class MainWindow
             "nes" => ps.Any(p => p.Contains("Nintendo Entertainment") || p == "NES" || p.Contains("Famicom")),
             "neo" => ps.Any(p => p.Contains("Neo Geo")),
             "pce" => ps.Any(p => p.Contains("TurboGrafx") || p.Contains("PC Engine")),
+            "arcade" => ps.Any(p => p.Contains("Arcade")),
             "ps2" => ps.Any(p => p.Contains("PlayStation 2")),
             "ps1" => ps.Any(p => p == "PlayStation" || p.Contains("PlayStation 1")),
             _ => true,
@@ -438,6 +439,21 @@ public partial class MainWindow
         return Digits(a) == Digits(b) && (a.Contains(b) || b.Contains(a));
     }
 
+    /// <summary>Lit un profil TeknoParrot (UserProfiles). Renvoie le nom du jeu (GameNameInternal / nom du fichier) et le chemin du jeu (GamePath).</summary>
+    static (string Title, string GamePath) TeknoProfile(string xml)
+    {
+        try
+        {
+            var doc = System.Xml.Linq.XDocument.Load(xml);
+            string Val(string n) => doc.Descendants().FirstOrDefault(e => e.Name.LocalName == n)?.Value?.Trim() ?? "";
+            var gp = Val("GamePath");
+            var name = Val("GameName"); if (name.Length == 0) name = Val("GameNameInternal");
+            if (name.Length == 0) name = Path.GetFileNameWithoutExtension(xml);
+            return (System.Text.RegularExpressions.Regex.Replace(name, @"\s*\(.*?\)\s*$", "").Trim(), gp);
+        }
+        catch { return ("", ""); }
+    }
+
     internal async Task EmuScanAsync()
     {
         if (!OtherEmulators || emuBusy) return; emuBusy = true;
@@ -448,9 +464,9 @@ public partial class MainWindow
                 if (!cfg.RomDirs.TryGetValue(k0, out var cur0) || !Directory.Exists(cur0))
                 { var d0 = cands0.FirstOrDefault(Directory.Exists); if (d0 != null) { cfg.RomDirs[k0] = d0; cfg.Save(); } }
             var root = Emulators.RomRoot(cfg.RomRoot);
-            if (root.Length == 0) return;
+            if (root.Length == 0 && EmuExeFor("arcade") == null) return;          // pas de dossier de ROM : seul TeknoParrot peut encore donner des jeux
             var ps3 = Rpcs3Library.IsoFolder(cfg.Rpcs3IsoPath);
-            var found = (await Task.Run(() => Emulators.Scan(root, ps3))).Where(x => EmuEnabled.Contains(x.Console)).ToList();
+            var found = (root.Length == 0 ? new List<EmuEntry>() : await Task.Run(() => Emulators.Scan(root, ps3))).Where(x => EmuEnabled.Contains(x.Console)).ToList();
             foreach (var kv in cfg.RomDirs.ToList())          // dossiers choisis console par console (ex. un dossier PS2)
             {
                 var extra = await Task.Run(() => Emulators.ScanDir(kv.Value, kv.Key == "gc" ? "wii" : kv.Key));
@@ -470,6 +486,22 @@ public partial class MainWindow
                     }
                 }
                 catch { }
+            }
+            if (EmuEnabled.Contains("arcade"))          // TeknoParrot : chaque profil configuré (jeu indiqué) est un jeu
+            {
+                try
+                {
+                    var tp = EmuExeFor("arcade");
+                    var upDir = tp == null ? null : Path.Combine(Path.GetDirectoryName(tp), "UserProfiles");
+                    if (upDir != null && Directory.Exists(upDir))
+                        foreach (var xml in Directory.EnumerateFiles(upDir, "*.xml"))
+                        {
+                            var (ttl, gp) = TeknoProfile(xml);
+                            if (ttl.Length < 2 || string.IsNullOrWhiteSpace(gp) || found.Any(x => x.Console == "arcade" && NormName(x.Title) == NormName(ttl))) continue;
+                            found.Add(new EmuEntry { Console = "arcade", Title = ttl, Path = xml });
+                        }
+                }
+                catch (Exception ex) { LogAdd("TeknoParrot : " + ex.Message); }
             }
             foreach (var f in found) { var old = emuCache.Entries.FirstOrDefault(x => string.Equals(x.Path, f.Path, StringComparison.OrdinalIgnoreCase)); if (old != null && old.Searched) { f.Game = old.Game; f.Searched = true; } }
             foreach (var f2 in found.Where(x => x.Searched && x.Game != null).ToList())
@@ -548,10 +580,10 @@ public partial class MainWindow
                 {
                     if (e.Game != null) { games.Add(e.Game); continue; }
                     var id = LocalId(e.Title + "|" + def.Key);
-                    games.Add(new Game { Id = id, Name = e.Title, Slug = "loc-" + Math.Abs(id), Platforms = new List<string> { def.Key == "wii" && gcMode ? "GameCube" : def.Key switch { "ps1" => "PlayStation", "ps2" => "PlayStation 2", "psp" => "PlayStation Portable", "snes" => "Super Nintendo", "n64" => "Nintendo 64", "md" => "Mega Drive", "sms" => "Master System", "saturn" => "Sega Saturn", "dc" => "Dreamcast", "x360" => "Xbox 360", "wiiu" => "Wii U", "nes" => "NES", "neo" => "Neo Geo", "pce" => "PC Engine", _ => "Wii" } } });
+                    games.Add(new Game { Id = id, Name = e.Title, Slug = "loc-" + Math.Abs(id), Platforms = new List<string> { def.Key == "wii" && gcMode ? "GameCube" : def.Key switch { "ps1" => "PlayStation", "ps2" => "PlayStation 2", "psp" => "PlayStation Portable", "snes" => "Super Nintendo", "n64" => "Nintendo 64", "md" => "Mega Drive", "sms" => "Master System", "saturn" => "Sega Saturn", "dc" => "Dreamcast", "x360" => "Xbox 360", "wiiu" => "Wii U", "nes" => "NES", "neo" => "Neo Geo", "pce" => "PC Engine", "arcade" => "Arcade", _ => "Wii" } } });
                 }
                 // dossier de ROM introuvable (disque débranché…) : on ne touche à rien
-                bool scanned = Emulators.RomRoot(cfg.RomRoot).Length > 0 || (cfg.RomDirs.TryGetValue(def.Key, out var rdir) && Directory.Exists(rdir));
+                bool scanned = Emulators.RomRoot(cfg.RomRoot).Length > 0 || (cfg.RomDirs.TryGetValue(def.Key, out var rdir) && Directory.Exists(rdir)) || (def.Key == "arcade" && cfg.EmuExes.ContainsKey("arcade"));
                 if (!scanned) continue;
                 games = games.GroupBy(g => g.Id).Select(x => x.First()).ToList();
                 if (gcMode)          // GameCube : plateforme « GameCube » (et non « Wii »), y compris pour les fiches déjà enregistrées

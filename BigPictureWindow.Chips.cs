@@ -15,10 +15,10 @@ public partial class BigPictureWindow
         var b = new Border
         {
             CornerRadius = new CornerRadius(10), Padding = new Thickness(14, 7, 14, 7), Margin = new Thickness(0, 0, 8, 0), Cursor = Cursors.Hand, VerticalAlignment = VerticalAlignment.Center, Child = tb,
-            Background = new SolidColorBrush(Color.FromArgb(0xE6, 27, 33, 46)), BorderBrush = new SolidColorBrush(Color.FromArgb(0x40, 255, 255, 255)), BorderThickness = new Thickness(1),
+            Background = Brushes.Transparent, BorderThickness = new Thickness(0),          // sans vignette : texte seul
         };
         var bg = b.Background;
-        b.MouseEnter += (_, _) => b.Background = new SolidColorBrush(Color.FromArgb(0xF2, 48, 58, 80));
+        b.MouseEnter += (_, _) => b.Background = new SolidColorBrush(Color.FromArgb(0x30, 255, 255, 255));
         b.MouseLeave += (_, _) => b.Background = bg;
         return b;
     }

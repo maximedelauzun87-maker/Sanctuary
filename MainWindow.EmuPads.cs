@@ -20,6 +20,7 @@ public partial class MainWindow
                 case "wii": PrepareDolphinPads(exe); break;          // Dolphin
                 case "wiiu": PrepareCemuPads(exe); break;          // Cemu
                 case "psp": break;          // PPSSPP : XInput reconnu d'office
+                case "arcade": break;          // TeknoParrot : ses manettes se règlent dans son propre menu
                 default:
                     if (def.Exes.Length > 0 && def.Exes[0] == "retroarch.exe") break;          // RetroArch : RetroPads (au lancement, plus haut)
                     LogAdd("Manettes : aucun réglage automatique prévu pour « " + def.Label + " » (à ajouter dans PreparePadsFor).");

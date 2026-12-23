@@ -55,6 +55,8 @@ public static class Emulators
             new[] { ".nes", ".unf", ".unif" }, p => new[] { "-L", @"cores\nestopia_libretro.dll", "-f", p }),
         new("neo", "Neo Geo", "Neo Geo (RetroArch)", "80", new[] { "retroarch.exe" },
             new[] { ".zip" }, p => new[] { "-L", @"cores\fbneo_libretro.dll", "-f", p }),
+        new("arcade", "Arcade", "Arcade (TeknoParrot)", "52", new[] { "TeknoParrotUi.exe" },
+            new string[0], p => new[] { "--profile=" + System.IO.Path.GetFileName(p) }),          // pas de fichier de jeu : les jeux sont les profils configurés de TeknoParrot (dossier UserProfiles)
         new("pce", "PC Engine", "PC Engine (RetroArch)", "86", new[] { "retroarch.exe" },
             new[] { ".pce", ".sgx", ".cue", ".chd" }, p => new[] { "-L", @"cores\mednafen_pce_fast_libretro.dll", "-f", p }),
     };
@@ -242,7 +244,8 @@ public static class Emulators
         Add(System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads"));
         Add(System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Documents"));
         Add(System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Emulateurs"));
-        Add(@"C:\Emulateurs"); Add(@"C:\Emulators"); Add(@"C:\Emulation");
+        Add(@"C:\Emulateurs"); Add(@"C:\Emulators"); Add(@"C:\Emulation"); Add(@"C:\TeknoParrot"); Add(@"D:\TeknoParrot"); Add(@"F:\TeknoParrot");
+        try { var tpf = System.IO.Path.Combine(Paths.Data, "teknoparrot_dir.txt"); if (File.Exists(tpf)) Add(File.ReadAllLines(tpf).FirstOrDefault(l => l.Trim().Length > 0)?.Trim().Trim('"')); } catch { }          // dossier de TeknoParrot indiqué à la main (1re ligne de ce fichier)
         foreach (var exe in def.Exes)                 // dans l'ordre de préférence
             foreach (var root in roots)
             {

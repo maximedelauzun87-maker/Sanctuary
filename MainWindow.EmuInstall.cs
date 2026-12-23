@@ -177,7 +177,7 @@ public partial class MainWindow
         {
             try
             {
-                if (EmuExeFor(key) != null) continue;
+                if (key == "arcade" || EmuExeFor(key) != null) continue;          // TeknoParrot : pas de téléchargement automatique
                 var err = await EmuInstallAsync(key);
                 if (err != null) { LogAdd("Émulateur : " + err); await Dispatcher.InvokeAsync(() => SetStatus("✖ " + err)); }
             }
