@@ -1333,6 +1333,12 @@ public partial class BigPictureWindow : Window
         }));
         tabs.Add(("Installés", () => Sorted(LibGames().Where(g => g.LaunchVisibility == Visibility.Visible))));
         tabs.Add(("Non installés", () => Sorted(LibGames().Where(g => g.LaunchVisibility != Visibility.Visible))));
+        try
+        {
+            Func<List<Game>> gunList = () => LibGames().Concat(EmuGames()).Where(g => MainWindow.GunGames.IsMatch(g.Name ?? "")).GroupBy(g => g.Id).Select(x => x.First()).OrderBy(g => g.Name).ToList();
+            if (gunList().Count > 0) tabs.Add(("🔫 Pistolet", gunList));          // jeux de la bibliothèque jouables au pistolet (Sinden)
+        }
+        catch { }
         try { main.ShowCachedDeals(); if (main.DealGames().Count > 0) tabs.Add(("💸 Bons plans", () => main.DealGames())); } catch { }          // promotions de la liste de souhaits (si l'accueil les a trouvées)
         foreach (var store in PcStores)
         {

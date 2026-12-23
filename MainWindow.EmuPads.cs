@@ -13,6 +13,7 @@ public partial class MainWindow
         try
         {
             string title = g.Name + " " + Path.GetFileNameWithoutExtension(entry.Path);
+            PrepareGunPads(def, entry, exe, g);          // jeu au pistolet : joueur 1 en pointeur souris / Sinden
             switch (entry.Console)
             {
                 case "ps1": PrepareEmuPads(exe, "ps1", title); break;          // DuckStation
