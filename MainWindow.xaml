@@ -928,6 +928,8 @@
                 <TextBlock Text="⬆  Mises à jour des jeux" Style="{StaticResource CardTitle}"/>
                 <TextBlock Style="{StaticResource Hint}" Margin="0,4,0,8" Text="Vérifie les jeux Epic installés avec Legendary et les met à jour en un clic. Les jeux GOG et Amazon ne sont pas encore pris en charge ici."/>
                 <StackPanel x:Name="UpdPanel"/>
+                <Separator Margin="0,10,0,14" Opacity="0.35"/>
+                <StackPanel x:Name="EmuUpdHost"/>
               </StackPanel>
             </Border>
             <Border x:Name="ParC8" Style="{StaticResource Card}" Visibility="Collapsed">
@@ -986,6 +988,8 @@
                 </WrapPanel>
                 <CheckBox x:Name="Ds4AutoCheck" Content="Lancer DS4Windows en même temps que Sanctuary" Margin="0,0,0,4" Click="Ds4Auto_Click"/>
                 <TextBlock x:Name="Ds4Status" Style="{StaticResource Hint}" Margin="0,0,0,4" TextWrapping="Wrap"/>
+                <Separator Margin="0,8,0,14" Opacity="0.35"/>
+                <StackPanel x:Name="PadStyleHost"/>
               </StackPanel>
             </Border>
 

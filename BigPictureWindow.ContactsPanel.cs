@@ -44,13 +44,16 @@ public partial class BigPictureWindow
         contactsRows.Children.Add(new TextBlock { Text = "👥  Contacts", FontSize = 18, FontWeight = FontWeights.Bold, Foreground = Brushes.White, Margin = new Thickness(4, 0, 0, 8) });
         if (list.Count == 0) { contactsRows.Children.Add(new TextBlock { Text = "Aucun contact", FontSize = 14, Foreground = new SolidColorBrush(Color.FromRgb(170, 176, 196)), Margin = new Thickness(4, 4, 0, 8) }); }
         int lastGrp = -1;
+        void Header(int grp)          // « EN JEU » et « EN LIGNE » s'affichent toujours, même vides
+        {
+            int n = list.Count(x => x.Grp == grp);
+            contactsRows.Children.Add(new TextBlock { Text = (grp == 0 ? "EN JEU" : grp == 1 ? "EN LIGNE" : "HORS LIGNE") + "  ·  " + n, FontSize = 12, FontWeight = FontWeights.Bold, Foreground = new SolidColorBrush(grp == 0 ? Color.FromRgb(144, 186, 60) : grp == 1 ? Color.FromRgb(87, 203, 222) : Color.FromRgb(150, 158, 182)), Margin = new Thickness(4, 10, 0, 4) });
+            if (n == 0 && grp < 2) contactsRows.Children.Add(new TextBlock { Text = grp == 0 ? "Personne en jeu" : "Personne en ligne", FontSize = 13, Foreground = new SolidColorBrush(Color.FromRgb(130, 138, 160)), Margin = new Thickness(10, 0, 0, 4) });
+        }
         foreach (var it in list)
         {
-            if (it.Grp != lastGrp)
-            {
-                lastGrp = it.Grp; int n = list.Count(x => x.Grp == it.Grp);
-                contactsRows.Children.Add(new TextBlock { Text = (it.Grp == 0 ? "EN JEU" : it.Grp == 1 ? "EN LIGNE" : "HORS LIGNE") + "  ·  " + n, FontSize = 12, FontWeight = FontWeights.Bold, Foreground = new SolidColorBrush(Color.FromRgb(150, 158, 182)), Margin = new Thickness(4, 10, 0, 4) });
-            }
+            for (int g = lastGrp + 1; g <= it.Grp; g++) Header(g);
+            lastGrp = it.Grp;
             var col = it.Grp == 0 ? Color.FromRgb(144, 186, 60) : it.Grp == 1 ? Color.FromRgb(87, 203, 222) : Color.FromRgb(130, 140, 150);
             var av = new Border { Width = 38, Height = 38, CornerRadius = new CornerRadius(19), BorderThickness = new Thickness(2), BorderBrush = new SolidColorBrush(col), Background = new SolidColorBrush(Color.FromRgb(30, 34, 46)), ClipToBounds = true, Margin = new Thickness(0, 0, 12, 0), Opacity = it.Grp == 2 ? 0.6 : 1 };
             bool img = false;
@@ -66,6 +69,7 @@ public partial class BigPictureWindow
             card.MouseLeftButtonUp += (_, _) => { CloseContactsPanel(); main.MessageContactPublic(cc); };
             contactsRows.Children.Add(card); contactItems.Add((card, cc));
         }
+        if (list.Count > 0) for (int g = lastGrp + 1; g <= 2; g++) Header(g);
         contactsRows.Children.Add(new TextBlock { Text = "▲▼ choisir    A : écrire    B : fermer", FontSize = 12.5, Foreground = new SolidColorBrush(Color.FromRgb(170, 176, 196)), HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 12, 0, 0) });
     }
 

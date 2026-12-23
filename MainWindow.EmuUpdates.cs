@@ -23,9 +23,9 @@ public partial class MainWindow
     {
         try
         {
-            if (emuUpdCard != null || ParPanel == null) return;
+            if (emuUpdCard != null || EmuUpdHost == null) return;
             var box = new StackPanel();
-            box.Children.Add(new TextBlock { Text = "🔄  Mises à jour des émulateurs", FontSize = 16, FontWeight = FontWeights.Bold, Foreground = Res("TextBrush") });
+            box.Children.Add(new TextBlock { Text = "🔄  Mises à jour des émulateurs", FontSize = 14, FontWeight = FontWeights.SemiBold, Foreground = Res("TextBrush") });
             box.Children.Add(new TextBlock { Text = "Compare la date de ton émulateur à la dernière version publiée sur sa page officielle (GitHub). Dolphin et RetroArch n'ont pas de page de ce type : à vérifier sur leur site.", FontSize = 12, Foreground = Res("MutedBrush"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 10), MaxWidth = 700 });
             emuUpdBtn = new Button { Content = "Vérifier maintenant", Padding = new Thickness(16, 6, 16, 6), HorizontalAlignment = HorizontalAlignment.Left };
             try { emuUpdBtn.Style = (Style)FindResource("AccentButton"); } catch { }
@@ -33,8 +33,8 @@ public partial class MainWindow
             box.Children.Add(emuUpdBtn);
             emuUpdRows = new StackPanel { Margin = new Thickness(0, 10, 0, 6) };
             box.Children.Add(emuUpdRows);
-            emuUpdCard = new Border { CornerRadius = new CornerRadius(12), Background = Res("CardBrush"), Padding = new Thickness(20, 16, 20, 12), Margin = new Thickness(0, 0, 18, 18), MaxWidth = 820, HorizontalAlignment = HorizontalAlignment.Left, Child = box };
-            ParPanel.Children.Add(emuUpdCard);
+            emuUpdCard = new Border { CornerRadius = new CornerRadius(12), Background = Brushes.Transparent, Padding = new Thickness(0), Margin = new Thickness(0), HorizontalAlignment = HorizontalAlignment.Left, Child = box };
+            EmuUpdHost.Children.Add(emuUpdCard);
         }
         catch { }
     }

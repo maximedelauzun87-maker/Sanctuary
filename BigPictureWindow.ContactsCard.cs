@@ -8,16 +8,20 @@ namespace RAWGame;
 
 public partial class BigPictureWindow
 {
-    StackPanel contactsFaces; TextBlock contactsSub;
+    StackPanel contactsFaces; TextBlock contactsSub; TextBlock contactsPlay, contactsOnl;
 
     /// <summary>Carte « Contacts » en haut à gauche : visages des contacts en ligne, « N en ligne · M en jeu ». Clic (ou F6) : la liste.</summary>
     Border BuildContactsCard()
     {
         contactsFaces = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 12, 0) };
         var title = new TextBlock { Text = "👥  Contacts", FontSize = 15, FontWeight = FontWeights.Bold, Foreground = Brushes.White };
-        contactsSub = new TextBlock { Text = "…", FontSize = 12, Foreground = new SolidColorBrush(Color.FromArgb(0xC8, 255, 255, 255)), Margin = new Thickness(0, 1, 0, 0) };
+        contactsSub = new TextBlock { Text = "…", FontSize = 12, Foreground = new SolidColorBrush(Color.FromArgb(0xC8, 255, 255, 255)), Margin = new Thickness(0, 1, 0, 0), Visibility = Visibility.Collapsed };
+        contactsPlay = new TextBlock { FontSize = 12.5, FontWeight = FontWeights.SemiBold, Foreground = new SolidColorBrush(Color.FromRgb(144, 186, 60)), Margin = new Thickness(0, 0, 14, 0) };
+        contactsOnl = new TextBlock { FontSize = 12.5, FontWeight = FontWeights.SemiBold, Foreground = new SolidColorBrush(Color.FromRgb(87, 203, 222)) };
+        var counts = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 2, 0, 0) };
+        counts.Children.Add(contactsPlay); counts.Children.Add(contactsOnl);
         var texts = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-        texts.Children.Add(title); texts.Children.Add(contactsSub);
+        texts.Children.Add(title); texts.Children.Add(counts);
         var row = new StackPanel { Orientation = Orientation.Horizontal };
         row.Children.Add(contactsFaces); row.Children.Add(texts);
         var normalBg = new LinearGradientBrush(Color.FromArgb(0x58, 255, 255, 255), Color.FromArgb(0x1C, 255, 255, 255), 90);
@@ -41,7 +45,7 @@ public partial class BigPictureWindow
         {
             if (contactsFaces == null) return;
             var s = main.ContactsSummary();
-            contactsSub.Text = s.Total == 0 ? "Aucun contact" : s.Online == 0 ? "Personne en ligne" : s.Online + " en ligne" + (s.Playing > 0 ? "  ·  " + s.Playing + " en jeu" : "");
+            contactsPlay.Text = "● " + s.Playing + " en jeu"; contactsOnl.Text = "● " + Math.Max(0, s.Online - s.Playing) + " en ligne";
             contactsFaces.Children.Clear();
             if (s.Faces.Count == 0) { contactsFaces.Visibility = Visibility.Collapsed; return; }
             contactsFaces.Visibility = Visibility.Visible;

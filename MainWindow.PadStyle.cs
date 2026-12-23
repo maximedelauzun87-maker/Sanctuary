@@ -1,6 +1,7 @@
 ﻿using System.IO;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Media;
 
 namespace RAWGame;
 
@@ -13,12 +14,12 @@ public partial class MainWindow
     {
         try
         {
-            if (padStyleCard != null || ParPanel == null) return;
+            if (padStyleCard != null || PadStyleHost == null) return;
             var f = Path.Combine(Paths.Data, "manette_style.txt");
             string cur = "auto";
             try { if (File.Exists(f)) { var t = File.ReadAllText(f).Trim().ToLowerInvariant(); if (t is "xbox" or "sony" or "nintendo") cur = t; } } catch { }
             var box = new StackPanel();
-            box.Children.Add(new TextBlock { Text = "🎮  Boutons affichés en bas de Big Picture", FontSize = 16, FontWeight = FontWeights.Bold, Foreground = Res("TextBrush") });
+            box.Children.Add(new TextBlock { Text = "🎮  Boutons affichés en bas de Big Picture", FontSize = 14, FontWeight = FontWeights.SemiBold, Foreground = Res("TextBrush") });
             box.Children.Add(new TextBlock { Text = "Les lettres de ta manette ne sont pas toujours les mêmes que celles d'une manette Xbox. Pour une 8BitDo SN30 Pro (en mode X-input) ou une manette Nintendo, choisis « Nintendo » : le bouton du bas s'appelle B.", TextWrapping = TextWrapping.Wrap, Foreground = Res("MutedBrush"), Margin = new Thickness(0, 4, 0, 10) });
             var combo = new ComboBox { Width = 260, HorizontalAlignment = HorizontalAlignment.Left };
             var items = new[] { ("auto", "Automatique (d'après le nom)"), ("xbox", "Xbox (A B X Y)"), ("sony", "PlayStation (✕ ○ □ △)"), ("nintendo", "Nintendo / 8BitDo (B en bas, A à droite)") };
@@ -36,8 +37,8 @@ public partial class MainWindow
                 catch (Exception ex) { SetStatus("✖ " + ex.Message); }
             };
             box.Children.Add(combo);
-            padStyleCard = new Border { CornerRadius = new CornerRadius(12), Background = Res("CardBrush"), Padding = new Thickness(20, 16, 20, 16), Margin = new Thickness(0, 0, 18, 18), MaxWidth = 820, HorizontalAlignment = HorizontalAlignment.Left, Child = box };
-            ParPanel.Children.Add(padStyleCard);
+            padStyleCard = new Border { CornerRadius = new CornerRadius(12), Background = Brushes.Transparent, Padding = new Thickness(0), Margin = new Thickness(0), HorizontalAlignment = HorizontalAlignment.Left, Child = box };
+            PadStyleHost.Children.Add(padStyleCard);
         }
         catch { }
     }
