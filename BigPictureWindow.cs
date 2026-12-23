@@ -2210,6 +2210,7 @@ public partial class BigPictureWindow : Window
         bool b = zone == 1;
         playBtn.BorderBrush = b && btnIx == 0 ? FocusBrush : Brushes.Transparent; playBtn.BorderThickness = new Thickness(3);
         sheetBtn.BorderBrush = b && btnIx == 1 ? FocusBrush : sheetBorderBase; sheetBtn.BorderThickness = new Thickness(b && btnIx == 1 ? 3 : 1);
+        ApplyChipFocus();
         if (glassBar != null)
         {
             glassBar.BorderBrush = zone == 2 ? FocusBrush : new SolidColorBrush(Color.FromArgb(0x28, 255, 255, 255));
@@ -2229,10 +2230,13 @@ public partial class BigPictureWindow : Window
         if (dy != 0)
         {
             int maxZ = playlist.Count > 0 ? 3 : 2;
+            if (zone == 4) { if (dy > 0) zone = maxZ; ApplyZone(); return; }          // coin du haut (contacts, notifications, captures, bureau) : bas = retour aux catégories
+            if (zone == maxZ && dy < 0) { zone = 4; ApplyZone(); return; }          // haut depuis les catégories : on monte aux pastilles du coin
             zone = Math.Clamp(zone - dy, 0, maxZ);
             if (zone == 1) zone = Math.Clamp(zone - dy, 0, maxZ);          // la zone des boutons n'existe plus : on la saute
             ApplyZone(); return;
         }
+        if (zone == 4) { chipIx = Math.Clamp(chipIx + dx, 0, TopPadChips().Count - 1); ApplyZone(); return; }
         if (zone == 3) { PlayIndex(track + dx); return; }               // ◀ ▶ : musique précédente / suivante
         if (zone == 0) Move(dx);
         else if (zone == 1) { btnIx = Math.Clamp(btnIx + dx, 0, 1); ApplyZone(); }
@@ -2242,6 +2246,7 @@ public partial class BigPictureWindow : Window
     void ActivateZone()
     {
         if (musicOpen) { PlayIndex(musicCur); return; }
+        if (zone == 4) { ActivateTopChip(); return; }
         if (zone == 3) { ToggleMusicList(); return; }
         if (zone == 0) OpenSheet();                          // jaquette : on entre d'abord dans la fiche du jeu (Jouer / Installer s'y trouvent)
         else if (zone == 1 && btnIx == 0) Activate_Selected();
