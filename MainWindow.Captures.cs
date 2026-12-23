@@ -12,6 +12,13 @@ namespace RAWGame;
 public partial class MainWindow
 {
     CapturesWindow capsWin;
+    /// <summary>Ouvre les captures par-dessus le Big Picture (qui est au premier plan) : la fenêtre passe devant.</summary>
+    internal void OpenCapturesOnTop()
+    {
+        Captures_Click(null, null);
+        try { if (capsWin != null) { capsWin.Topmost = true; capsWin.Activate(); } } catch { }
+    }
+
     void Captures_Click(object sender, RoutedEventArgs e)
     {
         if (capsWin != null) { try { capsWin.Activate(); return; } catch { } }

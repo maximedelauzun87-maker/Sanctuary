@@ -58,7 +58,7 @@
   </ItemGroup>
   <ItemGroup>
     <!-- anciens fichiers du thème Batocera (retiré) : ignorés même s'il en reste dans le dossier -->
-    <Compile Remove="ThemeStore.cs;ThemeEngine.cs;ThemeWindow.cs;MainWindow.Quest.cs;MetaLoginWindow.cs;MainWindow.SaveBackup.cs" />
+    <Compile Remove="ThemeStore.cs;ThemeEngine.cs;ThemeWindow.cs;MainWindow.Quest.cs;MetaLoginWindow.cs;MainWindow.SaveBackup.cs;MainWindow.HomeTiles.cs" />
   </ItemGroup>
 
 </Project>

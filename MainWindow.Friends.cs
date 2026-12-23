@@ -59,7 +59,7 @@ public partial class MainWindow
     System.Windows.Controls.Primitives.Popup contactsPopup; StackPanel contactsList;
 
     /// <summary>Bouton centré en haut : ouvre un menu déroulant à la manière de la liste d'amis Steam (En jeu / En ligne / Hors ligne).</summary>
-    void TopContacts_Click(object sender, RoutedEventArgs e)
+    internal void TopContacts_Click(object sender, RoutedEventArgs e)
     {
         if (contactsPopup == null)
         {

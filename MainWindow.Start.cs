@@ -41,7 +41,6 @@ public partial class MainWindow
             Effect = new DropShadowEffect { Color = Color.FromRgb(124, 92, 255), BlurRadius = 22, ShadowDepth = 0, Opacity = 0.5 }, Child = homeResumeTxt };
         homeResume.MouseLeftButtonUp += (_, _) => { var g = homeResumeGame; if (g == null) return; try { if (!LaunchGame(g)) OpenDetail(g); } catch { OpenDetail(g); } };
         ck.Children.Add(homeResume);
-        AddHomeTiles(ck);
         PageHome.Children.Add(ck);
         ApplyHomeWallpaper(true);
 

@@ -25,7 +25,23 @@ public partial class MainWindow
     List<(string Name, string Sale, string Normal, int Savings, string Store, string DealId)> dealList = new();
 
     /// <summary>Relit les bons plans gardés et met à jour le bouton 🔔 de la barre du haut (nombre d'offres).</summary>
-    void ShowCachedDeals()
+    /// <summary>Promotion en cours pour ce jeu de la liste de souhaits (null s'il n'y en a pas).</summary>
+    internal (string Sale, int Savings)? DealFor(Game g)
+    {
+        try { var k = NormName(g.Name); foreach (var d in dealList) if (NormName(d.Name) == k) return (d.Sale, d.Savings); } catch { }
+        return null;
+    }
+
+    /// <summary>Jeux de la liste de souhaits qui sont en promotion (onglet « Bons plans » du Big Picture).</summary>
+    internal List<Game> DealGames()
+    {
+        List<Game> wish; lock (lib.Lock) wish = lib.Games.Values.Where(g => g.Status == "toplay" && !g.Hidden).ToList();
+        var res = wish.Where(g => DealFor(g) != null).OrderByDescending(g => DealFor(g).Value.Savings).ToList();
+        foreach (var g in res) { try { ApplyLibStatus(g); } catch { } }
+        return res;
+    }
+
+    internal void ShowCachedDeals()
     {
         try
         {
@@ -46,7 +62,9 @@ public partial class MainWindow
 
     System.Windows.Controls.Primitives.Popup dealsPopup;
 
-    void TopDeals_Click(object sender, RoutedEventArgs e)
+    internal int DealCount => dealList.Count;
+
+    internal void TopDeals_Click(object sender, RoutedEventArgs e)
     {
         ShowCachedDeals();
         if (dealsPopup == null)
