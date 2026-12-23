@@ -56,8 +56,17 @@ public partial class MainWindow
         var t = raw.Replace("\r\n", "\n");
         var m = new Regex(@"^\[" + Regex.Escape(section) + @"\][ \t]*\n(?:(?!\[).*\n?)*", RegexOptions.Multiline).Match(t);
         Directory.CreateDirectory(cfgDir);
+        var lastF = Path.Combine(cfgDir, "sanctuary_gunblock_" + section + ".txt");
+        var tplF = Path.Combine(Paths.Data, "pistolet_" + label.ToLowerInvariant().Replace(" ", "") + "_" + section + ".txt");
+        if (wasGun && m.Success && File.Exists(lastF) && Regex.IsMatch(m.Value, @"^Type\s*=", RegexOptions.Multiline))
+        {
+            var cur = m.Value.Trim().Replace("\r", ""); var mine = File.ReadAllText(lastF).Trim().Replace("\r", "");
+            if (cur != mine) { File.WriteAllText(tplF, m.Value.TrimEnd() + "\n"); LogAdd(label + " : tes boutons de pistolet réglés à la main sont enregistrés et seront réutilisés (" + Path.GetFileName(tplF) + ")"); }
+        }
+        if (gun && File.Exists(tplF)) { var tpl = File.ReadAllText(tplF).Replace("\r\n", "\n"); if (tpl.TrimStart().StartsWith("[" + section + "]")) block = tpl.TrimEnd() + "\n"; }
         if (gun)
         {
+            File.WriteAllText(lastF, block);
             if (!wasGun) File.WriteAllText(marker, m.Success ? m.Value : "");          // ancien réglage gardé pour le remettre ensuite
             t = m.Success ? t.Remove(m.Index, m.Length).Insert(m.Index, block) : t + (t.Length > 0 && !t.EndsWith("\n") ? "\n" : "") + block;
             LogAdd(label + " : joueur 1 réglé en pistolet (pointeur souris / Sinden) pour « " + title.Trim() + " »");
@@ -67,7 +76,7 @@ public partial class MainWindow
             var old = File.ReadAllText(marker);
             if (m.Success) t = t.Remove(m.Index, m.Length).Insert(m.Index, old);
             else if (old.Length > 0) t += (t.EndsWith("\n") ? "" : "\n") + old;
-            try { File.Delete(marker); } catch { }
+            try { File.Delete(marker); File.Delete(lastF); } catch { }
             LogAdd(label + " : joueur 1 remis comme avant le jeu au pistolet");
         }
         if (raw.Length > 0 && !File.Exists(ini + ".sanctuary.bak")) File.Copy(ini, ini + ".sanctuary.bak", true);
