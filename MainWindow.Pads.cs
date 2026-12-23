@@ -342,6 +342,7 @@ public partial class MainWindow
                 catch (Exception ex) { sb.AppendLine("Erreur : " + ex.Message); break; }
             }
             { var rawTxt = RawPad.Describe(); if (rawTxt != null) { any = true; sb.AppendLine(rawTxt); } }
+            { var hint8 = RawPad.HintNonXInput(); if (hint8 != null) sb.AppendLine("\n⚠ " + hint8); }
             if (!any) sb.AppendLine("Aucune manette détectée par Windows.\nVérifie : récepteur USB bien branché, manette allumée, piles, et essaie un autre port USB.");
             sb.AppendLine("\nAppareils HID vus par Windows :"); sb.Append(HidDevicesText());
             tb.Text = sb.ToString();

@@ -92,8 +92,10 @@ public partial class MainWindow
     bool shieldWas, shieldLogged;
     /// <summary>Manette NVIDIA SHIELD (vue comme un joystick, pas comme une Xbox) : Vue + Menu ensemble ouvre le Big Picture.</summary>
     long shieldTry; string shieldLastMsg;
+    long eightTry; bool eightLogged;
     void PollShieldOpen()
     {
+        if (!eightLogged && Environment.TickCount64 - eightTry > 10000) { eightTry = Environment.TickCount64; var h8 = RawPad.HintNonXInput(); if (h8 != null) { eightLogged = true; logs.Add(h8); } }          // 8BitDo / Switch en mode D-input : une seule ligne d'aide dans le Journal
         // manette SHIELD → manette Xbox virtuelle (ViGEmBus), vérifié toutes les 3 s
         long now = Environment.TickCount64;
         if (!ShieldBridge.Active && now - shieldTry > 1500)

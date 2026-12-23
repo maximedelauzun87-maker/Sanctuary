@@ -1,4 +1,4 @@
-using Windows.Gaming.Input;
+﻿using Windows.Gaming.Input;
 
 namespace RAWGame;
 
@@ -70,5 +70,21 @@ static class RawPad
         if (a.Length > 4 && a[4] > 0.8) lt = 255;
         if (a.Length > 5 && a[5] > 0.8) rt = 255;
         return true;
+    }
+
+    /// <summary>Une manette 8BitDo (ou Nintendo / Switch) vue par Windows mais pas comme une manette Xbox : texte d'aide pour la passer en mode X-input, sinon null.</summary>
+    public static string HintNonXInput()
+    {
+        try
+        {
+            foreach (var c in RawGameController.RawGameControllers)
+            {
+                try { if (Gamepad.FromGameController(c) != null) continue; } catch { }
+                if (c.HardwareVendorId == 0x2DC8 || c.HardwareVendorId == 0x057E)
+                    return $"Manette « {c.DisplayName} » ({c.HardwareVendorId:X4}:{c.HardwareProductId:X4}) vue en mode Switch / D-input, pas comme une manette Xbox : Sanctuary et les émulateurs ne la pilotent pas dans ce mode. Passe-la en mode X-input (8BitDo SN30 Pro : éteinte, maintiens Start + X en l'allumant ; voir son mode d'emploi), puis rebranche-la.";
+            }
+        }
+        catch { }
+        return null;
     }
 }
