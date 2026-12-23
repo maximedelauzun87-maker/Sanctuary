@@ -2258,6 +2258,33 @@ public partial class BigPictureWindow : Window
         if (SteamDialogPad.Active) { e.Handled = true; return; }      // boîte « Installer » ouverte (ou à peine fermée) : un Échap venu d'un logiciel de manette ne doit pas fermer le Big Picture
         if (introOn) { SkipIntro(); e.Handled = true; return; }
         if (entryOn) { EntryKey(e.Key); e.Handled = true; return; }
+        if (capsOn && sheet == null)
+        {
+            switch (e.Key)
+            {
+                case Key.Escape: case Key.F7: CapsBack(); break;
+                case Key.Left: CapsMove(-1, 0); break;
+                case Key.Right: CapsMove(1, 0); break;
+                case Key.Up: CapsMove(0, -1); break;
+                case Key.Down: CapsMove(0, 1); break;
+                case Key.Enter: CapsActivate(); break;
+                case Key.Delete: CapsDelete(); break;
+                default: return;
+            }
+            e.Handled = true; return;
+        }
+        if (contactsOn && sheet == null)
+        {
+            switch (e.Key)
+            {
+                case Key.Escape: case Key.F6: CloseContactsPanel(); break;
+                case Key.Up: ContactsMove(-1); break;
+                case Key.Down: ContactsMove(1); break;
+                case Key.Enter: ContactsActivate(); break;
+                default: return;
+            }
+            e.Handled = true; return;
+        }
         if (filterOn && sheet == null)
         {
             switch (e.Key)
@@ -2274,8 +2301,6 @@ public partial class BigPictureWindow : Window
         if (sheet == null && e.Key == Key.F4) { ToggleFilter(); e.Handled = true; return; }
         if (sheet == null && e.Key == Key.F6) { OpenChipContacts(); e.Handled = true; return; }
         if (sheet == null && e.Key == Key.F7) { OpenChipCaptures(); e.Handled = true; return; }
-        if (sheet == null && e.Key == Key.F8) { OpenChipDeals(); e.Handled = true; return; }
-        if (sheet == null && e.Key == Key.F9) { Close(); e.Handled = true; return; }
         if (searchOn && sheet == null)
         {
             switch (e.Key)
@@ -2536,6 +2561,25 @@ public partial class BigPictureWindow : Window
             if ((b & 0xC) != 0 && b == lastButtons) { holdTicks++; repeat = holdTicks > 5 && (holdTicks < 12 ? holdTicks % 2 == 0 : true); } else holdTicks = 0;          // maintenu : répétition de plus en plus rapide
             lastButtons = b;
             if ((b & 0x30) != 0 && (Math.Abs((int)st.RX) > 20000 || Math.Abs((int)st.RY) > 20000)) return;      // Menu + stick droit poussé : changement d'écran (géré par Sanctuary), rien d'autre ici
+            if (capsOn)          // captures ouvertes : ◀▶▲▼ choisir, A agrandir, X supprimer, B retour
+            {
+                if ((pressed & 0x4) != 0 || (repeat && (b & 0x4) != 0)) CapsMove(-1, 0);
+                if ((pressed & 0x8) != 0 || (repeat && (b & 0x8) != 0)) CapsMove(1, 0);
+                if ((pressed & 0x1) != 0 || (repeat && (b & 0x1) != 0)) CapsMove(0, -1);
+                if ((pressed & 0x2) != 0 || (repeat && (b & 0x2) != 0)) CapsMove(0, 1);
+                if ((pressed & 0x1000) != 0) CapsActivate();
+                if ((pressed & 0x4000) != 0) CapsDelete();
+                if ((pressed & 0x2000) != 0 || (pressed & 0x10) != 0) CapsBack();
+                return;
+            }
+            if (contactsOn)          // liste des contacts ouverte : ▲▼ choisir, A écrire, B / Menu fermer
+            {
+                if ((pressed & 0x1) != 0 || (repeat && (b & 0x1) != 0)) ContactsMove(-1);
+                if ((pressed & 0x2) != 0 || (repeat && (b & 0x2) != 0)) ContactsMove(1);
+                if ((pressed & 0x1000) != 0) ContactsActivate();
+                if ((pressed & 0x2000) != 0 || (pressed & 0x10) != 0) CloseContactsPanel();
+                return;
+            }
             if ((pressed & 0x20) != 0) { if (filterOn) CloseFilter(); ToggleSearch(); return; }          // Vue : rechercher
             if ((pressed & 0x40) != 0) { ToggleFilter(); return; }                                      // L3 : filtres
             if (filterOn)

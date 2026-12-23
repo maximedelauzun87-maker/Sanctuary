@@ -27,14 +27,10 @@ public partial class BigPictureWindow
     /// <summary>Boutons ronds en haut à droite : 🔔 notifications (F8), 📸 captures (F7), 🖥 retour au bureau (F9). Les contacts ont leur carte en haut à gauche (F6).</summary>
     void AddTopChips(Panel rightBox)
     {
-        chipDeals = MakeTopChip("🔔", out chipDealsTxt);
         chipCaptures = MakeTopChip("📸", out _);
-        chipDesktop = MakeTopChip("🖥", out _);
-        chipDeals.ToolTip = "Notifications : promos de ta liste de souhaits (F8)"; chipCaptures.ToolTip = "Captures (F7)"; chipDesktop.ToolTip = "Retour au bureau (F9)";
-        chipDeals.MouseLeftButtonUp += (_, _) => OpenChipDeals();
+        chipCaptures.ToolTip = "Captures (F7)";
         chipCaptures.MouseLeftButtonUp += (_, _) => OpenChipCaptures();
-        chipDesktop.MouseLeftButtonUp += (_, _) => Close();
-        rightBox.Children.Add(chipDeals); rightBox.Children.Add(chipCaptures); rightBox.Children.Add(chipDesktop);
+        rightBox.Children.Add(chipCaptures);
     }
 
     void RefreshDealChip()
@@ -42,12 +38,12 @@ public partial class BigPictureWindow
         try { main.ShowCachedDeals(); int n = main.DealCount; chipDealsTxt.Text = n > 0 ? "🔔 " + n : "🔔"; chipDealsTxt.Foreground = n > 0 ? new SolidColorBrush(Color.FromRgb(0x5B, 0xE3, 0x9A)) : Brushes.White; } catch { }
     }
 
-    void OpenChipContacts() { try { main.TopContacts_Click(chipContacts, null); } catch { } }
-    void OpenChipCaptures() { try { main.OpenCapturesOnTop(); } catch { } }
+    void OpenChipContacts() { try { ToggleContactsPanel(); } catch { } }
+    void OpenChipCaptures() { try { ToggleCapturesPanel(); } catch { } }
     void OpenChipDeals() { try { RefreshDealChip(); main.TopDeals_Click(chipDeals, null); } catch { } }
 
     // ----- manette / clavier : zone 4 = pastilles du coin (Haut depuis les catégories ; ◀ ▶ pour choisir, A pour ouvrir, B pour revenir)
-    List<Border> TopPadChips() => new[] { chipContacts, chipDeals, chipCaptures, chipDesktop }.Where(x => x != null).ToList();
+    List<Border> TopPadChips() => new[] { chipContacts, chipCaptures }.Where(x => x != null).ToList();
 
     void ApplyChipFocus()
     {
@@ -66,8 +62,6 @@ public partial class BigPictureWindow
         var l = TopPadChips(); if (chipIx < 0 || chipIx >= l.Count) return;
         var c = l[chipIx];
         if (ReferenceEquals(c, chipContacts)) OpenChipContacts();
-        else if (ReferenceEquals(c, chipDeals)) OpenChipDeals();
         else if (ReferenceEquals(c, chipCaptures)) OpenChipCaptures();
-        else Close();
     }
 }

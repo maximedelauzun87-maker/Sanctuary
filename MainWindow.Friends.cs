@@ -225,6 +225,28 @@ public partial class MainWindow
 
     // ------------------------------------------------------------------ notification : un contact se met à jouer
     System.Windows.Threading.DispatcherTimer contactTimer;
+    internal void MessageContactPublic(Contact c) => MessageContact(c);
+
+    /// <summary>Liste des contacts pour Big Picture, triée : en jeu, en ligne, hors ligne.</summary>
+    internal List<(Contact C, string Name, string Avatar, int Grp, string Sub)> ContactsList()
+    {
+        var res = new List<(Contact, string, string, int, string)>();
+        try
+        {
+            if (contactLive.Count == 0 && Contacts.Contacts.Count > 0) _ = ContactWatchTickAsync();
+            foreach (var c in Contacts.Contacts)
+            {
+                contactLive.TryGetValue(c, out var l);
+                int grp = l == null || l.State == 0 ? 2 : (!string.IsNullOrEmpty(l.Game) ? 0 : 1);
+                var nm = !string.IsNullOrWhiteSpace(c.Name) ? c.Name : (l != null && !string.IsNullOrWhiteSpace(l.Persona) ? l.Persona : (!string.IsNullOrWhiteSpace(c.Xbox) ? c.Xbox : "?"));
+                var sub = grp == 0 ? l.Game : grp == 1 ? (l.State == 2 ? "Absent(e)" : "En ligne") : "";
+                res.Add((c, nm, l?.Avatar, grp, sub));
+            }
+        }
+        catch { }
+        return res.OrderBy(x => x.Item4).ThenBy(x => x.Item2, StringComparer.CurrentCultureIgnoreCase).ToList();
+    }
+
     /// <summary>Résumé des contacts pour Big Picture : nombre en ligne / en jeu / total et jusqu'à 4 visages (en jeu d'abord, puis en ligne).</summary>
     internal (int Online, int Playing, int Total, List<(string Name, string Avatar, int Grp)> Faces) ContactsSummary()
     {
