@@ -2276,6 +2276,7 @@ public partial class BigPictureWindow : Window
         if (sheet == null && e.Key == Key.F6) { OpenChipContacts(); e.Handled = true; return; }
         if (sheet == null && e.Key == Key.F7) { OpenChipCaptures(); e.Handled = true; return; }
         if (sheet == null && e.Key == Key.F8) { OpenChipDeals(); e.Handled = true; return; }
+        if (sheet == null && e.Key == Key.F9) { Close(); e.Handled = true; return; }
         if (searchOn && sheet == null)
         {
             switch (e.Key)
