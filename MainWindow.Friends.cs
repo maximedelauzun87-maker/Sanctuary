@@ -1,4 +1,4 @@
-using System.IO;
+﻿using System.IO;
 using System.Net.Http;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
@@ -225,6 +225,27 @@ public partial class MainWindow
 
     // ------------------------------------------------------------------ notification : un contact se met à jouer
     System.Windows.Threading.DispatcherTimer contactTimer;
+    /// <summary>Résumé des contacts pour Big Picture : nombre en ligne / en jeu / total et jusqu'à 4 visages (en jeu d'abord, puis en ligne).</summary>
+    internal (int Online, int Playing, int Total, List<(string Name, string Avatar, int Grp)> Faces) ContactsSummary()
+    {
+        var faces = new List<(string, string, int)>(); int online = 0, playing = 0, total = 0;
+        try
+        {
+            total = Contacts.Contacts.Count;
+            if (contactLive.Count == 0 && total > 0) _ = ContactWatchTickAsync();
+            foreach (var c in Contacts.Contacts)
+            {
+                contactLive.TryGetValue(c, out var l);
+                if (l == null || l.State == 0) continue;
+                online++; bool inGame = !string.IsNullOrEmpty(l.Game); if (inGame) playing++;
+                var nm = !string.IsNullOrWhiteSpace(c.Name) ? c.Name : (!string.IsNullOrWhiteSpace(l.Persona) ? l.Persona : "?");
+                faces.Add((nm, l.Avatar, inGame ? 0 : 1));
+            }
+        }
+        catch { }
+        return (online, playing, total, faces.OrderBy(f => f.Item3).Take(4).ToList());
+    }
+
     sealed class Live { public string Avatar, Game, Persona; public int State; }          // State : 0 hors ligne, 1 en ligne, 2 absent
     Dictionary<Contact, Live> contactLive = new();
     Dictionary<string, string> contactGames;          // dernier jeu connu par contact (null = première lecture, sans notification)

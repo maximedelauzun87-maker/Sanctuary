@@ -288,8 +288,9 @@ public partial class BigPictureWindow : Window
         musicChip.MouseLeftButtonUp += (_, _) => ToggleMusicList();
         musicChip.Visibility = Visibility.Collapsed;          // plus de playlist
         Grid.SetColumn(musicChip, 0); top.Children.Add(musicChip);
+        var contactsCard = BuildContactsCard(); chipContacts = contactsCard; Grid.SetRow(contactsCard, 0); Grid.SetColumn(contactsCard, 0); top.Children.Add(contactsCard);          // carte Contacts en haut à gauche
 
-        var glass = glassBar = new Border { CornerRadius = new CornerRadius(28), Padding = new Thickness(14, 4, 14, 2), HorizontalAlignment = HorizontalAlignment.Center, MaxWidth = 1500,
+        var glass = glassBar = new Border { CornerRadius = new CornerRadius(28), Padding = new Thickness(14, 4, 14, 2), HorizontalAlignment = HorizontalAlignment.Center, MaxWidth = 1200,
             Background = new SolidColorBrush(Color.FromArgb(0x70, 10, 12, 20)), BorderBrush = new SolidColorBrush(Color.FromArgb(0x28, 255, 255, 255)), BorderThickness = new Thickness(1),
             Child = new ScrollViewer { HorizontalScrollBarVisibility = ScrollBarVisibility.Hidden, VerticalScrollBarVisibility = ScrollBarVisibility.Disabled, Content = tabsRow } };
         glass.Margin = new Thickness(0);
@@ -1299,7 +1300,7 @@ public partial class BigPictureWindow : Window
         CenterSelected();
     }
 
-    void UpdateClock() { clock.Text = DateTime.Now.ToString("HH:mm"); UpdateBatteries(); if (chipDealsTxt != null) RefreshDealChip(); }
+    void UpdateClock() { clock.Text = DateTime.Now.ToString("HH:mm"); UpdateBatteries(); if (chipDealsTxt != null) RefreshDealChip(); RefreshContactsCard(); }
 
     // ---------------------------------------------------------------- catégories
     /// <summary>Tous mes jeux PC : installés (lançables) et pas encore installés (présents dans une collection d'une plateforme PC).</summary>
