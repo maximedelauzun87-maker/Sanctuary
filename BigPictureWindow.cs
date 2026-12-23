@@ -489,12 +489,39 @@ public partial class BigPictureWindow : Window
         HintRow(padName != null ? padName.ToUpperInvariant() : padKind == "generic" ? "MANETTE" : padKind == "shield" ? "SHIELD" : padKind == "xbox" ? "XBOX" : null); XboxHints();
     }
 
+    /// <summary>Disposition des lettres de la manette : « xbox », « sony » ou « nintendo ». Forcée par le fichier manette_style.txt (dans le dossier de données) sinon devinée d'après son nom.</summary>
+    string PadStyle()
+    {
+        try
+        {
+            var f = System.IO.Path.Combine(Paths.Data, "manette_style.txt");
+            if (System.IO.File.Exists(f)) { var t = System.IO.File.ReadAllText(f).Trim().ToLowerInvariant(); if (t is "xbox" or "sony" or "nintendo") return t; }
+        }
+        catch { }
+        var n = padName ?? "";
+        if (n.Contains("Dual", StringComparison.OrdinalIgnoreCase) || n.Contains("PlayStation", StringComparison.OrdinalIgnoreCase)) return "sony";
+        if (System.Text.RegularExpressions.Regex.IsMatch(n, @"8bitdo|sn30|nintendo|switch|pro controller|joy-?con", System.Text.RegularExpressions.RegexOptions.IgnoreCase)) return "nintendo";
+        return "xbox";
+    }
+
     void XboxHints()
     {
         // boutons Xbox toujours affichés en bas, manette connectée ou non
         // seulement les boutons utiles
-        bool sony = padName != null && padName.Contains("Dual", StringComparison.OrdinalIgnoreCase);      // DualShock / DualSense : les noms des boutons PlayStation
+        var style = PadStyle();
+        bool sony = style == "sony";      // DualShock / DualSense : les noms des boutons PlayStation
         XHint("✚", null, "Naviguer");
+        if (style == "nintendo")          // 8BitDo / Switch : les lettres sont imprimées autrement (A à droite, B en bas) : le bouton du bas (« B ») valide
+        {
+            XHint("B", Color.FromRgb(250, 204, 21), "Ouvrir");
+            XHint("A", Color.FromRgb(239, 68, 68), "Retour");
+            XHint("L  R", null, "◀ Plateforme ▶");
+            XHint("R3", null, "PC / Rétro");
+            XHint("Select", null, "Rechercher");
+            XHint("L3", null, "Filtres");
+            XHint("ZL+ZR", null, "Grille");
+            return;
+        }
         if (sony)
         {
             XHint("✕", Color.FromRgb(110, 150, 255), "Ouvrir");
