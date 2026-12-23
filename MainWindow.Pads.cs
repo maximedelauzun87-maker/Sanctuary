@@ -27,9 +27,31 @@ public partial class MainWindow
             var p = PadsPresent().FirstOrDefault();
             bool ds4 = false; try { ds4 = Ds4Running(); } catch { }
             if (ds4 && (p.Key == null || p.Key == "045E:028E")) return "DualShock 4";      // DS4Windows en marche : la « Xbox 360 » vue par Windows (ou rien, si la vraie manette est masquée) est la DualShock 4
+            if (p.Key == "045E:028E" && Bt8BitDoConnected()) return "8BitDo SN30 Pro";      // 8BitDo en X-input : Windows la voit comme une Xbox 360, mais son nom Bluetooth la trahit
             return p.Key == null ? null : PadModelOf(p.Key, p.Driver);
         }
         catch { return null; }
+    }
+
+    static long btHintAt; static bool btHint;
+    /// <summary>Une manette 8BitDo est-elle connectée en Bluetooth ? (lu en arrière-plan, valeur gardée 15 s ; jamais bloquant)</summary>
+    internal static bool Bt8BitDoConnected()
+    {
+        if (Environment.TickCount64 - btHintAt > 15000)
+        {
+            btHintAt = Environment.TickCount64;
+            _ = Task.Run(async () =>
+            {
+                try
+                {
+                    var sel = Windows.Devices.Bluetooth.BluetoothDevice.GetDeviceSelectorFromConnectionStatus(Windows.Devices.Bluetooth.BluetoothConnectionStatus.Connected);
+                    var devs = await Windows.Devices.Enumeration.DeviceInformation.FindAllAsync(sel);
+                    btHint = devs.Any(d => System.Text.RegularExpressions.Regex.IsMatch(d.Name ?? "", @"8bitdo|sn30", System.Text.RegularExpressions.RegexOptions.IgnoreCase));
+                }
+                catch { btHint = false; }
+            });
+        }
+        return btHint;
     }
 
     /// <summary>Manettes branchées en ce moment : (clé, nom du pilote). Plusieurs manettes identiques reçoivent un numéro (#1, #2…).</summary>
