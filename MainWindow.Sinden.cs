@@ -42,7 +42,6 @@ public partial class MainWindow
             if (exe == null) { LogAdd("Sinden : Lightgun.exe introuvable (indique son dossier sur la 1re ligne de " + Path.Combine(Paths.Data, "sinden_dir.txt") + ")"); return; }
             Process.Start(new ProcessStartInfo(exe) { UseShellExecute = false, WorkingDirectory = Path.GetDirectoryName(exe) });
             LogAdd("Sinden : logiciel démarré pour « " + entry.Title + " »");
-            System.Threading.Thread.Sleep(2500);          // le temps que le pistolet et sa bordure s'affichent
         }
         catch (Exception ex) { LogAdd("Sinden : " + ex.Message); }
     }
