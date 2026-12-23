@@ -124,7 +124,7 @@
     <Border Grid.Column="0" Background="{StaticResource PanelBrush}">
       <DockPanel>
         <StackPanel DockPanel.Dock="Bottom" Margin="14,0,14,16">
-          <Button x:Name="NavFriends" Visibility="Collapsed" Tag="friends" Style="{StaticResource NavButton}" Content="👥  Mes contacts" Click="Nav_Click"/>
+          <Button x:Name="NavFriends" Tag="friends" Style="{StaticResource NavButton}" Content="👥  Mes contacts" Click="Nav_Click"/>
           <TextBlock Text="Données : igdb.io" FontSize="11" Foreground="{StaticResource MutedBrush}" Cursor="Hand"
                      Margin="0,0,0,4" MouseLeftButtonUp="RawgLink_Click"/>
           <TextBlock x:Name="SyncInfo" Foreground="{StaticResource MutedBrush}" FontSize="11"
