@@ -101,7 +101,7 @@ public partial class MainWindow
                 box.Children.Add(styleCombo);
                 box.Children.Add(new TextBlock { Text = "Nom affiché en bas de Big Picture (vide = nom détecté)", Foreground = Res("MutedBrush"), Margin = new Thickness(0, 12, 0, 4) });
                 nameRef = new TextBox { Width = 300, HorizontalAlignment = HorizontalAlignment.Left, Padding = new Thickness(6, 4, 6, 4) };
-                nameRef.LostFocus += (_, _) => { if (padStyleLoading) return; var cur = PadProfiles.GetExact(padStyleKey); PadProfiles.Set(padStyleKey, cur.Style, nameRef.Text.Trim()); };
+                nameRef.LostFocus += (_, _) => { if (padStyleLoading) return; var cur = PadProfiles.GetExact(padStyleKey); var typed = nameRef.Text.Trim(); if (typed == (FirstPadModel() ?? "")) typed = ""; PadProfiles.Set(padStyleKey, cur.Style, typed); };
                 box.Children.Add(nameRef);
                 padStyleCard = new Border { CornerRadius = new CornerRadius(12), Background = Brushes.Transparent, Padding = new Thickness(0), Margin = new Thickness(0), HorizontalAlignment = HorizontalAlignment.Left, Child = box };
                 PadStyleHost.Children.Add(padStyleCard);
@@ -118,11 +118,12 @@ public partial class MainWindow
         {
             var key = FirstPadKey();
             padStyleKey = string.IsNullOrEmpty(key) ? "*" : key;
-            padStyleInfo.Text = string.IsNullOrEmpty(key) ? "Aucune manette détectée : le choix s'appliquera à toutes les manettes." : "Manette détectée : " + (FirstPadModel() ?? "Manette") + "  ·  référence " + key;
             var cur = PadProfiles.GetExact(padStyleKey);
+            string shown = cur.Name.Length > 0 ? cur.Name : (FirstPadModel() ?? "Manette");          // même nom que celui affiché en bas de Big Picture
+            padStyleInfo.Text = string.IsNullOrEmpty(key) ? "Aucune manette détectée : le choix s'appliquera à toutes les manettes." : "Manette détectée : " + shown + "  ·  référence " + key;
             padStyleLoading = true;
             styleCombo.SelectedIndex = Math.Max(0, new[] { "", "xbox", "sony", "nintendo" }.ToList().IndexOf(cur.Style));
-            nameRef.Text = cur.Name;
+            nameRef.Text = string.IsNullOrEmpty(key) ? cur.Name : shown;
             padStyleLoading = false;
         }
         catch { padStyleLoading = false; }

@@ -57,8 +57,8 @@ public class BigSheet : Grid
 
         // ----- colonne gauche : jaquette + plateformes
         var left = new StackPanel { Margin = new Thickness(70, 70, 20, 30) };
-        var img = new Image { Stretch = Stretch.Uniform, Source = game.Cover, MaxHeight = 400 };
-        game.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(Game.Cover)) Dispatcher.BeginInvoke(() => img.Source = game.Cover); };
+        var coverCc = new ContentControl { Content = game, ContentTemplate = (DataTemplate)Application.Current.Resources["CoverTemplate"] };          // même jaquette que sur la fiche du bureau (jaquette verticale, ou paysage flou, ou titre)
+        var img = new Viewbox { Width = 267, Height = 400, Stretch = Stretch.Uniform, Child = coverCc };
         left.Children.Add(new Border { CornerRadius = new CornerRadius(16), ClipToBounds = true, Child = img, Background = Brushes.Black, HorizontalAlignment = HorizontalAlignment.Left,
             BorderBrush = new SolidColorBrush(Color.FromArgb(0x90, accent.R, accent.G, accent.B)), BorderThickness = new Thickness(2),
             Effect = new DropShadowEffect { Color = accent, BlurRadius = 40, ShadowDepth = 0, Opacity = 0.6 } });
