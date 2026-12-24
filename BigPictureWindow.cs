@@ -513,8 +513,8 @@ public partial class BigPictureWindow : Window
         XHint("✚", null, "Naviguer");
         if (style == "sega")          // M30 façon Sega : boutons A B C (rangée du bas) et X Y Z (rangée du haut), Start et Mode
         {
-            XHint("B", Color.FromRgb(250, 204, 21), "Ouvrir");
-            XHint("C", Color.FromRgb(239, 68, 68), "Retour");
+            XHint("A", Color.FromRgb(250, 204, 21), "Ouvrir");
+            XHint("B", Color.FromRgb(239, 68, 68), "Retour");
             XHint("L  R", null, "◀ Plateforme ▶");
             XHint("Mode", null, "Rechercher");
             XHint("Start", null, "Menu");
