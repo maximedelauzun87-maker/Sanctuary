@@ -62,6 +62,24 @@ public partial class MainWindow
         return btName;
     }
 
+    /// <summary>Noms des manettes connectées en ce moment (le nom choisi dans la liste des manettes, sinon le modèle détecté), pour la vignette de Big Picture.</summary>
+    internal List<string> PadNamesConnected()
+    {
+        var names = new List<string>();
+        try
+        {
+            bool ds4 = false; try { ds4 = Ds4Running(); } catch { }
+            foreach (var p in PadsPresent())
+            {
+                var reg = cfg.Pads?.FirstOrDefault(x => x.Key == p.Key);
+                string n = reg != null && !string.IsNullOrWhiteSpace(reg.Name) ? reg.Name.Trim() : (ds4 && p.Key == "045E:028E" ? "DualShock 4" : PadModelOf(p.Key, p.Driver));
+                if (!names.Contains(n)) names.Add(n);
+            }
+        }
+        catch { }
+        return names;
+    }
+
     /// <summary>Tous les modèles 8BitDo connectés en Bluetooth (triés par nom).</summary>
     internal static List<string> Bt8BitDoNames() { Bt8BitDoName(); return btNames; }
 

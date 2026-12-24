@@ -186,6 +186,21 @@ public partial class BigPictureWindow : Window
                 Background = new SolidColorBrush(Color.FromArgb(0x55, 124, 92, 255)), Child = new TextBlock { Text = title, FontSize = 11, FontWeight = FontWeights.Black, Foreground = Brushes.White } });
         hints.Children.Add(hintRow);
     }
+    /// <summary>Ligne de boutons précédée d'une vignette mauve par manette connectée ; celle qu'on utilise est en plein, les autres atténuées.</summary>
+    void HintRowPads(List<string> names)
+    {
+        hintRow = new WrapPanel { Margin = new Thickness(0, 2, 0, 2) };
+        foreach (var n in names)
+        {
+            bool active = names.Count == 1 || string.Equals(n, padName, StringComparison.OrdinalIgnoreCase);
+            hintRow.Children.Add(new Border { CornerRadius = new CornerRadius(6), Padding = new Thickness(9, 3, 9, 3), Margin = new Thickness(0, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center,
+                Background = new SolidColorBrush(Color.FromArgb(active ? (byte)0xAA : (byte)0x40, 124, 92, 255)),
+                Child = new TextBlock { Text = n.ToUpperInvariant(), FontSize = 11, FontWeight = FontWeights.Black, Foreground = active ? Brushes.White : new SolidColorBrush(Color.FromRgb(190, 194, 210)) } });
+        }
+        hintRow.Children.Add(new Border { Width = 6 });
+        hints.Children.Add(hintRow);
+    }
+
     readonly List<(string Name, Func<List<Game>> Items)> tabs = new();
     readonly List<Border> tabChips = new();
     readonly SolidColorBrush accentBrush = new(Color.FromRgb(124, 92, 255));
@@ -384,10 +399,6 @@ public partial class BigPictureWindow : Window
         var foot = new DockPanel { Margin = new Thickness(0, 2, 0, 0) };
         counter.FontSize = 14; counter.Foreground = new SolidColorBrush(Color.FromRgb(170, 176, 195)); counter.VerticalAlignment = VerticalAlignment.Center;
         DockPanel.SetDock(counter, Dock.Right); foot.Children.Add(counter);
-        padStatus.Margin = new Thickness(0);
-        padPill = new Border { CornerRadius = new CornerRadius(15), Padding = new Thickness(14, 5, 14, 5), Margin = new Thickness(0, 0, 22, 0), VerticalAlignment = VerticalAlignment.Center, Visibility = Visibility.Collapsed,
-            Background = new SolidColorBrush(Color.FromArgb(0x55, 0, 0, 0)), BorderBrush = new SolidColorBrush(Color.FromArgb(0x40, 255, 255, 255)), BorderThickness = new Thickness(1), Child = padStatus };
-        DockPanel.SetDock(padPill, Dock.Left); foot.Children.Add(padPill);
         BuildHints(false);
         foot.Children.Add(hints);
         Grid.SetRow(foot, 3); layout.Children.Add(foot);
@@ -489,7 +500,8 @@ public partial class BigPictureWindow : Window
     {
         if (padKind.StartsWith("wii")) { BuildWiiHints(); return; }
         hints.Children.Clear();
-        HintRow(padName != null ? padName.ToUpperInvariant() : padKind == "generic" ? "MANETTE" : padKind == "shield" ? "SHIELD" : padKind == "xbox" ? "XBOX" : null); XboxHints();
+        var connNames = main.PadNamesConnected(); padNamesShown = string.Join(" · ", connNames);
+        if (connNames.Count > 0) HintRowPads(connNames); else HintRow(padName != null ? padName.ToUpperInvariant() : padKind == "generic" ? "MANETTE" : padKind == "shield" ? "SHIELD" : padKind == "xbox" ? "XBOX" : null); XboxHints();
     }
 
     /// <summary>Disposition des lettres de la manette : « xbox », « sony » ou « nintendo ». Forcée par le fichier manette_style.txt (dans le dossier de données) sinon devinée d'après son nom.</summary>
@@ -2411,18 +2423,10 @@ public partial class BigPictureWindow : Window
     int batTick = 1000, focusTick; uint padUser; uint padUserShown = 99;
     bool useOld;
     string padName, padKey;
-    readonly TextBlock padStatus = new() { FontSize = 13, Margin = new Thickness(0, 0, 18, 0), VerticalAlignment = VerticalAlignment.Center };
-    bool padWas; Border padPill; string padBatTxt = "", padLblPrev; Color padBatCol = Color.FromRgb(90, 220, 140);
+    bool padWas; string padNamesShown = "", padLblPrev;
 
-    /// <summary>Pastille du bas : nom de la manette utilisée + batterie (visible seulement si une manette est détectée). Renvoie le nom affiché.</summary>
-    string RefreshPadStatus()
-    {
-        string label = padKind == "wiin" ? "Wiimote + Nunchuk" : padKind == "wii" ? "Wiimote" : padName ?? (padKind == "shield" ? "Manette SHIELD" : "Manette");
-        padStatus.Text = "🎮  " + label + (padBatTxt.Length > 0 ? "  ·  " + padBatTxt : "");
-        padStatus.Foreground = new SolidColorBrush(padBatTxt.Length > 0 ? padBatCol : Color.FromRgb(90, 220, 140));
-        if (padPill != null) padPill.Visibility = padWas ? Visibility.Visible : Visibility.Collapsed;
-        return label;
-    }
+    /// <summary>Nom de la manette utilisée (pour la notification de changement).</summary>
+    string PadLabel() => padKind == "wiin" ? "Wiimote + Nunchuk" : padKind == "wii" ? "Wiimote" : padName ?? (padKind == "shield" ? "Manette SHIELD" : "Manette");
 
     /// <summary>Courte notification centrée en bas (2 s) quand on change de manette.</summary>
     void PadToast(string text)
@@ -2445,34 +2449,6 @@ public partial class BigPictureWindow : Window
     {
         try { return useOld ? XInputGetState910(user, out st) : XInputGetState14(user, out st); }
         catch (DllNotFoundException) { if (useOld) throw; useOld = true; return XInputGetState910(user, out st); }
-    }
-
-    void UpdateBattery()
-    {
-        try
-        {
-            XBattery bi;
-            try { if ((useOld ? XBat910(padUser, 0, out bi) : XBat14(padUser, 0, out bi)) != 0) return; }
-            catch (DllNotFoundException) { return; }
-            string bat; Color col;
-            switch (bi.Type)
-            {
-                case 1: bat = "🔌 filaire"; col = Color.FromRgb(90, 220, 140); break;
-                case 0: return;
-                case 0xFF: bat = "🔋 ?"; col = Color.FromRgb(170, 176, 195); break;
-                default:
-                    switch (bi.Level)
-                    {
-                        case 3: bat = "🔋 pleine"; col = Color.FromRgb(90, 220, 140); break;
-                        case 2: bat = "🔋 moyenne"; col = Color.FromRgb(234, 179, 8); break;
-                        case 1: bat = "🪫 faible"; col = Color.FromRgb(249, 115, 22); break;
-                        default: bat = "🪫 vide — à recharger"; col = Color.FromRgb(239, 68, 68); break;
-                    }
-                    break;
-            }
-            padBatTxt = bat; padBatCol = col; RefreshPadStatus();          // nom de la manette utilisée + batterie
-        }
-        catch { }
     }
 
     // ---- repli pour les manettes génériques (Ace Gamer, 8BitDo en mode D…) vues par Windows comme un joystick classique
@@ -2580,12 +2556,11 @@ public partial class BigPictureWindow : Window
                 padName = found && kind is "xbox" or "generic" or "shield" ? main.FirstPadModel(xiRank, xiCnt) : null;      // modèle de la manette utilisée (affiché en bas)
                 padKey = found ? main.FirstPadKey(xiRank, xiCnt) : null; if (found && kind is "xbox" or "generic" or "shield") { var nm = MainWindow.Bt8BitDoName().Length > 0 ? "" : PadProfiles.Get(padKey).Name; if (nm.Length > 0) padName = nm; }      // référence + nom retenus dans Paramètres > Contrôleurs
                 BuildHints(found);
-                padBatTxt = ""; string padLbl = RefreshPadStatus();
+                string padLbl = PadLabel();
                 if (found && padLblPrev != null && padLblPrev != padLbl) PadToast("🎮  " + padLbl);          // une autre manette prend la main : courte notification
                 padLblPrev = found ? padLbl : padLblPrev;
-                batTick = 1000;
             }
-            if (found && ++batTick >= 80) { batTick = 0; UpdateBattery(); }       // toutes les ~5 s
+            if (found && xiRescan && !padKind.StartsWith("wii") && string.Join(" · ", main.PadNamesConnected()) != padNamesShown) BuildHints(found);          // une autre manette vient d'être branchée ou éteinte : la vignette mauve est mise à jour
             if (!found) { lastButtons = 0; return; }
             if (!IsActive)
             {
