@@ -241,8 +241,9 @@ public partial class MainWindow
                 ed.KeyDown += (_, ke) => { if (ke.Key == System.Windows.Input.Key.Enter || ke.Key == System.Windows.Input.Key.Escape) { if (ke.Key == System.Windows.Input.Key.Escape) ed.Text = p.Name; Done(); } };
                 nameHost.Content = ed; ed.Focus(); ed.SelectAll();
             };
-            var info = new TextBlock { Text = PadModelOf(p.Key, p.Driver) + " · pilote le Big Picture et les jeux", FontSize = 12, Foreground = Res("MutedBrush"), Margin = new Thickness(0, 4, 0, 0), TextWrapping = TextWrapping.Wrap, ToolTip = "Identifiant USB " + p.Key + " · " + p.Driver };
-            mid.Children.Add(nameHost); mid.Children.Add(info);
+            var info = new TextBlock { Text = PadModelOf(p.Key, p.Driver), FontSize = 12, Foreground = Res("MutedBrush"), Margin = new Thickness(0, 4, 0, 0), TextWrapping = TextWrapping.Wrap, ToolTip = "Identifiant USB " + p.Key + " · " + p.Driver };
+            mid.Children.Add(nameHost);          // seulement le nom de la manette
+            nameHost.ToolTip = info.ToolTip;
             var pill = new Border { CornerRadius = new CornerRadius(12), Padding = new Thickness(12, 4, 12, 4), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 0, 0),
                 Background = on ? new SolidColorBrush(Color.FromArgb(0x40, 90, 220, 140)) : new SolidColorBrush(Color.FromArgb(0x30, 160, 160, 170)) };
             pill.Child = new TextBlock { Text = on ? "● Connectée" : "○ Absente", FontSize = 12, FontWeight = FontWeights.SemiBold, Foreground = on ? new SolidColorBrush(Color.FromRgb(110, 235, 160)) : Res("MutedBrush") };
