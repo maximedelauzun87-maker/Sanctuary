@@ -535,10 +535,10 @@ public partial class BigPictureWindow : Window
             XHint("Start", null, "Menu");
             return;
         }
-        if (style == "nintendo")          // 8BitDo / Switch : les lettres sont imprimées autrement (A à droite, B en bas) : le bouton du bas (« B ») valide
+        if (style == "nintendo")          // 8BitDo en X-input : les lettres imprimées sont les mêmes que sur Xbox (A valide, B revient), mais placées comme sur Nintendo
         {
-            XHint("B", Color.FromRgb(250, 204, 21), "Ouvrir");
-            XHint("A", Color.FromRgb(239, 68, 68), "Retour");
+            XHint("A", Color.FromRgb(239, 68, 68), "Ouvrir");
+            XHint("B", Color.FromRgb(250, 204, 21), "Retour");
             XHint("L  R", null, "◀ Plateforme ▶");
             XHint("R3", null, "PC / Rétro");
             XHint("Select", null, "Rechercher");
@@ -568,6 +568,8 @@ public partial class BigPictureWindow : Window
 
     void XHint(string glyph, Color? color, string label)
     {
+        return;          // plus de boutons affichés en bas : seule la vignette mauve avec le nom des manettes reste
+#pragma warning disable CS0162
         FrameworkElement icon;
         if (color is Color c)
             icon = new Border { Width = 30, Height = 30, CornerRadius = new CornerRadius(15), Background = new SolidColorBrush(c), Margin = new Thickness(0, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center,
@@ -579,6 +581,7 @@ public partial class BigPictureWindow : Window
         if (hintRow == null) HintRow(null);
         hintRow.Children.Add(icon);
         hintRow.Children.Add(new TextBlock { Text = label, FontSize = 15, FontWeight = FontWeights.SemiBold, Foreground = new SolidColorBrush(Color.FromRgb(215, 219, 232)), Margin = new Thickness(0, 0, 26, 0), VerticalAlignment = VerticalAlignment.Center });
+#pragma warning restore CS0162
     }
 
 
@@ -648,6 +651,10 @@ public partial class BigPictureWindow : Window
     }
 
     // ---------------------------------------------------------------- écran d'entrée : PC / Consoles rétro (deux grandes tuiles)
+    readonly List<TextBlock> entryGo = new(); readonly TextBlock entryPads = new() { FontSize = 18, FontWeight = FontWeights.SemiBold, Foreground = new SolidColorBrush(Color.FromRgb(215, 219, 232)), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, 48), IsHitTestVisible = false,
+        Effect = new DropShadowEffect { Color = Colors.Black, BlurRadius = 10, ShadowDepth = 1, Opacity = 0.9 } };
+    static string LastGroupFile => System.IO.Path.Combine(Paths.Data, "bp_dernier_espace.txt");
+    static string ReadLastGroup() { try { return System.IO.File.Exists(LastGroupFile) ? System.IO.File.ReadAllText(LastGroupFile).Trim() : ""; } catch { return ""; } }
     Grid entry; bool entryOn; int entrySel; readonly List<Border> entryTiles = new(); readonly List<TextBlock> entryCounts = new();
 
     bool CanEntry() => tabGroup.Contains("pc") && tabGroup.Contains("emu");
@@ -696,6 +703,7 @@ public partial class BigPictureWindow : Window
         var help = new TextBlock { Text = "◄ ►  choisir      A  valider      B  quitter", FontSize = 16, Foreground = new SolidColorBrush(Color.FromRgb(200, 205, 225)), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, 38), IsHitTestVisible = false,
             Effect = new DropShadowEffect { Color = Colors.Black, BlurRadius = 10, ShadowDepth = 1, Opacity = 0.9 } };
 
+        help.Visibility = Visibility.Collapsed;          // plus de rappel des boutons en bas
         var pcTile = MakeEntryTile(0, "🖥", "PC", "STEAM · EPIC · GOG · XBOX…", Color.FromRgb(0, 255, 200),
             new LinearGradientBrush(new GradientStopCollection { new(Color.FromRgb(0, 255, 200), 0), new(Color.FromRgb(40, 140, 255), 0.5), new(Color.FromRgb(170, 80, 255), 1) }, 0), new FontFamily("Bahnschrift"));          // bandeau « RGB » façon clavier gamer
         var retroTile = MakeEntryTile(1, "🕹", "RETRO", "SNES · N64 · PS2 · WII · SEGA…", Color.FromRgb(255, 90, 200),
@@ -706,7 +714,7 @@ public partial class BigPictureWindow : Window
         pcPanel.Cursor = Cursors.Hand; retroPanel.Cursor = Cursors.Hand;
 
         entry.Children.Add(retroPanel); entry.Children.Add(pcPanel); entry.Children.Add(neonLine);
-        entry.Children.Add(pcTile); entry.Children.Add(retroTile); entry.Children.Add(help);
+        entry.Children.Add(pcTile); entry.Children.Add(retroTile); entry.Children.Add(help); entry.Children.Add(entryPads); Panel.SetZIndex(entryPads, 50);
         entry.SizeChanged += (_, _) => LayoutEntry(pcPanel, retroPanel, neonLine, pcTile, retroTile, sun, floor, grid, pcDeco, retroDeco);
         root.Children.Add(entry);
         ShowEntry();      // visible dès la création de la fenêtre : la bibliothèque n'apparaît jamais avant les tuiles
@@ -811,9 +819,12 @@ public partial class BigPictureWindow : Window
             Effect = new DropShadowEffect { Color = glow, BlurRadius = 26, ShadowDepth = 0, Opacity = 1 } });
         sp.Children.Add(new TextBlock { Text = "G A M I N G", FontSize = 34, FontWeight = FontWeights.Black, FontFamily = font, Foreground = new SolidColorBrush(glow), HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, -4, 0, 0),
             Effect = new DropShadowEffect { Color = glow, BlurRadius = 18, ShadowDepth = 0, Opacity = 1 } });
+        var go = new TextBlock { Text = "A   ENTRER", FontSize = 20, FontWeight = FontWeights.Black, FontFamily = font, Foreground = new SolidColorBrush(glow), HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 22, 0, 0), Visibility = Visibility.Collapsed,
+            Effect = new DropShadowEffect { Color = glow, BlurRadius = 16, ShadowDepth = 0, Opacity = 1 } };
+        entryGo.Add(go);
         sp.Children.Add(new Border { Height = 6, Width = 300, CornerRadius = new CornerRadius(3), Background = bar, Margin = new Thickness(0, 10, 0, 6), HorizontalAlignment = HorizontalAlignment.Center, Effect = new DropShadowEffect { Color = glow, BlurRadius = 16, ShadowDepth = 0, Opacity = 0.9 } });
-        sp.Children.Add(new TextBlock { Text = sub, FontSize = 15, FontWeight = FontWeights.SemiBold, Foreground = new SolidColorBrush(Color.FromArgb(0xE0, glow.R, glow.G, glow.B)), HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 4, 0, 0) });
-        sp.Children.Add(cnt);
+        // (plus de liste de plateformes ni de nombre de jeux sous le titre)
+        sp.Children.Add(go);          // « A ENTRER » : visible seulement sur la moitié sélectionnée
         var t = new Border { Width = 560, Height = 440, VerticalAlignment = VerticalAlignment.Center, Background = Brushes.Transparent, RenderTransformOrigin = new Point(0.5, 0.5), RenderTransform = new ScaleTransform(1, 1), Tag = glow, Child = sp, IsHitTestVisible = false };
         entryTiles.Add(t);
         return t;
@@ -826,7 +837,8 @@ public partial class BigPictureWindow : Window
             bool on = entrySel == i;
             var st = (ScaleTransform)entryTiles[i].RenderTransform;
             st.ScaleX = st.ScaleY = on ? 1.1 : 0.9;
-            entryTiles[i].Opacity = on ? 1 : 0.6;
+            entryTiles[i].Opacity = on ? 1 : 0.45;
+            if (i < entryGo.Count) entryGo[i].Visibility = on ? Visibility.Visible : Visibility.Collapsed;
             if (i < entryDims.Count) entryDims[i].Visibility = on ? Visibility.Collapsed : Visibility.Visible;          // la moitié non choisie est assombrie
         }
     }
@@ -842,7 +854,14 @@ public partial class BigPictureWindow : Window
         }
         catch { }
         if (musicOpen) CloseMusicList();
-        entrySel = bgGroup == "emu" ? 1 : 0; RefreshEntry();
+        var lastG = ReadLastGroup(); entrySel = lastG == "emu" ? 1 : lastG == "pc" ? 0 : bgGroup == "emu" ? 1 : 0; RefreshEntry();          // l'espace choisi la dernière fois est présélectionné
+        try
+        {
+            void ShowPads() { var pn = main.PadNamesConnected(); entryPads.Text = pn.Count > 0 ? "🎮  " + string.Join("   ·   ", pn) : ""; }
+            ShowPads();
+            _ = Task.Delay(900).ContinueWith(_ => Dispatcher.BeginInvoke(new Action(() => { if (entryOn) ShowPads(); })));          // la liste des manettes se lit en arrière-plan : on la relit juste après
+        }
+        catch { }
         entry.Visibility = Visibility.Visible; entryOn = true;
     }
 
@@ -850,6 +869,7 @@ public partial class BigPictureWindow : Window
     {
         if (!entryOn) return;
         entryOn = false; entry.Visibility = Visibility.Collapsed; BigSound.Move();
+        try { System.IO.File.WriteAllText(LastGroupFile, i == 0 ? "pc" : "emu"); } catch { }
         SetGroup(i == 0 ? "pc" : "emu");
         Focus();
     }
@@ -2144,7 +2164,7 @@ public partial class BigPictureWindow : Window
             plats.Children.Add(new TextBlock { Text = ci.Name.ToUpperInvariant(), FontSize = 24, FontWeight = FontWeights.Black, FontFamily = new FontFamily("Consolas, Courier New"), Foreground = accentBrush, VerticalAlignment = VerticalAlignment.Center });
         }
         else foreach (var p in g.PlatKeys) { var ic = PlatformIcons.Create(p, 26, Brushes.White); ic.Margin = new Thickness(0, 0, 14, 0); plats.Children.Add(ic); }
-        plats.Margin = new Thickness(2, 10, 0, 0);
+        plats.Margin = new Thickness(2, 10, 0, 0); plats.Visibility = Visibility.Collapsed;          // plus de plateformes écrites sous le titre
 
         bool play = g.LaunchVisibility == Visibility.Visible || (main.Ps3EntryOf(g) != null && main.Rpcs3Ready) || main.EmuEntryOf(g) != null;
         playBtn.Visibility = Visibility.Visible; sheetBtn.Visibility = Visibility.Visible;
