@@ -83,24 +83,23 @@ public partial class MainWindow
             if (padStyleCard == null)
             {
                 var box = new StackPanel();
-                box.Children.Add(new TextBlock { Text = "🎮  Boutons affichés en bas de Big Picture", FontSize = 14, FontWeight = FontWeights.SemiBold, Foreground = Res("TextBrush") });
-                padStyleInfo = new TextBlock { TextWrapping = TextWrapping.Wrap, Foreground = Res("TextBrush"), Margin = new Thickness(0, 6, 0, 8) };
+                padStyleInfo = new TextBlock { TextWrapping = TextWrapping.Wrap, Foreground = Res("TextBrush"), Margin = new Thickness(0, 0, 0, 8), FontWeight = FontWeights.SemiBold };
                 box.Children.Add(padStyleInfo);
-                box.Children.Add(new TextBlock { Text = "Choisis les lettres de ta manette : c'est retenu pour cette référence de manette et réappliqué dès qu'elle est reconnue (ex. 8BitDo SN30 Pro en X-input : « Nintendo »).", TextWrapping = TextWrapping.Wrap, Foreground = Res("MutedBrush"), Margin = new Thickness(0, 0, 0, 10) });
+                box.Children.Add(new TextBlock { Text = "Choisis la disposition des boutons de ta manette (c'est retenu pour cette référence et réappliqué dès qu'elle est reconnue), puis le nom affiché en bas de Big Picture.", Foreground = Res("MutedBrush"), FontSize = 12, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 8) });
                 styleCombo = new ComboBox { Width = 300, HorizontalAlignment = HorizontalAlignment.Left };
-                var items = new[] { ("", "Automatique (d'après la référence)"), ("xbox", "Xbox (A B X Y)"), ("sony", "PlayStation (✕ ○ □ △)"), ("nintendo", "Nintendo / 8BitDo (B en bas, A à droite)") };
+                var items = new[] { ("", "Automatique (d'après la référence)"), ("xbox", "Xbox (A B X Y)"), ("sony", "PlayStation (✕ ○ □ △)"), ("nintendo", "Nintendo / 8BitDo (B en bas, A à droite)"), ("sega", "Sega (A B C, 8BitDo M30)") };
                 foreach (var (k, n) in items) styleCombo.Items.Add(new ComboBoxItem { Content = n, Tag = k });
                 styleCombo.SelectionChanged += (_, _) =>
                 {
                     if (padStyleLoading) return;
                     var k = (styleCombo.SelectedItem as ComboBoxItem)?.Tag as string ?? "";
                     var nm = nameRef?.Text.Trim() ?? "";
-                    if (k == "nintendo" && nm.Length == 0) { nm = "8BitDo SN30 Pro"; padStyleLoading = true; nameRef.Text = nm; padStyleLoading = false; }
+                    if (k is "nintendo" or "sega" && nm.Length == 0) { nm = FirstPadModel() is { Length: > 0 } dn && dn.StartsWith("8BitDo") ? dn : (k == "sega" ? "8BitDo M30" : "8BitDo SN30 Pro"); padStyleLoading = true; nameRef.Text = nm; padStyleLoading = false; }
                     PadProfiles.Set(padStyleKey, k, nm);
                     SetStatus("🎮 Boutons de Big Picture pour " + (padStyleKey == "*" ? "toutes les manettes" : padStyleKey) + " : " + (k.Length == 0 ? "automatique" : k) + " (visible à la prochaine ouverture de Big Picture)");
                 };
                 box.Children.Add(styleCombo);
-                box.Children.Add(new TextBlock { Text = "Nom affiché en bas de Big Picture (vide = nom détecté)", Foreground = Res("MutedBrush"), Margin = new Thickness(0, 12, 0, 4) });
+                box.Children.Add(new TextBlock { Text = "Nom affiché (vide = nom détecté)", Foreground = Res("MutedBrush"), Margin = new Thickness(0, 10, 0, 4) });
                 nameRef = new TextBox { Width = 300, HorizontalAlignment = HorizontalAlignment.Left, Padding = new Thickness(6, 4, 6, 4) };
                 nameRef.LostFocus += (_, _) => { if (padStyleLoading) return; var cur = PadProfiles.GetExact(padStyleKey); var typed = nameRef.Text.Trim(); if (typed == (FirstPadModel() ?? "")) typed = ""; PadProfiles.Set(padStyleKey, cur.Style, typed); };
                 box.Children.Add(nameRef);
@@ -123,7 +122,7 @@ public partial class MainWindow
             string shown = cur.Name.Length > 0 ? cur.Name : (FirstPadModel() ?? "Manette");          // même nom que celui affiché en bas de Big Picture
             padStyleInfo.Text = string.IsNullOrEmpty(key) ? "Aucune manette détectée : le choix s'appliquera à toutes les manettes." : "Manette détectée : " + shown + "  ·  référence " + key;
             padStyleLoading = true;
-            styleCombo.SelectedIndex = Math.Max(0, new[] { "", "xbox", "sony", "nintendo" }.ToList().IndexOf(cur.Style));
+            styleCombo.SelectedIndex = Math.Max(0, new[] { "", "xbox", "sony", "nintendo", "sega" }.ToList().IndexOf(cur.Style));
             nameRef.Text = string.IsNullOrEmpty(key) ? cur.Name : shown;
             padStyleLoading = false;
         }

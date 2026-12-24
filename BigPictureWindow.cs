@@ -493,13 +493,14 @@ public partial class BigPictureWindow : Window
     string PadStyle()
     {
         var pr = PadProfiles.Get(padKey);          // réglage retenu pour cette référence de manette (Paramètres > Contrôleurs)
-        if (pr.Style is "xbox" or "sony" or "nintendo") return pr.Style;
+        if (pr.Style is "xbox" or "sony" or "nintendo" or "sega") return pr.Style;
+        if (System.Text.RegularExpressions.Regex.IsMatch(padName ?? "", @"\bm30\b|mega ?drive|genesis|saturn", System.Text.RegularExpressions.RegexOptions.IgnoreCase)) return "sega";          // 8BitDo M30 : manette à 6 boutons façon Sega
         var vid = (padKey ?? "").Split(':')[0].ToUpperInvariant();
         if (vid == "054C") return "sony";          // PlayStation
         if (vid is "057E" or "2DC8") return "nintendo";          // Nintendo, 8BitDo
         var n = padName ?? "";
         if (n.Contains("Dual", StringComparison.OrdinalIgnoreCase) || n.Contains("PlayStation", StringComparison.OrdinalIgnoreCase)) return "sony";
-        if (System.Text.RegularExpressions.Regex.IsMatch(n, @"8bitdo|sn30|nintendo|switch|pro controller|joy-?con", System.Text.RegularExpressions.RegexOptions.IgnoreCase)) return "nintendo";
+        if (System.Text.RegularExpressions.Regex.IsMatch(n, @"8bitdo|sn30|m30|nintendo|switch|pro controller|joy-?con", System.Text.RegularExpressions.RegexOptions.IgnoreCase)) return "nintendo";
         return "xbox";
     }
 
@@ -510,6 +511,15 @@ public partial class BigPictureWindow : Window
         var style = PadStyle();
         bool sony = style == "sony";      // DualShock / DualSense : les noms des boutons PlayStation
         XHint("✚", null, "Naviguer");
+        if (style == "sega")          // M30 façon Sega : boutons A B C (rangée du bas) et X Y Z (rangée du haut), Start et Mode
+        {
+            XHint("B", Color.FromRgb(250, 204, 21), "Ouvrir");
+            XHint("C", Color.FromRgb(239, 68, 68), "Retour");
+            XHint("L  R", null, "◀ Plateforme ▶");
+            XHint("Mode", null, "Rechercher");
+            XHint("Start", null, "Menu");
+            return;
+        }
         if (style == "nintendo")          // 8BitDo / Switch : les lettres sont imprimées autrement (A à droite, B en bas) : le bouton du bas (« B ») valide
         {
             XHint("B", Color.FromRgb(250, 204, 21), "Ouvrir");

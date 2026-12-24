@@ -28,15 +28,18 @@ public partial class MainWindow
             var p = count > 1 && all.Count == count && rank >= 0 && rank < all.Count ? all[rank] : all.FirstOrDefault();
             bool ds4 = false; try { ds4 = Ds4Running(); } catch { }
             if (ds4 && (p.Key == null || p.Key == "045E:028E")) return "DualShock 4";      // DS4Windows en marche : la « Xbox 360 » vue par Windows (ou rien, si la vraie manette est masquée) est la DualShock 4
-            if (p.Key == "045E:028E" && Bt8BitDoConnected()) return "8BitDo SN30 Pro";      // 8BitDo en X-input : Windows la voit comme une Xbox 360, mais son nom Bluetooth la trahit
+            if (p.Key == "045E:028E" && Bt8BitDoName() is { Length: > 0 } bn) return bn;      // 8BitDo en X-input : Windows la voit comme une Xbox 360, mais son nom Bluetooth la trahit
             return p.Key == null ? null : PadModelOf(p.Key, p.Driver);
         }
         catch { return null; }
     }
 
-    static long btHintAt; static bool btHint;
+    static long btHintAt; static bool btHint; static string btName = "";
     /// <summary>Une manette 8BitDo est-elle connectée en Bluetooth ? (lu en arrière-plan, valeur gardée 15 s ; jamais bloquant)</summary>
-    internal static bool Bt8BitDoConnected()
+    internal static bool Bt8BitDoConnected() { Bt8BitDoName(); return btHint; }
+
+    /// <summary>Modèle 8BitDo connecté en Bluetooth d'après son nom (« 8BitDo M30 », « 8BitDo SN30 Pro »…), ou vide.</summary>
+    internal static string Bt8BitDoName()
     {
         if (Environment.TickCount64 - btHintAt > 15000)
         {
@@ -47,12 +50,15 @@ public partial class MainWindow
                 {
                     var sel = Windows.Devices.Bluetooth.BluetoothDevice.GetDeviceSelectorFromConnectionStatus(Windows.Devices.Bluetooth.BluetoothConnectionStatus.Connected);
                     var devs = await Windows.Devices.Enumeration.DeviceInformation.FindAllAsync(sel);
-                    btHint = devs.Any(d => System.Text.RegularExpressions.Regex.IsMatch(d.Name ?? "", @"8bitdo|sn30", System.Text.RegularExpressions.RegexOptions.IgnoreCase));
+                    var hit = devs.Select(d => d.Name ?? "").FirstOrDefault(n => System.Text.RegularExpressions.Regex.IsMatch(n, @"8bitdo|sn30|m30", System.Text.RegularExpressions.RegexOptions.IgnoreCase));
+                    btHint = hit != null;
+                    btName = hit == null ? "" : System.Text.RegularExpressions.Regex.IsMatch(hit, @"m30", System.Text.RegularExpressions.RegexOptions.IgnoreCase) ? "8BitDo M30"
+                           : System.Text.RegularExpressions.Regex.IsMatch(hit, @"sn30", System.Text.RegularExpressions.RegexOptions.IgnoreCase) ? "8BitDo SN30 Pro" : hit.Replace(" gamepad", "").Trim();
                 }
-                catch { btHint = false; }
+                catch { btHint = false; btName = ""; }
             });
         }
-        return btHint;
+        return btName;
     }
 
     /// <summary>Manettes branchées en ce moment : (clé, nom du pilote). Plusieurs manettes identiques reçoivent un numéro (#1, #2…).</summary>
