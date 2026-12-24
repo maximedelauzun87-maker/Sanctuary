@@ -74,6 +74,7 @@ public partial class MainWindow
                 if (joyGetDevCapsW((UIntPtr)id, out var caps, (uint)Marshal.SizeOf<JoyCapsW>()) != 0) continue;
                 var baseKey = $"{caps.Mid:X4}:{caps.Pid:X4}";
                 if (IsPhantomPad(baseKey, caps.Name)) continue;      // Wiimote / DolphinBar : gérées à part, ce ne sont pas des manettes à lister
+                if (baseKey.StartsWith("045E:") && Bt8BitDoName() is { Length: > 0 } btn) baseKey += "~" + btn;          // 8BitDo en X-input : même référence que toutes les Xbox, on la distingue par son nom Bluetooth (M30 et SN30 = deux lignes)
                 res.Add((baseKey, string.IsNullOrWhiteSpace(caps.Name) ? "Manette" : caps.Name.Trim(), id));
             }
             catch { }
@@ -94,6 +95,7 @@ public partial class MainWindow
     /// <summary>Nom du modèle quand on le connaît (identifiant USB), sinon le type.</summary>
     static string PadModelOf(string key, string driver)
     {
+        if (key.Contains('~')) return key.Substring(key.IndexOf('~') + 1);          // nom Bluetooth (8BitDo M30…)
         switch (key.ToUpperInvariant())
         {
             case "045E:028E": return "Xbox 360";

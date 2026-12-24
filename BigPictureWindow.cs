@@ -492,7 +492,7 @@ public partial class BigPictureWindow : Window
     /// <summary>Disposition des lettres de la manette : « xbox », « sony » ou « nintendo ». Forcée par le fichier manette_style.txt (dans le dossier de données) sinon devinée d'après son nom.</summary>
     string PadStyle()
     {
-        var pr = PadProfiles.Get(padKey);          // réglage retenu pour cette référence de manette (Paramètres > Contrôleurs)
+        (string Style, string Name) pr = MainWindow.Bt8BitDoName().Length > 0 ? ("", "") : PadProfiles.Get(padKey);          // le nom Bluetooth détecté (M30, SN30…) prime sur un ancien réglage enregistré ; réglage retenu pour cette référence de manette (Paramètres > Contrôleurs)
         if (pr.Style is "xbox" or "sony" or "nintendo" or "sega") return pr.Style;
         if (System.Text.RegularExpressions.Regex.IsMatch(padName ?? "", @"\bm30\b|mega ?drive|genesis|saturn", System.Text.RegularExpressions.RegexOptions.IgnoreCase)) return "sega";          // 8BitDo M30 : manette à 6 boutons façon Sega
         var vid = (padKey ?? "").Split(':')[0].ToUpperInvariant();
@@ -2549,7 +2549,7 @@ public partial class BigPictureWindow : Window
                 padWas = found; padKind = kind;
                 padUserShown = padUser; int xiCnt = 0, xiRank = 0; for (int q = 0; q < 4; q++) if ((xiMask & (1u << q)) != 0) { if (q < (int)padUser) xiRank++; xiCnt++; }
                 padName = found && kind is "xbox" or "generic" or "shield" ? main.FirstPadModel(xiRank, xiCnt) : null;      // modèle de la manette utilisée (affiché en bas)
-                padKey = found ? main.FirstPadKey(xiRank, xiCnt) : null; if (found && kind is "xbox" or "generic" or "shield") { var nm = PadProfiles.Get(padKey).Name; if (nm.Length > 0) padName = nm; }      // référence + nom retenus dans Paramètres > Contrôleurs
+                padKey = found ? main.FirstPadKey(xiRank, xiCnt) : null; if (found && kind is "xbox" or "generic" or "shield") { var nm = MainWindow.Bt8BitDoName().Length > 0 ? "" : PadProfiles.Get(padKey).Name; if (nm.Length > 0) padName = nm; }      // référence + nom retenus dans Paramètres > Contrôleurs
                 BuildHints(found);
                 padStatus.Text = !found ? "🎮  Manette non détectée" : kind == "wiin" ? "🎮  Wiimote + Nunchuk connectés" : kind == "wii" ? "🎮  Wiimote connectée" : padName != null ? "🎮  " + padName + " connectée" : kind == "shield" ? "🎮  Manette SHIELD connectée" : "🎮  Manette connectée";
                 padStatus.Foreground = found ? new SolidColorBrush(Color.FromRgb(90, 220, 140)) : new SolidColorBrush(Color.FromRgb(150, 156, 175));
