@@ -610,38 +610,72 @@ public class BigSheet : Grid
     /// <summary>Carte de la fiche : intitulé, pourcentage, barre et icônes de tous les succès / trophées.</summary>
     void RenderIconCard(List<AchItem> items, string label)
     {
-            int e = items.Count(x => x.Earned == true); double pc = 100.0 * e / items.Count;
-            var accentBrush = new SolidColorBrush(accent);
-            var box = new StackPanel();
-            var head = new DockPanel();
-            var pct = new TextBlock { Text = $"{Math.Round(pc)} %", FontSize = 18, FontWeight = FontWeights.Black, Foreground = accentBrush };
-            DockPanel.SetDock(pct, Dock.Right); head.Children.Add(pct);
-            head.Children.Add(new TextBlock { Text = $"🏆  {label}   {e} / {items.Count}", FontSize = 14, FontWeight = FontWeights.Bold, Foreground = Brushes.White });
-            box.Children.Add(head);
-            var bar = new Grid { Height = 7, Margin = new Thickness(0, 8, 0, 8) };
-            bar.Children.Add(new Border { CornerRadius = new CornerRadius(4), Background = new SolidColorBrush(Color.FromArgb(0x50, 255, 255, 255)) });
-            var fill = new Border { CornerRadius = new CornerRadius(4), HorizontalAlignment = HorizontalAlignment.Left, Background = accentBrush };
-            bar.Children.Add(fill);
-            bar.SizeChanged += (_, ev) => fill.Width = ev.NewSize.Width * Math.Clamp(pc / 100, 0, 1);
-            box.Children.Add(bar);
-            var icons = new WrapPanel { Margin = new Thickness(0, 2, 0, 0) };
-            foreach (var it in items.Where(x => x.Earned == true).OrderByDescending(x => x.Date).Concat(items.Where(x => x.Earned != true)))
+        int e = items.Count(x => x.Earned == true); double pc = 100.0 * e / items.Count;
+        var accentBrush = new SolidColorBrush(accent);
+        var box = new StackPanel();
+        box.Children.Add(new TextBlock { Text = $"🏆  {(label.StartsWith("TROPH") ? "Mes trophées" : "Mes succès")} : {e} / {items.Count}  ({Math.Round(pc)} %)", FontSize = 18, FontWeight = FontWeights.Bold, Foreground = Brushes.White, VerticalAlignment = VerticalAlignment.Center });
+        var bar = new Grid { Height = 8, Margin = new Thickness(0, 8, 0, 12), MaxWidth = 700, HorizontalAlignment = HorizontalAlignment.Left, Width = 700 };
+        bar.Children.Add(new Border { CornerRadius = new CornerRadius(4), Background = new SolidColorBrush(Color.FromArgb(0x50, 255, 255, 255)) });
+        bar.Children.Add(new Border { CornerRadius = new CornerRadius(4), HorizontalAlignment = HorizontalAlignment.Left, Width = 700 * Math.Clamp(pc / 100, 0, 1), Background = accentBrush });
+        box.Children.Add(bar);
+        achBox.Children.Clear();
+        achBox.Children.Add(box);
+        AchGroups(achBox, items);
+    }
+
+    static BitmapImage LoadAchIcon(string icon)
+    {
+        BitmapImage bi;
+        try { bi = new BitmapImage(); bi.BeginInit(); bi.CacheOption = BitmapCacheOption.OnLoad; bi.DecodePixelWidth = 112; bi.UriSource = new Uri(icon, UriKind.RelativeOrAbsolute); bi.EndInit(); }
+        catch { var bytes = System.IO.File.ReadAllBytes(new Uri(icon).LocalPath); bi = new BitmapImage(); bi.BeginInit(); bi.CacheOption = BitmapCacheOption.OnLoad; bi.DecodePixelWidth = 112; bi.StreamSource = new System.IO.MemoryStream(bytes); bi.EndInit(); }          // icônes locales (trophées RPCS3) : lecture directe du fichier
+        return bi;
+    }
+
+    /// <summary>Succès présentés comme sur la fiche du bureau : « ✔ Débloqués (n) » puis « 🔒 Verrouillés (n) », une rangée d'icônes chacun (+N pour tout voir), détail sous la sélection.</summary>
+    void AchGroups(Panel host, List<AchItem> items)
+    {
+            var unlocked = items.Where(i => i.Earned == true).OrderByDescending(i => i.Date).ToList();
+            var locked = items.Where(i => i.Earned != true).ToList();
+            Func<AchItem, FrameworkElement> cell = it =>
             {
-                try
-                {
-                    BitmapImage bi;
-                    try { bi = new BitmapImage(); bi.BeginInit(); bi.CacheOption = BitmapCacheOption.OnLoad; bi.DecodePixelWidth = 80; bi.UriSource = new Uri(it.Icon, UriKind.RelativeOrAbsolute); bi.EndInit(); }
-                    catch { var bytes = System.IO.File.ReadAllBytes(new Uri(it.Icon).LocalPath); bi = new BitmapImage(); bi.BeginInit(); bi.CacheOption = BitmapCacheOption.OnLoad; bi.DecodePixelWidth = 80; bi.StreamSource = new System.IO.MemoryStream(bytes); bi.EndInit(); }
-                    icons.Children.Add(new Image { Source = bi, Width = 38, Height = 38, Margin = new Thickness(0, 0, 6, 6), Opacity = it.Earned == true ? 1 : 0.35, ToolTip = it.Title + (string.IsNullOrWhiteSpace(it.Desc) ? "" : "\n" + it.Desc) });
-                }
-                catch
-                {
-                    icons.Children.Add(new TextBlock { Text = "🏆", FontSize = 26, Width = 38, Height = 38, Margin = new Thickness(0, 0, 6, 6), Opacity = it.Earned == true ? 1 : 0.35, ToolTip = it.Title + (string.IsNullOrWhiteSpace(it.Desc) ? "" : "\n" + it.Desc) });
-                }
+                // présentation façon Steam : bandeau d'icônes ; le détail (titre, description, date, rareté) s'affiche dessous à la sélection
+                bool ok = it.Earned == true;
+                var ic = new Image { Stretch = Stretch.UniformToFill, Opacity = ok ? 1 : 0.45 };
+                if (!string.IsNullOrWhiteSpace(it.Icon))
+                    try
+                    {
+                        var bi = LoadAchIcon(it.Icon);
+                        ic.Source = ok ? bi : new FormatConvertedBitmap(bi, PixelFormats.Gray8, null, 0);          // verrouillé : en niveaux de gris
+                    }
+                    catch { }
+                var cellGrid = new Grid();
+                cellGrid.Children.Add(new TextBlock { Text = "🏆", FontSize = 24, Opacity = 0.5, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center });
+                cellGrid.Children.Add(ic);
+                if (ok) cellGrid.Children.Add(new Border { Width = 18, Height = 18, CornerRadius = new CornerRadius(9), Background = new SolidColorBrush(Color.FromRgb(0x22, 0xc5, 0x5e)), HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 3, 3, 0), IsHitTestVisible = false,
+                    Child = new TextBlock { Text = "✔", FontSize = 10, FontWeight = FontWeights.Bold, Foreground = Brushes.White, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center } });
+                else cellGrid.Children.Add(new TextBlock { Text = "🔒", FontSize = 14, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 4, 3), IsHitTestVisible = false });
+                string when = ok ? (it.Date > 0 ? "Débloqué le " + DateTimeOffset.FromUnixTimeSeconds((long)it.Date).LocalDateTime.ToString("d MMM yyyy") : "Débloqué")
+                                 : (it.Rarity is double rr && rr > 0 ? $"{rr:0.#} % des joueurs" : "Verrouillé");
+                var b = new Border { Width = 56, Height = 56, CornerRadius = new CornerRadius(6), Margin = new Thickness(0, 0, 8, 8), Cursor = Cursors.Hand, ClipToBounds = true, Child = cellGrid,
+                    Background = new SolidColorBrush(Color.FromArgb(0x50, 0, 0, 0)), BorderThickness = new Thickness(2), BorderBrush = ok ? new SolidColorBrush(Color.FromArgb(0xA0, 234, 179, 8)) : new SolidColorBrush(Color.FromArgb(0x40, 255, 255, 255)),
+                    Tag = (ok ? "✔  " : "🔒  ") + it.Title + (string.IsNullOrWhiteSpace(it.Desc) ? "" : "  —  " + it.Desc) + "   ·   " + when + "   ·   Ⓐ : guide",
+                    ToolTip = (ok ? "✔ " : "🔒 ") + it.Title + (string.IsNullOrWhiteSpace(it.Desc) ? "" : "\n" + it.Desc) + "\n" + when };
+                var itRef = it;
+                b.MouseLeftButtonUp += (_, _) => new AchGuideWindow(owner, game.Name, itRef.Title, itRef.Url, MainWindow.AchKind(string.Join(" ", game.Platforms ?? new List<string>()))).Show();
+                return b;
+            };
+            // comme Steam : débloqués en haut, verrouillés en bas ; chaque groupe = une rangée, puis « +N » (tout afficher) et « − » (replier)
+            if (unlocked.Count > 0)
+            {
+                host.Children.Add(new TextBlock { Text = $"✔ Débloqués ({unlocked.Count})", FontSize = 14, FontWeight = FontWeights.SemiBold, Foreground = Brushes.White, Margin = new Thickness(0, 0, 0, 6) });
+                PagedStrip(host, unlocked, cell, 14, true);
             }
-            box.Children.Add(icons);
-            achBox.Children.Clear();
-            achBox.Children.Add(box);
+            if (locked.Count > 0)
+            {
+                host.Children.Add(new TextBlock { Text = $"🔒 Verrouillés ({locked.Count})", FontSize = 14, FontWeight = FontWeights.SemiBold, Foreground = Brushes.White, Margin = new Thickness(0, 8, 0, 6) });
+                PagedStrip(host, locked, cell, 14, true);
+            }
+            host.Children.Add(achDetail);
     }
 
     /// <summary>Jeu émulé (PCSX2, DuckStation…) : même carte que pour les trophées PS3, avec les succès RetroAchievements.</summary>
@@ -707,48 +741,7 @@ public class BigSheet : Grid
 
             int nEarned = items.Count(i => i.Earned == true), nTotal = items.Count;
             if (ps3Only || a.Total == 0) { double pc = 100.0 * nEarned / Math.Max(1, nTotal); headTxt.Text = $"🏆  {nEarned} / {nTotal}  ({Math.Round(pc)} %)"; barFill.Width = 700 * Math.Clamp(pc / 100, 0, 1); }
-            var unlocked = items.Where(i => i.Earned == true).OrderByDescending(i => i.Date).ToList();
-            var locked = items.Where(i => i.Earned != true).ToList();
-            Func<AchItem, FrameworkElement> cell = it =>
-            {
-                // présentation façon Steam : bandeau d'icônes ; le détail (titre, description, date, rareté) s'affiche dessous à la sélection
-                bool ok = it.Earned == true;
-                var ic = new Image { Stretch = Stretch.UniformToFill, Opacity = ok ? 1 : 0.45 };
-                if (!string.IsNullOrWhiteSpace(it.Icon))
-                    try
-                    {
-                        var bi = new BitmapImage(); bi.BeginInit(); bi.UriSource = new Uri(it.Icon); bi.DecodePixelWidth = 112; bi.CacheOption = BitmapCacheOption.OnLoad; bi.EndInit();
-                        ic.Source = ok ? bi : new FormatConvertedBitmap(bi, PixelFormats.Gray8, null, 0);          // verrouillé : en niveaux de gris
-                    }
-                    catch { }
-                var cellGrid = new Grid();
-                cellGrid.Children.Add(new TextBlock { Text = "🏆", FontSize = 24, Opacity = 0.5, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center });
-                cellGrid.Children.Add(ic);
-                if (ok) cellGrid.Children.Add(new Border { Width = 18, Height = 18, CornerRadius = new CornerRadius(9), Background = new SolidColorBrush(Color.FromRgb(0x22, 0xc5, 0x5e)), HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 3, 3, 0), IsHitTestVisible = false,
-                    Child = new TextBlock { Text = "✔", FontSize = 10, FontWeight = FontWeights.Bold, Foreground = Brushes.White, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center } });
-                else cellGrid.Children.Add(new TextBlock { Text = "🔒", FontSize = 14, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 4, 3), IsHitTestVisible = false });
-                string when = ok ? (it.Date > 0 ? "Débloqué le " + DateTimeOffset.FromUnixTimeSeconds((long)it.Date).LocalDateTime.ToString("d MMM yyyy") : "Débloqué")
-                                 : (it.Rarity is double rr && rr > 0 ? $"{rr:0.#} % des joueurs" : "Verrouillé");
-                var b = new Border { Width = 56, Height = 56, CornerRadius = new CornerRadius(6), Margin = new Thickness(0, 0, 8, 8), Cursor = Cursors.Hand, ClipToBounds = true, Child = cellGrid,
-                    Background = new SolidColorBrush(Color.FromArgb(0x50, 0, 0, 0)), BorderThickness = new Thickness(2), BorderBrush = ok ? new SolidColorBrush(Color.FromArgb(0xA0, 234, 179, 8)) : new SolidColorBrush(Color.FromArgb(0x40, 255, 255, 255)),
-                    Tag = (ok ? "✔  " : "🔒  ") + it.Title + (string.IsNullOrWhiteSpace(it.Desc) ? "" : "  —  " + it.Desc) + "   ·   " + when + "   ·   Ⓐ : guide",
-                    ToolTip = (ok ? "✔ " : "🔒 ") + it.Title + (string.IsNullOrWhiteSpace(it.Desc) ? "" : "\n" + it.Desc) + "\n" + when };
-                var itRef = it;
-                b.MouseLeftButtonUp += (_, _) => new AchGuideWindow(owner, game.Name, itRef.Title, itRef.Url, MainWindow.AchKind(string.Join(" ", game.Platforms ?? new List<string>()))).Show();
-                return b;
-            };
-            // comme Steam : débloqués en haut, verrouillés en bas ; chaque groupe = une rangée, puis « +N » (tout afficher) et « − » (replier)
-            if (unlocked.Count > 0)
-            {
-                achBox.Children.Add(new TextBlock { Text = $"✔ Débloqués ({unlocked.Count})", FontSize = 14, FontWeight = FontWeights.SemiBold, Foreground = Brushes.White, Margin = new Thickness(0, 0, 0, 6) });
-                PagedStrip(achBox, unlocked, cell, 14, true);
-            }
-            if (locked.Count > 0)
-            {
-                achBox.Children.Add(new TextBlock { Text = $"🔒 Verrouillés ({locked.Count})", FontSize = 14, FontWeight = FontWeights.SemiBold, Foreground = Brushes.White, Margin = new Thickness(0, 8, 0, 6) });
-                PagedStrip(achBox, locked, cell, 14, true);
-            }
-            achBox.Children.Add(achDetail);
+            AchGroups(achBox, items);
         }
         catch (Exception ex) { try { main.LogAdd("Fiche Big Picture, succès : " + ex.Message); } catch { } }
     }
