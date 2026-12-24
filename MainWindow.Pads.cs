@@ -63,7 +63,18 @@ public partial class MainWindow
     }
 
     /// <summary>Noms des manettes connectées en ce moment (le nom choisi dans la liste des manettes, sinon le modèle détecté), pour la vignette de Big Picture.</summary>
-    internal List<string> PadNamesConnected()
+    static List<string> padNamesMem = new(); static long padNamesAt; static readonly object padNamesGate = new();
+    internal List<string> PadNamesConnected()          // lu en arrière-plan (au plus toutes les 2 s) : Big Picture ne fait plus d'appels Windows sur son fil principal, donc plus de saccades
+    {
+        if (Environment.TickCount64 - padNamesAt > 2000)
+        {
+            padNamesAt = Environment.TickCount64;
+            _ = Task.Run(() => { var l = ComputePadNames(); lock (padNamesGate) padNamesMem = l; });
+        }
+        lock (padNamesGate) return new List<string>(padNamesMem);
+    }
+
+    List<string> ComputePadNames()
     {
         var names = new List<string>();
         try
