@@ -151,6 +151,17 @@ public partial class MainWindow
         padListTimer.Start();
     }
 
+    /// <summary>Retire de la liste toutes les manettes absentes (anciennes références, doublons) ; celles qui sont branchées sont gardées.</summary>
+    void PadClean_Click(object sender, RoutedEventArgs e)
+    {
+        cfg.Pads ??= new();
+        var present = PadsPresent().Select(x => x.Key).ToHashSet();
+        int n = cfg.Pads.RemoveAll(x => !present.Contains(x.Key));
+        if (n > 0) cfg.Save();
+        BuildPadRegs();
+        SetStatus(n > 0 ? $"🧹 {n} manette(s) absente(s) retirée(s) de la liste." : "Aucune manette absente à retirer.");
+    }
+
     void PadDetect_Click(object sender, RoutedEventArgs e)
     {
         var present = PadsPresent();
