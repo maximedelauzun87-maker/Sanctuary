@@ -28,13 +28,12 @@ public partial class MainWindow
             var p = count > 1 && all.Count == count && rank >= 0 && rank < all.Count ? all[rank] : all.FirstOrDefault();
             bool ds4 = false; try { ds4 = Ds4Running(); } catch { }
             if (ds4 && (p.Key == null || p.Key == "045E:028E")) return "DualShock 4";      // DS4Windows en marche : la « Xbox 360 » vue par Windows (ou rien, si la vraie manette est masquée) est la DualShock 4
-            if (p.Key != null && p.Key.StartsWith("045E:") && Bt8BitDoName() is { Length: > 0 } bn) return bn;      // 8BitDo en X-input : Windows la voit comme une Xbox 360, mais son nom Bluetooth la trahit
             return p.Key == null ? null : PadModelOf(p.Key, p.Driver);
         }
         catch { return null; }
     }
 
-    static long btHintAt; static bool btHint; static string btName = "";
+    static long btHintAt; static bool btHint; static string btName = ""; static List<string> btNames = new();
     /// <summary>Une manette 8BitDo est-elle connectée en Bluetooth ? (lu en arrière-plan, valeur gardée 15 s ; jamais bloquant)</summary>
     internal static bool Bt8BitDoConnected() { Bt8BitDoName(); return btHint; }
 
@@ -50,21 +49,25 @@ public partial class MainWindow
                 {
                     var sel = Windows.Devices.Bluetooth.BluetoothDevice.GetDeviceSelectorFromConnectionStatus(Windows.Devices.Bluetooth.BluetoothConnectionStatus.Connected);
                     var devs = await Windows.Devices.Enumeration.DeviceInformation.FindAllAsync(sel);
-                    var hit = devs.Select(d => d.Name ?? "").FirstOrDefault(n => System.Text.RegularExpressions.Regex.IsMatch(n, @"8bitdo|sn30|m30", System.Text.RegularExpressions.RegexOptions.IgnoreCase));
-                    btHint = hit != null;
-                    btName = hit == null ? "" : System.Text.RegularExpressions.Regex.IsMatch(hit, @"m30", System.Text.RegularExpressions.RegexOptions.IgnoreCase) ? "8BitDo M30"
-                           : System.Text.RegularExpressions.Regex.IsMatch(hit, @"sn30", System.Text.RegularExpressions.RegexOptions.IgnoreCase) ? "8BitDo SN30 Pro" : hit.Replace(" gamepad", "").Trim();
+                    var hits = devs.Select(d => d.Name ?? "").Where(n => System.Text.RegularExpressions.Regex.IsMatch(n, @"8bitdo|sn30|m30", System.Text.RegularExpressions.RegexOptions.IgnoreCase)).ToList();
+                    var nice = hits.Select(h => System.Text.RegularExpressions.Regex.IsMatch(h, @"m30", System.Text.RegularExpressions.RegexOptions.IgnoreCase) ? "8BitDo M30"
+                           : System.Text.RegularExpressions.Regex.IsMatch(h, @"sn30", System.Text.RegularExpressions.RegexOptions.IgnoreCase) ? "8BitDo SN30 Pro" : h.Replace(" gamepad", "").Trim()).Distinct().OrderBy(x => x).ToList();
+                    btNames = nice; btHint = nice.Count > 0;
+                    btName = nice.Count > 0 ? nice[0] : "";
                 }
-                catch { btHint = false; btName = ""; }
+                catch { btHint = false; btName = ""; btNames = new(); }
             });
         }
         return btName;
     }
 
+    /// <summary>Tous les modèles 8BitDo connectés en Bluetooth (triés par nom).</summary>
+    internal static List<string> Bt8BitDoNames() { Bt8BitDoName(); return btNames; }
+
     /// <summary>Manettes branchées en ce moment : (clé, nom du pilote). Plusieurs manettes identiques reçoivent un numéro (#1, #2…).</summary>
     List<(string Key, string Driver, uint Id)> PadsPresent()
     {
-        var res = new List<(string, string, uint)>(); var seen = new Dictionary<string, int>();
+        var res = new List<(string, string, uint)>(); var seen = new Dictionary<string, int>(); int n045 = 0;
         for (uint id = 0; id < 16; id++)
         {
             try
@@ -74,7 +77,7 @@ public partial class MainWindow
                 if (joyGetDevCapsW((UIntPtr)id, out var caps, (uint)Marshal.SizeOf<JoyCapsW>()) != 0) continue;
                 var baseKey = $"{caps.Mid:X4}:{caps.Pid:X4}";
                 if (IsPhantomPad(baseKey, caps.Name)) continue;      // Wiimote / DolphinBar : gérées à part, ce ne sont pas des manettes à lister
-                if (baseKey.StartsWith("045E:") && Bt8BitDoName() is { Length: > 0 } btn) baseKey += "~" + btn;          // 8BitDo en X-input : même référence que toutes les Xbox, on la distingue par son nom Bluetooth (M30 et SN30 = deux lignes)
+                if (baseKey.StartsWith("045E:") && Bt8BitDoNames() is { Count: > 0 } bns) baseKey += "~" + bns[Math.Min(n045++, bns.Count - 1)];          // 8BitDo en X-input : même référence que toutes les Xbox, on la distingue par son nom Bluetooth (M30 et SN30 = deux lignes)
                 res.Add((baseKey, string.IsNullOrWhiteSpace(caps.Name) ? "Manette" : caps.Name.Trim(), id));
             }
             catch { }
@@ -290,7 +293,7 @@ public partial class MainWindow
                     if (GetRawInputDeviceInfoW(d.Handle, 0x20000007, name, ref len) == uint.MaxValue) continue;
                     var t = name.ToString(); int a = t.IndexOf("VID", StringComparison.OrdinalIgnoreCase);
                     if (a < 0) continue;
-                    sb.AppendLine("   HID : " + t.Substring(a, Math.Min(34, t.Length - a)) + (ShieldBridge.IsShieldPath(t) ? "   ← NVIDIA" : ""));
+                    sb.AppendLine("   HID : " + t.Substring(a) + (ShieldBridge.IsShieldPath(t) ? "   ← NVIDIA" : ""));
                 }
         }
         catch (Exception ex) { sb.AppendLine("   (lecture HID impossible : " + ex.Message + ")"); }
@@ -359,6 +362,18 @@ public partial class MainWindow
         var tb = new TextBlock { FontFamily = new FontFamily("Consolas"), FontSize = 13, Foreground = Brushes.White, Margin = new Thickness(16), TextWrapping = TextWrapping.Wrap };
         var win = new Window { Title = "Test des manettes", Width = 640, Height = 520, Owner = this, Background = new SolidColorBrush(Color.FromRgb(20, 24, 36)),
             Content = new ScrollViewer { Content = tb, VerticalScrollBarVisibility = ScrollBarVisibility.Auto } };
+        string btDump = "(lecture en cours…)";
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                var sel = Windows.Devices.Bluetooth.BluetoothDevice.GetDeviceSelectorFromConnectionStatus(Windows.Devices.Bluetooth.BluetoothConnectionStatus.Connected);
+                var devs = await Windows.Devices.Enumeration.DeviceInformation.FindAllAsync(sel, new[] { "System.Devices.Aep.DeviceAddress" });
+                var lines = devs.Select(d => "   " + d.Name + " · " + (d.Properties.TryGetValue("System.Devices.Aep.DeviceAddress", out var ad) ? ad : "?") + " · " + d.Id).ToList();
+                btDump = lines.Count == 0 ? "   (aucun)" : string.Join("\n", lines);
+            }
+            catch (Exception ex) { btDump = "   (lecture impossible : " + ex.Message + ")"; }
+        });
         var timer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(100) };
         timer.Tick += (_, _) =>
         {
@@ -381,7 +396,7 @@ public partial class MainWindow
                     var ji = new JoyInfoEx { Size = (uint)Marshal.SizeOf<JoyInfoEx>(), Flags = 0xFF };
                     if (joyGetPosEx(id, ref ji) != 0) continue;
                     any = true;
-                    string name = joyGetDevCapsW((UIntPtr)id, out var caps, (uint)Marshal.SizeOf<JoyCapsW>()) == 0 ? $"{caps.Name} ({caps.Mid:X4}:{caps.Pid:X4})" : "?";
+                    string name = joyGetDevCapsW((UIntPtr)id, out var caps, (uint)Marshal.SizeOf<JoyCapsW>()) == 0 ? $"{caps.Name} ({caps.Mid:X4}:{caps.Pid:X4}) clé {caps.RegKey}" : "?";
                     sb.AppendLine($"Joystick Windows #{id} {name}\n   boutons : {(ji.Buttons == 0 ? "aucun" : PadBtnNames(ji.Buttons & 0xFFFFFFF))}   croix(POV) : {(ji.POV == 0xFFFF || ji.POV == 0xFFFFFFFF ? "-" : (ji.POV / 100).ToString() + "°")}\n   axes X {ji.X}  Y {ji.Y}  Z {ji.Z}  R {ji.R}  U {ji.U}  V {ji.V}");
                 }
                 catch (Exception ex) { sb.AppendLine("Erreur : " + ex.Message); break; }
@@ -390,6 +405,7 @@ public partial class MainWindow
             { var hint8 = RawPad.HintNonXInput(); if (hint8 != null) sb.AppendLine("\n⚠ " + hint8); }
             if (!any) sb.AppendLine("Aucune manette détectée par Windows.\nVérifie : récepteur USB bien branché, manette allumée, piles, et essaie un autre port USB.");
             sb.AppendLine("\nAppareils HID vus par Windows :"); sb.Append(HidDevicesText());
+            sb.AppendLine("\nAppareils Bluetooth connectés (nom · adresse · identifiant) :"); sb.AppendLine(btDump);
             tb.Text = sb.ToString();
         };
         win.Closed += (_, _) => timer.Stop();
