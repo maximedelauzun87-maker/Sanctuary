@@ -79,6 +79,8 @@ public partial class MainWindow
     {
         try
         {
+            return;          // plus de réglage manuel : les boutons et le nom suivent la manette utilisée
+#pragma warning disable CS0162
             if (PadStyleHost == null) return;
             if (padStyleCard == null)
             {
@@ -109,6 +111,7 @@ public partial class MainWindow
             RefreshPadStyleCard();
         }
         catch { }
+#pragma warning restore CS0162
     }
 
     /// <summary>Met à jour la carte avec la manette branchée en ce moment (référence + modèle).</summary>

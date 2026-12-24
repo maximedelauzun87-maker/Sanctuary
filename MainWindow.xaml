@@ -953,7 +953,7 @@
                 <TextBlock Text="🎮  Contrôleurs" Style="{StaticResource CardTitle}"/>
 
                 <TextBlock Text="Mes manettes" Style="{StaticResource SubTitle}" Margin="0,6,0,2"/>
-                <TextBlock Style="{StaticResource Hint}" Margin="0,0,0,8" TextWrapping="Wrap" Text="Tes manettes sont détectées toutes seules dès qu'elles sont branchées ou allumées. Tu peux leur donner un nom."/>
+                <TextBlock Style="{StaticResource Hint}" Margin="0,0,0,8" TextWrapping="Wrap" Text="Tes manettes sont détectées toutes seules dès qu'elles sont branchées ou allumées. Les boutons et le nom affichés en bas de Big Picture suivent automatiquement la manette que tu utilises."/>
                 <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
                   <Button Content="🔍  Détecter mes manettes" Padding="12,6" Margin="0,0,8,0" Click="PadDetect_Click"/>
                   <Button Content="🧪  Tester les boutons" Padding="12,6" Click="PadTest_Click"/>
@@ -961,9 +961,7 @@
                 <StackPanel x:Name="PadRegPanel" Margin="0,0,0,6"/>
                 <Separator Margin="0,10,0,14" Opacity="0.35"/>
 
-                <TextBlock Text="Boutons affichés dans Big Picture" Style="{StaticResource SubTitle}" Margin="0,0,0,2"/>
-                <StackPanel x:Name="PadStyleHost"/>
-                <Separator Margin="0,10,0,14" Opacity="0.35"/>
+                <StackPanel x:Name="PadStyleHost" Visibility="Collapsed"/>
 
                 <TextBlock Text="Ouvrir le Big Picture" Style="{StaticResource SubTitle}" Margin="0,0,0,2"/>
                 <TextBlock Style="{StaticResource Hint}" Margin="0,0,0,4" TextWrapping="Wrap" Text="Combinaison de boutons qui ouvre ou ferme le Big Picture."/>

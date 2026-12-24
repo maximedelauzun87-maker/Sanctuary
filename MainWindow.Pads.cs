@@ -28,7 +28,7 @@ public partial class MainWindow
             var p = count > 1 && all.Count == count && rank >= 0 && rank < all.Count ? all[rank] : all.FirstOrDefault();
             bool ds4 = false; try { ds4 = Ds4Running(); } catch { }
             if (ds4 && (p.Key == null || p.Key == "045E:028E")) return "DualShock 4";      // DS4Windows en marche : la « Xbox 360 » vue par Windows (ou rien, si la vraie manette est masquée) est la DualShock 4
-            if (p.Key == "045E:028E" && Bt8BitDoName() is { Length: > 0 } bn) return bn;      // 8BitDo en X-input : Windows la voit comme une Xbox 360, mais son nom Bluetooth la trahit
+            if (p.Key != null && p.Key.StartsWith("045E:") && Bt8BitDoName() is { Length: > 0 } bn) return bn;      // 8BitDo en X-input : Windows la voit comme une Xbox 360, mais son nom Bluetooth la trahit
             return p.Key == null ? null : PadModelOf(p.Key, p.Driver);
         }
         catch { return null; }
