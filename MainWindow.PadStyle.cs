@@ -66,6 +66,7 @@ public partial class MainWindow
         try
         {
             var all = PadsPresent();
+            if (count > 0) { var xi = all.Where(x => x.Key.StartsWith("045E:")).ToList(); if (xi.Count == count) all = xi; }          // les emplacements XInput ne correspondent qu'aux manettes vues comme des Xbox : on cherche la manette utilisée parmi elles
             var p = count > 1 && all.Count == count && rank >= 0 && rank < all.Count ? all[rank] : all.FirstOrDefault();
             bool ds4 = false; try { ds4 = Ds4Running(); } catch { }
             if (ds4 && (p.Key == null || p.Key == "045E:028E")) return "054C:05C4";
