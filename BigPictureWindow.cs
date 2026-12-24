@@ -714,7 +714,7 @@ public partial class BigPictureWindow : Window
         pcPanel.Cursor = Cursors.Hand; retroPanel.Cursor = Cursors.Hand;
 
         entry.Children.Add(retroPanel); entry.Children.Add(pcPanel); entry.Children.Add(neonLine);
-        entry.Children.Add(pcTile); entry.Children.Add(retroTile); entry.Children.Add(help); entry.Children.Add(entryPads); Panel.SetZIndex(entryPads, 50);
+        entry.Children.Add(pcTile); entry.Children.Add(retroTile); entry.Children.Add(help);
         entry.SizeChanged += (_, _) => LayoutEntry(pcPanel, retroPanel, neonLine, pcTile, retroTile, sun, floor, grid, pcDeco, retroDeco);
         root.Children.Add(entry);
         ShowEntry();      // visible dès la création de la fenêtre : la bibliothèque n'apparaît jamais avant les tuiles
@@ -824,7 +824,6 @@ public partial class BigPictureWindow : Window
         entryGo.Add(go);
         sp.Children.Add(new Border { Height = 6, Width = 300, CornerRadius = new CornerRadius(3), Background = bar, Margin = new Thickness(0, 10, 0, 6), HorizontalAlignment = HorizontalAlignment.Center, Effect = new DropShadowEffect { Color = glow, BlurRadius = 16, ShadowDepth = 0, Opacity = 0.9 } });
         // (plus de liste de plateformes ni de nombre de jeux sous le titre)
-        sp.Children.Add(go);          // « A ENTRER » : visible seulement sur la moitié sélectionnée
         var t = new Border { Width = 560, Height = 440, VerticalAlignment = VerticalAlignment.Center, Background = Brushes.Transparent, RenderTransformOrigin = new Point(0.5, 0.5), RenderTransform = new ScaleTransform(1, 1), Tag = glow, Child = sp, IsHitTestVisible = false };
         entryTiles.Add(t);
         return t;
@@ -855,13 +854,6 @@ public partial class BigPictureWindow : Window
         catch { }
         if (musicOpen) CloseMusicList();
         var lastG = ReadLastGroup(); entrySel = lastG == "emu" ? 1 : lastG == "pc" ? 0 : bgGroup == "emu" ? 1 : 0; RefreshEntry();          // l'espace choisi la dernière fois est présélectionné
-        try
-        {
-            void ShowPads() { var pn = main.PadNamesConnected(); entryPads.Text = pn.Count > 0 ? "🎮  " + string.Join("   ·   ", pn) : ""; }
-            ShowPads();
-            _ = Task.Delay(900).ContinueWith(_ => Dispatcher.BeginInvoke(new Action(() => { if (entryOn) ShowPads(); })));          // la liste des manettes se lit en arrière-plan : on la relit juste après
-        }
-        catch { }
         entry.Visibility = Visibility.Visible; entryOn = true;
     }
 
