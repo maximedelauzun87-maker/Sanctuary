@@ -199,10 +199,10 @@ public partial class MainWindow
         if (fused) cfg.Save();
         var present = PadsPresent().Select(x => x.Key).ToHashSet();
         bool wiiOn = WiimotePad.Connected, nunOn = WiimotePad.Nunchuk;
-        if (cfg.Pads.Count == 0 && !wiiOn && !nunOn)
+        if (!cfg.Pads.Any(x => present.Contains(x.Key)) && !wiiOn && !nunOn)
         {
             var empty = new Border { Background = Res("CardBrush"), BorderBrush = Res("LineBrush"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(10), Padding = new Thickness(16, 14, 16, 14) };
-            empty.Child = new TextBlock { Text = "🎮  Aucune manette pour l'instant : branche-la ou allume-la, elle apparaîtra ici toute seule.", Foreground = Res("MutedBrush"), FontSize = 13, TextWrapping = TextWrapping.Wrap };
+            empty.Child = new TextBlock { Text = "🎮  Aucune manette détectée : branche-la ou allume-la, elle apparaîtra ici toute seule.", Foreground = Res("MutedBrush"), FontSize = 13, TextWrapping = TextWrapping.Wrap };
             PadRegPanel.Children.Add(empty);
             return;
         }
@@ -211,6 +211,7 @@ public partial class MainWindow
         // Wiimote et Nunchuk : toujours dans la liste, avec leur état
         foreach (var (wIcon, wName, wInfo, wOn) in new[] { ("🎮", "Wiimote", "Wiimote · pointeur infrarouge, + et − pour quitter un jeu", wiiOn), ("🕹", "Nunchuk", "Nunchuk · stick = croix, Z = A, C = B (branché sur la Wiimote)", nunOn) })
         {
+            if (!wOn) continue;          // seules les manettes détectées sont listées
             var wcard = new Border { Background = Res("CardBrush"), BorderBrush = wOn ? new SolidColorBrush(Color.FromArgb(0x90, 90, 220, 140)) : Res("LineBrush"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(10), Padding = new Thickness(14, 12, 14, 12), Margin = new Thickness(0, 0, 0, 8), Opacity = wOn ? 1 : 0.7 };
             var wrow = new Grid();
             wrow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -230,6 +231,7 @@ public partial class MainWindow
         foreach (var pad in cfg.Pads.OrderByDescending(x => present.Contains(x.Key)).ToList())
         {
             var p = pad; bool on = present.Contains(p.Key);
+            if (!on) continue;          // seules les manettes détectées sont listées (les réglages des absentes restent enregistrés)
             var card = new Border { Background = Res("CardBrush"), BorderBrush = on ? new SolidColorBrush(Color.FromArgb(0x90, 90, 220, 140)) : Res("LineBrush"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(10), Padding = new Thickness(14, 12, 14, 12), Margin = new Thickness(0, 0, 0, 8), Opacity = on ? 1 : 0.7 };
             var row = new Grid();
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
