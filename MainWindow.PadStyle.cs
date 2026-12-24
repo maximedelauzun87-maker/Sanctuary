@@ -61,11 +61,12 @@ public partial class MainWindow
 {
     Border padStyleCard; TextBox nameRef; ComboBox styleCombo; TextBlock padStyleInfo; string padStyleKey = "*"; bool padStyleLoading;
 
-    internal string FirstPadKey()
+    internal string FirstPadKey(int rank = 0, int count = 0)
     {
         try
         {
-            var p = PadsPresent().FirstOrDefault();
+            var all = PadsPresent();
+            var p = count > 1 && all.Count == count && rank >= 0 && rank < all.Count ? all[rank] : all.FirstOrDefault();
             bool ds4 = false; try { ds4 = Ds4Running(); } catch { }
             if (ds4 && (p.Key == null || p.Key == "045E:028E")) return "054C:05C4";
             return p.Key;

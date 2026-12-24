@@ -20,11 +20,12 @@ public partial class MainWindow
     [DllImport("winmm.dll", CharSet = CharSet.Unicode)] static extern uint joyGetDevCapsW(UIntPtr id, out JoyCapsW caps, uint size);
 
     /// <summary>Modèle de la première manette branchée (« Xbox 360 », « DualShock 4 »…), ou null s'il n'y en a pas : affiché en bas du Big Picture.</summary>
-    internal string FirstPadModel()
+    internal string FirstPadModel(int rank = 0, int count = 0)          // rank / count : manette utilisée parmi les manettes XInput actives (si le nombre correspond à celui de Windows)
     {
         try
         {
-            var p = PadsPresent().FirstOrDefault();
+            var all = PadsPresent();
+            var p = count > 1 && all.Count == count && rank >= 0 && rank < all.Count ? all[rank] : all.FirstOrDefault();
             bool ds4 = false; try { ds4 = Ds4Running(); } catch { }
             if (ds4 && (p.Key == null || p.Key == "045E:028E")) return "DualShock 4";      // DS4Windows en marche : la « Xbox 360 » vue par Windows (ou rien, si la vraie manette est masquée) est la DualShock 4
             if (p.Key == "045E:028E" && Bt8BitDoConnected()) return "8BitDo SN30 Pro";      // 8BitDo en X-input : Windows la voit comme une Xbox 360, mais son nom Bluetooth la trahit

@@ -2395,7 +2395,7 @@ public partial class BigPictureWindow : Window
     [StructLayout(LayoutKind.Sequential)] struct XBattery { public byte Type; public byte Level; }
     [DllImport("xinput1_4.dll", EntryPoint = "XInputGetBatteryInformation")] static extern uint XBat14(uint user, byte devType, out XBattery info);
     [DllImport("xinput9_1_0.dll", EntryPoint = "XInputGetBatteryInformation")] static extern uint XBat910(uint user, byte devType, out XBattery info);
-    int batTick = 1000, focusTick; uint padUser;
+    int batTick = 1000, focusTick; uint padUser; uint padUserShown = 99;
     bool useOld;
     string padName, padKey;
     readonly TextBlock padStatus = new() { FontSize = 13, Margin = new Thickness(0, 0, 18, 0), VerticalAlignment = VerticalAlignment.Center };
@@ -2533,11 +2533,13 @@ public partial class BigPictureWindow : Window
             { st = default; st.Buttons = rb; st.LX = rlx; st.LY = rly; st.RX = rrx; st.RY = rry; st.LT = rlt; st.RT = rrt; found = true; kind = "shield"; }
             if (!found && joyScan && ShieldBridge.TryGetState(out var sb, out var slt, out var srt, out var slx, out var sly, out var srx, out var sry)) { st = default; st.Buttons = sb; st.LT = slt; st.RT = srt; st.LX = slx; st.LY = sly; st.RX = srx; st.RY = sry; found = true;  kind = "shield"; }      // manette SHIELD lue directement (sans ViGEmBus)
             if (found && (kind == "generic" || kind == "shield")) joyHad = true; else { joyHad = false; joyScanAt = Environment.TickCount64 + 500; }
+            if (found && kind == "xbox" && padUser != padUserShown) padWas = !found;          // une autre manette prend la main : boutons et nom suivent celle qu'on utilise
             if (found != padWas || kind != padKind)
             {
                 padWas = found; padKind = kind;
-                padName = found && kind is "xbox" or "generic" or "shield" ? main.FirstPadModel() : null;      // modèle de la manette utilisée (affiché en bas)
-                padKey = found ? main.FirstPadKey() : null; if (found && kind is "xbox" or "generic" or "shield") { var nm = PadProfiles.Get(padKey).Name; if (nm.Length > 0) padName = nm; }      // référence + nom retenus dans Paramètres > Contrôleurs
+                padUserShown = padUser; int xiCnt = 0, xiRank = 0; for (int q = 0; q < 4; q++) if ((xiMask & (1u << q)) != 0) { if (q < (int)padUser) xiRank++; xiCnt++; }
+                padName = found && kind is "xbox" or "generic" or "shield" ? main.FirstPadModel(xiRank, xiCnt) : null;      // modèle de la manette utilisée (affiché en bas)
+                padKey = found ? main.FirstPadKey(xiRank, xiCnt) : null; if (found && kind is "xbox" or "generic" or "shield") { var nm = PadProfiles.Get(padKey).Name; if (nm.Length > 0) padName = nm; }      // référence + nom retenus dans Paramètres > Contrôleurs
                 BuildHints(found);
                 padStatus.Text = !found ? "🎮  Manette non détectée" : kind == "wiin" ? "🎮  Wiimote + Nunchuk connectés" : kind == "wii" ? "🎮  Wiimote connectée" : padName != null ? "🎮  " + padName + " connectée" : kind == "shield" ? "🎮  Manette SHIELD connectée" : "🎮  Manette connectée";
                 padStatus.Foreground = found ? new SolidColorBrush(Color.FromRgb(90, 220, 140)) : new SolidColorBrush(Color.FromRgb(150, 156, 175));
