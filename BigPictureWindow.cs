@@ -384,7 +384,10 @@ public partial class BigPictureWindow : Window
         var foot = new DockPanel { Margin = new Thickness(0, 2, 0, 0) };
         counter.FontSize = 14; counter.Foreground = new SolidColorBrush(Color.FromRgb(170, 176, 195)); counter.VerticalAlignment = VerticalAlignment.Center;
         DockPanel.SetDock(counter, Dock.Right); foot.Children.Add(counter);
-        DockPanel.SetDock(padStatus, Dock.Right); foot.Children.Add(padStatus);
+        padStatus.Margin = new Thickness(0);
+        padPill = new Border { CornerRadius = new CornerRadius(15), Padding = new Thickness(14, 5, 14, 5), Margin = new Thickness(0, 0, 22, 0), VerticalAlignment = VerticalAlignment.Center, Visibility = Visibility.Collapsed,
+            Background = new SolidColorBrush(Color.FromArgb(0x55, 0, 0, 0)), BorderBrush = new SolidColorBrush(Color.FromArgb(0x40, 255, 255, 255)), BorderThickness = new Thickness(1), Child = padStatus };
+        DockPanel.SetDock(padPill, Dock.Left); foot.Children.Add(padPill);
         BuildHints(false);
         foot.Children.Add(hints);
         Grid.SetRow(foot, 3); layout.Children.Add(foot);
@@ -2409,7 +2412,34 @@ public partial class BigPictureWindow : Window
     bool useOld;
     string padName, padKey;
     readonly TextBlock padStatus = new() { FontSize = 13, Margin = new Thickness(0, 0, 18, 0), VerticalAlignment = VerticalAlignment.Center };
-    bool padWas;
+    bool padWas; Border padPill; string padBatTxt = "", padLblPrev; Color padBatCol = Color.FromRgb(90, 220, 140);
+
+    /// <summary>Pastille du bas : nom de la manette utilisée + batterie (visible seulement si une manette est détectée). Renvoie le nom affiché.</summary>
+    string RefreshPadStatus()
+    {
+        string label = padKind == "wiin" ? "Wiimote + Nunchuk" : padKind == "wii" ? "Wiimote" : padName ?? (padKind == "shield" ? "Manette SHIELD" : "Manette");
+        padStatus.Text = "🎮  " + label + (padBatTxt.Length > 0 ? "  ·  " + padBatTxt : "");
+        padStatus.Foreground = new SolidColorBrush(padBatTxt.Length > 0 ? padBatCol : Color.FromRgb(90, 220, 140));
+        if (padPill != null) padPill.Visibility = padWas ? Visibility.Visible : Visibility.Collapsed;
+        return label;
+    }
+
+    /// <summary>Courte notification centrée en bas (2 s) quand on change de manette.</summary>
+    void PadToast(string text)
+    {
+        try
+        {
+            if (fRootGrid == null) return;
+            var t = new Border { CornerRadius = new CornerRadius(18), Padding = new Thickness(22, 9, 22, 9), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, 96), IsHitTestVisible = false,
+                Background = new SolidColorBrush(Color.FromArgb(0xDD, 20, 24, 36)), BorderBrush = new SolidColorBrush(Color.FromArgb(0x60, 255, 255, 255)), BorderThickness = new Thickness(1),
+                Child = new TextBlock { Text = text, FontSize = 17, FontWeight = FontWeights.SemiBold, Foreground = Brushes.White } };
+            Panel.SetZIndex(t, 90); fRootGrid.Children.Add(t);
+            var fade = new System.Windows.Media.Animation.DoubleAnimation(1, 0, TimeSpan.FromMilliseconds(500)) { BeginTime = TimeSpan.FromMilliseconds(1700) };
+            fade.Completed += (_, _) => fRootGrid.Children.Remove(t);
+            t.BeginAnimation(OpacityProperty, fade);
+        }
+        catch { }
+    }
 
     uint XInputGetState(uint user, out XState st)
     {
@@ -2440,8 +2470,7 @@ public partial class BigPictureWindow : Window
                     }
                     break;
             }
-            padStatus.Text = "🎮  Manette connectée  ·  " + bat;
-            padStatus.Foreground = new SolidColorBrush(col);
+            padBatTxt = bat; padBatCol = col; RefreshPadStatus();          // nom de la manette utilisée + batterie
         }
         catch { }
     }
@@ -2551,8 +2580,9 @@ public partial class BigPictureWindow : Window
                 padName = found && kind is "xbox" or "generic" or "shield" ? main.FirstPadModel(xiRank, xiCnt) : null;      // modèle de la manette utilisée (affiché en bas)
                 padKey = found ? main.FirstPadKey(xiRank, xiCnt) : null; if (found && kind is "xbox" or "generic" or "shield") { var nm = MainWindow.Bt8BitDoName().Length > 0 ? "" : PadProfiles.Get(padKey).Name; if (nm.Length > 0) padName = nm; }      // référence + nom retenus dans Paramètres > Contrôleurs
                 BuildHints(found);
-                padStatus.Text = !found ? "🎮  Manette non détectée" : kind == "wiin" ? "🎮  Wiimote + Nunchuk connectés" : kind == "wii" ? "🎮  Wiimote connectée" : padName != null ? "🎮  " + padName + " connectée" : kind == "shield" ? "🎮  Manette SHIELD connectée" : "🎮  Manette connectée";
-                padStatus.Foreground = found ? new SolidColorBrush(Color.FromRgb(90, 220, 140)) : new SolidColorBrush(Color.FromRgb(150, 156, 175));
+                padBatTxt = ""; string padLbl = RefreshPadStatus();
+                if (found && padLblPrev != null && padLblPrev != padLbl) PadToast("🎮  " + padLbl);          // une autre manette prend la main : courte notification
+                padLblPrev = found ? padLbl : padLblPrev;
                 batTick = 1000;
             }
             if (found && ++batTick >= 80) { batTick = 0; UpdateBattery(); }       // toutes les ~5 s
