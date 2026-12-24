@@ -251,14 +251,17 @@ public class BigSheet : Grid
     }
 
     /// <summary>Durée pour finir le jeu (IGDB) : histoire, histoire + extras, 100 %.</summary>
+    static readonly Dictionary<int, (int Fast, int Normal, int Full)?> ttbMem = new();
     async Task LoadTtbAsync()
     {
         try
         {
             ttbBox.Children.Add(new TextBlock { Text = "Recherche de la durée…", Foreground = Muted });
             var r = await main.Igdb.TimeToBeatAsync(game.Id);
+            if (r == null) lock (ttbMem) { if (ttbMem.TryGetValue(game.Id, out var m)) r = m; }          // durée déjà trouvée ailleurs (HowLongToBeat, RAWG) : gardée en mémoire
             if (r == null) r = await HltbClient.LookupAsync(game.Name);          // pas chez IGDB : HowLongToBeat
             if (r == null) { var rp = await HltbClient.RawgPlaytimeAsync(game.Name, main.Cfg.RawgKey); if (rp != null) r = (0, rp.Value, 0); }
+            if (r != null) lock (ttbMem) ttbMem[game.Id] = r;
             ttbBox.Children.Clear();
             if (r == null) { ttbBox.Children.Add(new TextBlock { Text = "Pas de durée connue pour ce jeu.", Foreground = Muted }); return; }
             static string F(int sec) => sec <= 0 ? "—" : sec < 3600 ? $"{Math.Max(1, sec / 60)} min" : $"{Math.Round(sec / 3600.0 * 2) / 2:0.#} h";

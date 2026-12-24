@@ -77,7 +77,17 @@ public partial class MainWindow : Window
     AchSources achSources;
     /// <summary>Liste détaillée des succès d'un jeu (Steam, RetroAchievements ou RPCS3 selon sa plateforme).</summary>
     internal AchSources Sources => achSources ??= new AchSources(cfg, igdb, rpcs3, exo, LogAdd, ResolveAchAsync) { EpicHook = EpicAchievementsAsync };
-    internal Task<List<AchItem>> LoadAchItemsAsync(AchGame g) => Sources.GetAsync(g);
+    readonly Dictionary<string, (DateTime At, List<AchItem> Items)> achMem = new();
+    /// <summary>Liste des succès d'un jeu, gardée en mémoire 10 minutes : rouvrir une fiche ne relit plus RetroAchievements / Exophase / Xbox à chaque fois (les trophées RPCS3, eux, sont toujours relus).</summary>
+    internal async Task<List<AchItem>> LoadAchItemsAsync(AchGame g)
+    {
+        var k = g.Source + "|" + g.Name + "|" + g.Detail;
+        if (g.Source != "rpcs3") lock (achMem) { if (achMem.TryGetValue(k, out var c) && DateTime.Now - c.At < TimeSpan.FromMinutes(10)) return c.Items; }
+        var r = await Sources.GetAsync(g);
+        if (g.Source != "rpcs3" && r != null && r.Count > 0) lock (achMem) achMem[k] = (DateTime.Now, r);
+        return r;
+    }
+    internal void ForgetAchCache() { lock (achMem) achMem.Clear(); }
 
     /// <summary>Jeu émulé (PS1, PS2, PSP, SNES) : fiche RetroAchievements à chercher même si le jeu n'est pas encore dans ton compte RA ; null sinon (ou sans clé RA).</summary>
     /// <summary>Jeu de la collection « Xbox PC » absent d'Exophase : succès lus directement chez Xbox (OpenXBL), par son nom.</summary>
@@ -342,7 +352,14 @@ public partial class MainWindow : Window
 
     /// <summary>Enregistre (ou rétablit si null) les métadonnées éditées d'un jeu, les applique partout et rouvre sa fiche.</summary>
     /// <summary>Description en français d'un jeu (Steam en français puis Wikipédia) ; null si introuvable.</summary>
-    internal Task<string> FrenchDescription(Game g) => MetaSources.FrenchDescAsync(Igdb.Http, g.Name, g.SteamApp);
+    readonly Dictionary<int, string> frDescMem = new();
+    internal async Task<string> FrenchDescription(Game g)          // description française gardée en mémoire : plus de nouvelle recherche à chaque ouverture de la fiche
+    {
+        lock (frDescMem) { if (frDescMem.TryGetValue(g.Id, out var c)) return c; }
+        var t = await MetaSources.FrenchDescAsync(Igdb.Http, g.Name, g.SteamApp);
+        if (!string.IsNullOrWhiteSpace(t)) lock (frDescMem) frDescMem[g.Id] = t;
+        return t;
+    }
 
     internal void SaveMeta(Game g, MetaEdit m, List<Game> navList, bool reopen = true)
     {
