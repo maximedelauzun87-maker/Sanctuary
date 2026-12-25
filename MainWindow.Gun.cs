@@ -15,7 +15,7 @@ public partial class MainWindow
     static void GunSetOn(bool on) { try { if (on) File.WriteAllText(GunFlagFile, DateTime.Now.ToString("s")); else File.Delete(GunFlagFile); } catch { } }
 
     /// <summary>Jeux de tir connus (PS1, PS2, PC). Tu peux en ajouter dans pistolet_jeux.txt du dossier de données : un nom (ou un morceau de nom) par ligne.</summary>
-    static readonly Regex GunGameRx = new(@"time crisis|crisis zone|point blank|crypt killer|die hard trilogy|elemental gearbolt|resident evil (survivor|dead aim|gun)|gun survivor|gunfighter|area 51|maximum force|judge dredd|lethal enforcers|project horned owl|rescue shot|moorhuhn|vampire night|ninja assault|dino stalker|gunvari|silent scope|house of the dead|blue estate|operation wolf|virtua cop|ghost squad|police 911|gun blade|jurassic park.*(lost world|arcade)|starship troopers|time crisis|g-?con", RegexOptions.IgnoreCase);
+    static readonly Regex GunGameRx = new(@"super scope|scope 6|battle clash|metal combat|x-zone|bazooka blitz|yoshi's safari|t2 the arcade|lethal enforcers|time crisis|crisis zone|point blank|crypt killer|die hard trilogy|elemental gearbolt|resident evil (survivor|dead aim|gun)|gun survivor|gunfighter|area 51|maximum force|judge dredd|lethal enforcers|project horned owl|rescue shot|moorhuhn|vampire night|ninja assault|dino stalker|gunvari|silent scope|house of the dead|blue estate|operation wolf|virtua cop|ghost squad|police 911|gun blade|jurassic park.*(lost world|arcade)|starship troopers|time crisis|g-?con", RegexOptions.IgnoreCase);
 
     static bool IsGunGame(string title)
     {
@@ -104,7 +104,7 @@ public partial class MainWindow
         catch (Exception ex) { LogAdd("Pistolet : réglage de l'émulateur impossible (" + ex.Message + ")"); }
     }
 
-    static readonly (string Key, string Val)[] RetroGunKeys = { ("input_player1_gun_trigger_mbtn", "1"), ("input_player1_gun_offscreen_shot_mbtn", "2"), ("input_player1_gun_aux_a_mbtn", "3"), ("input_player2_gun_trigger_mbtn", "1"), ("input_player2_gun_offscreen_shot_mbtn", "2") };
+    static readonly (string Key, string Val)[] RetroGunKeys = { ("input_player1_gun_trigger_mbtn", "1"), ("input_player1_gun_offscreen_shot_mbtn", "2"), ("input_player1_gun_aux_a_mbtn", "3"), ("input_player2_gun_trigger_mbtn", "1"), ("input_player2_gun_offscreen_shot_mbtn", "2"), ("input_player2_gun_aux_a_mbtn", "3") };
 
     /// <summary>RetroArch : clic gauche = gâchette, clic droit = tir hors écran / rechargement, clic molette = bouton A du pistolet (réglé une fois ; sans effet pour les manettes). Le type de manette « Lightgun » du jeu se choisit dans RetroArch (Contrôles du jeu).</summary>
     void PrepareGunRetro(string exe)
@@ -114,13 +114,13 @@ public partial class MainWindow
             if (!GunOn) return;
             var dir = Path.GetDirectoryName(exe);
             var marker = Path.Combine(dir, "sanctuary_gun.txt");
-            if (File.Exists(marker)) return;
+            if (File.Exists(marker) && File.ReadAllText(marker).Contains("v2")) return;
             if (Process.GetProcessesByName("retroarch").Length > 0) return;
             var rcfg = Path.Combine(dir, "retroarch.cfg");
             if (!File.Exists(rcfg)) return;
             if (!File.Exists(rcfg + ".sanctuary_gun.bak")) File.Copy(rcfg, rcfg + ".sanctuary_gun.bak", true);
             foreach (var (k, v) in RetroGunKeys) SetCfgLine(rcfg, k, v);
-            File.WriteAllText(marker, DateTime.Now.ToString("s"));
+            File.WriteAllText(marker, "v2 " + DateTime.Now.ToString("s"));
             LogAdd("RetroArch : boutons du pistolet réglés (clic gauche = gâchette, clic droit = hors écran).");
         }
         catch { }
@@ -142,7 +142,7 @@ public partial class MainWindow
             {
                 if (File.Exists(rmp) && !File.ReadAllText(rmp).StartsWith("# Sanctuary pistolet")) return;          // un remappage à toi : on n'y touche pas
                 Directory.CreateDirectory(dir);
-                File.WriteAllText(rmp, "# Sanctuary pistolet\r\ninput_libretro_device_p1 = \"4\"\r\n");
+                File.WriteAllText(rmp, "# Sanctuary pistolet\r\ninput_libretro_device_p" + (entry.Console == "snes" ? "2" : "1") + " = \"4\"\r\n");
                 LogAdd("RetroArch : " + g.Name + " en mode pistolet.");
             }
             else if (File.Exists(rmp) && File.ReadAllText(rmp).StartsWith("# Sanctuary pistolet")) File.Delete(rmp);
