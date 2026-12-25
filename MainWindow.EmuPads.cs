@@ -13,6 +13,7 @@ public partial class MainWindow
         try
         {
             string title = g.Name + " " + Path.GetFileNameWithoutExtension(entry.Path);
+            if (entry.Console == "ps1" || entry.Console == "ps2") PrepareGunFor(entry, exe, g);          // pistolet Sinden (si activé) ou retour aux manettes normales
             switch (entry.Console)
             {
                 case "ps1": PrepareEmuPads(exe, "ps1", title); break;          // DuckStation
