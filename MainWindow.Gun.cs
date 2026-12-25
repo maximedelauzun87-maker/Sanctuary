@@ -104,7 +104,7 @@ public partial class MainWindow
         catch (Exception ex) { LogAdd("Pistolet : réglage de l'émulateur impossible (" + ex.Message + ")"); }
     }
 
-    static readonly (string Key, string Val)[] RetroGunKeys = { ("input_player1_gun_trigger_mbtn", "1"), ("input_player1_gun_offscreen_shot_mbtn", "2"), ("input_player1_gun_aux_a_mbtn", "3"), ("input_player2_gun_trigger_mbtn", "1"), ("input_player2_gun_offscreen_shot_mbtn", "2"), ("input_player2_gun_aux_a_mbtn", "3"), ("input_player1_mouse_index", "0"), ("input_player2_mouse_index", "0") };
+    static readonly (string Key, string Val)[] RetroGunKeys = { ("input_player1_gun_trigger_mbtn", "1"), ("input_player1_gun_offscreen_shot_mbtn", "2"), ("input_player1_gun_aux_a_mbtn", "3"), ("input_player2_gun_trigger_mbtn", "1"), ("input_player2_gun_offscreen_shot_mbtn", "2"), ("input_player2_gun_aux_a_mbtn", "3"), ("input_player2_gun_aux_b", "t"), ("input_player2_gun_start", "enter"), ("input_player1_gun_aux_b", "t"), ("input_player1_gun_start", "enter"), ("input_player1_mouse_index", "0"), ("input_player2_mouse_index", "0") };
 
     /// <summary>RetroArch : clic gauche = gâchette, clic droit = tir hors écran / rechargement, clic molette = bouton A du pistolet (réglé une fois ; sans effet pour les manettes). Le type de manette « Lightgun » du jeu se choisit dans RetroArch (Contrôles du jeu).</summary>
     void PrepareGunRetro(string exe)
@@ -114,13 +114,13 @@ public partial class MainWindow
             if (!GunOn) return;
             var dir = Path.GetDirectoryName(exe);
             var marker = Path.Combine(dir, "sanctuary_gun.txt");
-            if (File.Exists(marker) && File.ReadAllText(marker).Contains("v3")) return;
+            if (File.Exists(marker) && File.ReadAllText(marker).Contains("v4")) return;
             if (Process.GetProcessesByName("retroarch").Length > 0) return;
             var rcfg = Path.Combine(dir, "retroarch.cfg");
             if (!File.Exists(rcfg)) return;
             if (!File.Exists(rcfg + ".sanctuary_gun.bak")) File.Copy(rcfg, rcfg + ".sanctuary_gun.bak", true);
             foreach (var (k, v) in RetroGunKeys) SetCfgLine(rcfg, k, v);
-            File.WriteAllText(marker, "v3 " + DateTime.Now.ToString("s"));
+            File.WriteAllText(marker, "v4 " + DateTime.Now.ToString("s"));
             LogAdd("RetroArch : boutons du pistolet réglés (clic gauche = gâchette, clic droit = hors écran).");
         }
         catch { }
