@@ -126,6 +126,30 @@ public partial class MainWindow
         catch { }
     }
 
+    static string RetroCoreDir(string core) => core switch { "snes9x" => "Snes9x", "mupen64plus_next" => "Mupen64Plus-Next", "genesis_plus_gx" => "Genesis Plus GX", "mednafen_saturn" => "Beetle Saturn", "flycast" => "Flycast", "nestopia" => "Nestopia", "fbneo" => "FinalBurn Neo", "mednafen_pce_fast" => "Beetle PCE Fast", _ => null };
+
+    /// <summary>RetroArch, par jeu : pour un jeu de tir connu, écrit un fichier de remappage qui met le joueur 1 en « pistolet » (type 4). Pour un autre jeu, retire le fichier que Sanctuary avait écrit.</summary>
+    void PrepareGunRetroGame(string exe, EmuEntry entry, Game g)
+    {
+        try
+        {
+            var coreDir = RetroCoreDir(RetroCoreOf(entry.Console)); if (coreDir == null) return;
+            var rom = Path.GetFileNameWithoutExtension(entry.Path);
+            var dir = Path.Combine(Path.GetDirectoryName(exe), "config", "remaps", coreDir);
+            var rmp = Path.Combine(dir, rom + ".rmp");
+            bool want = GunOn && IsGunGame(g.Name + " " + entry.Title + " " + rom);
+            if (want)
+            {
+                if (File.Exists(rmp) && !File.ReadAllText(rmp).StartsWith("# Sanctuary pistolet")) return;          // un remappage à toi : on n'y touche pas
+                Directory.CreateDirectory(dir);
+                File.WriteAllText(rmp, "# Sanctuary pistolet\r\ninput_libretro_device_p1 = \"4\"\r\n");
+                LogAdd("RetroArch : " + g.Name + " en mode pistolet.");
+            }
+            else if (File.Exists(rmp) && File.ReadAllText(rmp).StartsWith("# Sanctuary pistolet")) File.Delete(rmp);
+        }
+        catch { }
+    }
+
     /// <summary>Remet tout comme avant : DuckStation et PCSX2 retrouvent leurs manettes normales, RetroArch perd les boutons du pistolet.</summary>
     string GunRestoreAll()
     {
@@ -155,6 +179,7 @@ public partial class MainWindow
                 {
                     foreach (var (k, _) in RetroGunKeys) SetCfgLine(rcfg, k, "nul");
                     File.Delete(marker); done.Add("RetroArch");
+                    try { foreach (var f in Directory.EnumerateFiles(Path.Combine(dir, "config", "remaps"), "*.rmp", SearchOption.AllDirectories)) if (File.ReadAllText(f).StartsWith("# Sanctuary pistolet")) File.Delete(f); } catch { }
                 }
             }
         }
@@ -213,7 +238,7 @@ public partial class MainWindow
             var rows = new StackPanel { Margin = new Thickness(0, 0, 0, 10) };
             string St(string console, string label) { string p = null; try { p = EmuExeFor(console); } catch { } return (p != null ? "✔  " : "✖  ") + label + (p != null ? "" : " : pas trouvé"); }
             var rdef = Emulators.All.FirstOrDefault(d => d.Exes.Length > 0 && d.Exes[0] == "retroarch.exe");
-            foreach (var s in new[] { St("ps1", "DuckStation (PS1, GunCon)"), St("ps2", "PCSX2 (PS2, GunCon 2)"), rdef == null ? "✖  RetroArch" : St(rdef.Key, "RetroArch (boutons du pistolet)"), "ℹ  PC / Steam : le Sinden fait déjà office de souris, rien à régler dans Sanctuary" })
+            foreach (var s in new[] { St("ps1", "DuckStation (PS1, GunCon)"), St("ps2", "PCSX2 (PS2, GunCon 2)"), rdef == null ? "✖  RetroArch" : St(rdef.Key, "RetroArch (pistolet par jeu)"), "ℹ  PC / Steam : le Sinden fait déjà office de souris, rien à régler dans Sanctuary" })
                 rows.Children.Add(new TextBlock { Text = s, Foreground = Res("TextBrush"), FontSize = 13, Margin = new Thickness(0, 1, 0, 1) });
             box.Children.Add(rows);
             var btns = new WrapPanel();
