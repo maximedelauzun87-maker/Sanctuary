@@ -231,21 +231,22 @@ public partial class MainWindow
         {
             if (gunCard != null || GunHost == null) return;
             var box = new StackPanel();
-            var on = new CheckBox { Content = "Régler les émulateurs pour le pistolet quand je lance un jeu de tir", IsChecked = GunOn, Margin = new Thickness(0, 0, 0, 6) };
-            on.Click += (_, _) => { GunSetOn(on.IsChecked == true); SetStatus(on.IsChecked == true ? "🎯 Pistolet : les jeux de tir seront réglés au lancement." : "🎯 Pistolet coupé : au prochain jeu, tes manettes normales sont remises."); };
+            TextBlock Hint(string txt, Thickness m) { var h = new TextBlock { Text = txt, TextWrapping = TextWrapping.Wrap, Margin = m }; try { h.Style = (Style)FindResource("Hint"); } catch { h.Foreground = Res("MutedBrush"); h.FontSize = 12; } return h; }
+            box.Children.Add(Hint("Le Sinden se comporte comme une souris. Au lancement d'un jeu de tir connu, Sanctuary règle l'émulateur pour lui : clic gauche = gâchette, clic droit = deuxième bouton (Turbo / hors écran), clic molette = bouton A. Pour les autres jeux, tes manettes normales sont remises toutes seules. Chaque fichier modifié est sauvegardé (.sanctuary_gun.bak).", new Thickness(0, 0, 0, 10)));
+            var on = new CheckBox { Content = "Régler les émulateurs pour le pistolet quand je lance un jeu de tir", IsChecked = GunOn, Margin = new Thickness(0, 0, 0, 8) };
+            on.Click += (_, _) => { GunSetOn(on.IsChecked == true); SetStatus(on.IsChecked == true ? "Pistolet : les jeux de tir seront réglés au lancement." : "Pistolet coupé : au prochain jeu, tes manettes normales sont remises."); };
             box.Children.Add(on);
-            box.Children.Add(new TextBlock { Text = "Le Sinden se comporte comme une souris. Au lancement d'un jeu de tir connu, DuckStation (GunCon) et PCSX2 (GunCon 2) sont réglés : clic gauche = gâchette, clic droit = tir hors écran / rechargement, clic molette = bouton A. Pour les autres jeux, tes manettes normales sont remises toutes seules. Chaque fichier modifié est sauvegardé (.sanctuary_gun.bak).", Foreground = Res("MutedBrush"), FontSize = 12, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 10) });
-            var rows = new StackPanel { Margin = new Thickness(0, 0, 0, 10) };
             string St(string console, string label) { string p = null; try { p = EmuExeFor(console); } catch { } return (p != null ? "✔  " : "✖  ") + label + (p != null ? "" : " : pas trouvé"); }
             var rdef = Emulators.All.FirstOrDefault(d => d.Exes.Length > 0 && d.Exes[0] == "retroarch.exe");
-            foreach (var s in new[] { St("ps1", "DuckStation (PS1, GunCon)"), St("ps2", "PCSX2 (PS2, GunCon 2)"), rdef == null ? "✖  RetroArch" : St(rdef.Key, "RetroArch (pistolet par jeu)"), "ℹ  PC / Steam : le Sinden fait déjà office de souris, rien à régler dans Sanctuary" })
+            var rows = new StackPanel { Margin = new Thickness(0, 0, 0, 8) };
+            foreach (var s in new[] { St("ps1", "DuckStation (PS1, GunCon)"), St("ps2", "PCSX2 (PS2, GunCon 2)"), rdef == null ? "✖  RetroArch" : St(rdef.Key, "RetroArch (SNES, NES, Mega Drive…, réglé par jeu)"), "ℹ  PC / Steam : le Sinden fait déjà office de souris, rien à régler" })
                 rows.Children.Add(new TextBlock { Text = s, Foreground = Res("TextBrush"), FontSize = 13, Margin = new Thickness(0, 1, 0, 1) });
             box.Children.Add(rows);
-            var btns = new WrapPanel();
-            var b1 = new Button { Content = "🎯  Voir mes jeux compatibles", Padding = new Thickness(12, 6, 12, 6), Margin = new Thickness(0, 0, 8, 6) }; b1.Click += (_, _) => ShowGunGames();
-            var b2 = new Button { Content = "↩  Tout remettre comme avant", Padding = new Thickness(12, 6, 12, 6), Margin = new Thickness(0, 0, 8, 6) }; b2.Click += (_, _) => SetStatus("🎯 " + GunRestoreAll());
+            var btns = new WrapPanel { Margin = new Thickness(0, 0, 0, 4) };
+            var b1 = new Button { Content = "Voir mes jeux compatibles", Padding = new Thickness(12, 6, 12, 6), Margin = new Thickness(0, 0, 8, 6) }; b1.Click += (_, _) => ShowGunGames();
+            var b2 = new Button { Content = "Tout remettre comme avant", Padding = new Thickness(12, 6, 12, 6), Margin = new Thickness(0, 0, 8, 6) }; b2.Click += (_, _) => SetStatus(GunRestoreAll());
             btns.Children.Add(b1); btns.Children.Add(b2); box.Children.Add(btns);
-            box.Children.Add(new TextBlock { Text = "Dans le logiciel Sinden, vérifie que la gâchette est bien sur le clic gauche et le bouton « hors écran » sur le clic droit. Les bordures du Sinden doivent rester visibles sur l'image (bordure assez épaisse) pour que la visée soit juste.", Foreground = Res("MutedBrush"), FontSize = 12, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 0) });
+            box.Children.Add(Hint("Dans le logiciel Sinden : gâchette = MouseLeft, bouton avant gauche = MouseRight (Turbo), bordure assez épaisse et toujours visible sur l'image.", new Thickness(0)));
             gunCard = box; GunHost.Children.Add(box);
         }
         catch { }
