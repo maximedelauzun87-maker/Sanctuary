@@ -911,7 +911,13 @@ public partial class DetailWindow : Window
                 bt.Click += (_, _) => MainWindow.OpenUrl(url);
                 ExtrasLinks.Children.Add(bt);
             }
-            ExtrasHead.Text = text; ExtrasBody.Text = tip ?? ""; ExtrasBody.Visibility = string.IsNullOrEmpty(tip) ? Visibility.Collapsed : Visibility.Visible;
+            if (ExtrasHead.Parent is Panel hp)
+            {
+                for (int i = hp.Children.Count - 1; i >= 0; i--) if (hp.Children[i] is WrapPanel w0 && Equals(w0.Tag, "pills")) hp.Children.RemoveAt(i);
+                var pills = MainWindow.ExtrasPills(text, 14); pills.Tag = "pills"; pills.Margin = new Thickness(0, 10, 0, 0);
+                hp.Children.Insert(hp.Children.IndexOf(ExtrasHead), pills);
+            }
+            ExtrasHead.Visibility = Visibility.Collapsed; ExtrasBody.Text = tip ?? ""; ExtrasBody.Visibility = string.IsNullOrEmpty(tip) ? Visibility.Collapsed : Visibility.Visible;
             ExtrasCard.Visibility = Visibility.Visible;
         }
         catch { }

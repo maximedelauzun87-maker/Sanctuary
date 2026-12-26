@@ -24,7 +24,7 @@ public partial class MainWindow
         lock (extrasMem)
         {
             try { extrasDisk ??= Json.Read<Dictionary<string, ExtraRec>>(ExtrasFile) ?? new(); } catch { extrasDisk = new(); }
-            if (extrasDisk.TryGetValue(key, out var rec) && DateTimeOffset.UtcNow.ToUnixTimeSeconds() - rec.At < (rec.Text == null ? 86400 : 7 * 86400)) { var r0 = (rec.Text, rec.Tip, rec.Links); extrasMem[g.Id] = r0; return r0; }
+            if (extrasDisk.TryGetValue(key, out var rec) && DateTimeOffset.UtcNow.ToUnixTimeSeconds() - rec.At < (rec.Text == null ? 86400 : 7 * 86400) && (rec.Text == null || rec.Links != null)) { var r0 = (rec.Text, rec.Tip, rec.Links); extrasMem[g.Id] = r0; return r0; }
         }
         await extrasGate.WaitAsync();
         try
@@ -78,6 +78,23 @@ public partial class MainWindow
         var res = parts.Count == 0 ? ((string)null, (string)null, (string)null) : (string.Join("  ·  ", parts), string.Join("\n\n", tips), string.Join("\n", links));
         lock (extrasMem) extrasMem[g.Id] = res;
         return res;
+    }
+
+    /// <summary>Une pastille de couleur par élément du résumé : patch (orange), DLC (violet), extension (bleu), remaster / remake (vert).</summary>
+    internal static WrapPanel ExtrasPills(string text, double size)
+    {
+        var wp = new WrapPanel();
+        foreach (var part in (text ?? "").Split(new[] { "  ·  " }, StringSplitOptions.RemoveEmptyEntries))
+        {
+            Color c = part.StartsWith("🩹") ? Color.FromRgb(0xF5, 0xA6, 0x23) : part.StartsWith("🧩") ? Color.FromRgb(0xB3, 0x88, 0xFF) : part.StartsWith("➕") ? Color.FromRgb(0x4F, 0xC3, 0xF7) : Color.FromRgb(0x7B, 0xD8, 0x8F);
+            wp.Children.Add(new Border
+            {
+                CornerRadius = new CornerRadius(size), Padding = new Thickness(size * 0.8, size * 0.3, size * 0.8, size * 0.3), Margin = new Thickness(0, 0, 8, 6),
+                Background = new SolidColorBrush(Color.FromArgb(0x38, c.R, c.G, c.B)), BorderBrush = new SolidColorBrush(Color.FromArgb(0xB0, c.R, c.G, c.B)), BorderThickness = new Thickness(1),
+                Child = new TextBlock { Text = part, FontSize = size, FontWeight = FontWeights.SemiBold, Foreground = new SolidColorBrush(c) }
+            });
+        }
+        return wp;
     }
 
     /// <summary>Pastille du badge (null si rien à afficher).</summary>
