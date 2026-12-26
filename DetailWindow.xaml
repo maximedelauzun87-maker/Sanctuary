@@ -128,14 +128,6 @@
                  Foreground="{StaticResource AccentBrush}" MouseLeftButtonUp="DescMore_Click"/>
         </StackPanel>
         </Border>
-        <Border x:Name="ExtrasCard" Visibility="Collapsed" Background="#CC151922" BorderBrush="#2EFFFFFF" BorderThickness="1" CornerRadius="12" Padding="22,18" Margin="0,0,0,12">
-          <StackPanel>
-            <TextBlock Text="🧩  Extras du jeu (cliquer sur une pastille)" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource MutedBrush}"/>
-            <TextBlock x:Name="ExtrasHead" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" TextWrapping="Wrap" Margin="0,10,0,0"/>
-            <WrapPanel x:Name="ExtrasLinks" Margin="0,10,0,0"/>
-            <TextBlock x:Name="ExtrasBody" Foreground="{StaticResource MutedBrush}" FontSize="12" TextWrapping="Wrap" Margin="0,8,0,0"/>
-          </StackPanel>
-        </Border>
         <Border Background="#CC151922" BorderBrush="#2EFFFFFF" BorderThickness="1" CornerRadius="12" Padding="22,18" Margin="0,0,0,12" Visibility="{Binding Visibility, ElementName=MediaBox}">
 <StackPanel>
         <StackPanel x:Name="MediaBox" Visibility="Collapsed" Margin="0,8,0,0">
@@ -356,6 +348,14 @@
           <StackPanel x:Name="PriceBox" Visibility="Collapsed" Margin="0,6,0,0"/>
         </StackPanel>
       </Border>
+      <Border x:Name="ExtrasCard" Visibility="Collapsed" Background="#CC151922" BorderBrush="#2EFFFFFF" BorderThickness="1" CornerRadius="12" Padding="14,12" Margin="0,12,0,0">
+          <StackPanel>
+            <TextBlock Text="🧩  Extras du jeu" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource MutedBrush}"/>
+            <TextBlock x:Name="ExtrasHead" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" TextWrapping="Wrap" Margin="0,10,0,0"/>
+            <WrapPanel x:Name="ExtrasLinks" Margin="0,10,0,0"/>
+            <TextBlock x:Name="ExtrasBody" Foreground="{StaticResource MutedBrush}" FontSize="12" TextWrapping="Wrap" Margin="0,8,0,0"/>
+          </StackPanel>
+        </Border>
       <StackPanel x:Name="ActionsHost" Margin="0,12,0,0">
         <Button Content="✏  Éditer les métadonnées" Padding="0,6" Click="EditMeta_Click"/>
         <Border Height="1" Background="{StaticResource LineBrush}" Margin="14,18,14,14"/>

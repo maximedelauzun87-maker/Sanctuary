@@ -906,7 +906,7 @@ public partial class DetailWindow : Window
             if (ExtrasHead.Parent is Panel hp)
             {
                 for (int i = hp.Children.Count - 1; i >= 0; i--) if (hp.Children[i] is WrapPanel w0 && Equals(w0.Tag, "pills")) hp.Children.RemoveAt(i);
-                var pills = MainWindow.ExtrasPills(text, 14, main.ExtrasClicks(game, tip, links)); pills.Tag = "pills"; pills.Margin = new Thickness(0, 10, 0, 0);
+                var pills = MainWindow.ExtrasPills(text, 12, main.ExtrasClicks(game, tip, links)); pills.Tag = "pills"; pills.Margin = new Thickness(0, 10, 0, 0);
                 hp.Children.Insert(hp.Children.IndexOf(ExtrasHead), pills);
             }
             ExtrasHead.Visibility = Visibility.Collapsed; ExtrasBody.Visibility = Visibility.Collapsed; ExtrasLinks.Visibility = Visibility.Collapsed;

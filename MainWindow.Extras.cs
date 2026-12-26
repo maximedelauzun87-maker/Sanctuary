@@ -22,7 +22,7 @@ public partial class MainWindow
     internal async Task<(string Text, string Tip, string Links)> ExtrasBadgeAsync(Game g)
     {
         lock (extrasMem) if (extrasMem.TryGetValue(g.Id, out var m)) return m;
-        string key = "v11|" + NormName(g.Name);
+        string key = "v12|" + NormName(g.Name);
         lock (extrasMem)
         {
             try { extrasDisk ??= Json.Read<Dictionary<string, ExtraRec>>(ExtrasFile) ?? new(); } catch { extrasDisk = new(); }
@@ -86,7 +86,6 @@ public partial class MainWindow
                 else if (cs == "partial") { parts.Add("🕹 Manette : partielle"); tips.Add("Manette : prise en charge partielle. Certains menus demandent le clavier et la souris."); }
                 else parts.Add("🕹 Pas de manette annoncée");
                 if (sp) parts.Add("👥 Co-op local");
-                try { await SteamExtrasAsync(sapp, parts, tips); } catch { }
             }
             if (!string.IsNullOrEmpty(langs))
             {
@@ -112,29 +111,6 @@ public partial class MainWindow
                 lock (extrasMem) dlcMem[g.Id] = string.Join("\n", sd.Select(x => x.Id + "\t" + x.Name.Replace('\t', ' ') + "\t" + x.Price + "\t" + x.Disc));
                 links.RemoveAll(l => l.StartsWith("Chercher les DLC"));
                 links.Add("Voir les DLC sur Steam\thttps://store.steampowered.com/dlc/" + sapp + "/");
-            }
-        }
-        catch { }
-        try
-        {
-            if (Igdb.HasIgdb)
-            {
-                var es = await Igdb.EditionsSeriesAsync(g.Id);
-                if (es != null)
-                {
-                    if (es.Value.Editions.Count > 0) { parts.Add("📦 " + es.Value.Editions.Count + (es.Value.Editions.Count > 1 ? " éditions" : " édition")); tips.Add("Éditions de ce jeu (IGDB) :\n" + string.Join("\n", es.Value.Editions.Take(8).Select(n => "• " + n))); }
-                    var sg = es.Value.SeriesGames;
-                    if (es.Value.Series != null && sg.Count > 1)
-                    {
-                        HashSet<string> mine; lock (lib.Lock) mine = lib.Games.Values.Select(x => NormName(x.Name)).ToHashSet();
-                        string me = NormName(g.Name);
-                        var others = sg.Where(n => NormName(n) != me).ToList();
-                        var miss = others.Where(n => !mine.Contains(NormName(n))).ToList();
-                        int have = others.Count - miss.Count;
-                        parts.Add("📚 Série : " + (have + 1) + " / " + sg.Count + " dans ta bibliothèque");
-                        tips.Add("Série « " + es.Value.Series + " » : tu as " + (have + 1) + " jeu(x) sur " + sg.Count + "." + (miss.Count > 0 ? "\nIl te manque :\n" + string.Join("\n", miss.Take(8).Select(n => "• " + n)) : ""));
-                    }
-                }
             }
         }
         catch { }
