@@ -295,30 +295,23 @@ public partial class DetailWindow : Window
     {
         SoluceLinks.Children.Clear();
         var q = Uri.EscapeDataString(game.Name);
-        WrapPanel cur = null;
-        void Group(string title)
+        void Add(string label, string url, string tip = null)
         {
-            SoluceLinks.Children.Add(new TextBlock { Text = title, FontSize = 11, FontWeight = FontWeights.SemiBold, Foreground = (Brush)FindResource("MutedBrush"), Margin = new Thickness(0, 4, 0, 6) });
-            cur = new WrapPanel(); SoluceLinks.Children.Add(cur);
-        }
-        void Add(string label, string url)
-        {
-            var b = new Border { CornerRadius = new CornerRadius(8), Padding = new Thickness(13, 7, 13, 7), Margin = new Thickness(0, 0, 8, 8), Cursor = Cursors.Hand,
+            var b = new Border { CornerRadius = new CornerRadius(8), Padding = new Thickness(10, 4, 10, 4), Margin = new Thickness(0, 0, 6, 6), Cursor = Cursors.Hand, ToolTip = tip,
                 Background = (Brush)FindResource("CardBrush"), BorderBrush = (Brush)FindResource("LineBrush"), BorderThickness = new Thickness(1),
-                Child = new TextBlock { Text = label, FontSize = 12.5, Foreground = (Brush)FindResource("TextBrush"), FontWeight = FontWeights.SemiBold } };
+                Child = new TextBlock { Text = label, FontSize = 12, Foreground = (Brush)FindResource("TextBrush"), FontWeight = FontWeights.SemiBold } };
             b.MouseLeftButtonUp += (_, _) => MainWindow.OpenUrl(url);
-            cur.Children.Add(b);
+            SoluceLinks.Children.Add(b);
         }
         string G(string extra, string site = null) => "https://www.google.com/search?q=" + Uri.EscapeDataString(game.Name + " " + extra) + (site != null ? Uri.EscapeDataString(" site:" + site) : "");
-        Group("🇫🇷  EN FRANÇAIS");
-        Add("Jeuxvideo.com", G("soluce", "jeuxvideo.com"));
-        Add("Gamekult", G("guide", "gamekult.com"));
-        Group("🌍  GUIDES ET WIKIS");
+        Add("🇫🇷 Jeuxvideo.com", G("soluce", "jeuxvideo.com"), "Recherche Google limitée à jeuxvideo.com");
+        Add("🇫🇷 Gamekult", G("guide", "gamekult.com"), "Recherche Google limitée à gamekult.com");
         Add("GameFAQs", "https://gamefaqs.gamespot.com/search?game=" + q);
         Add("IGN Guides", "https://www.ign.com/search?q=" + Uri.EscapeDataString(game.Name + " walkthrough"));
-        Add("PowerPyx", G("guide", "powerpyx.com"));
+        Add("PowerPyx", G("guide", "powerpyx.com"), "Recherche Google limitée à powerpyx.com");
         Add("Fandom Wiki", "https://www.fandom.com/?s=" + q);
-        Add("▶  YouTube", "https://www.youtube.com/results?search_query=" + Uri.EscapeDataString(game.Name + " walkthrough"));
+        Add("▶ YouTube", "https://www.youtube.com/results?search_query=" + Uri.EscapeDataString(game.Name + " walkthrough"));
+        Add("🏆 Guide des succès", G("guide succès trophées"), "Recherche Google : guide des succès / trophées de ce jeu");
     }
 
     // ------------------------------------------------------------------ description, traduction, jeux similaires

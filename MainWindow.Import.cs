@@ -373,7 +373,7 @@ public partial class MainWindow
             var consoleNames = new HashSet<string>(exoGames.Where(g => g.Detail != null && StoreOfExophase(g.Detail) == null && !string.IsNullOrWhiteSpace(g.Detail)).Select(g => NormName(g.Name)));
             bool dirty = false;
             foreach (var col in colStore.Collections.Where(c => new[] { "Ubisoft Connect", "EA App", "GOG", "Amazon Games (Nile)" }.Any(n => c.Name.Trim().Equals(n, StringComparison.OrdinalIgnoreCase))))
-                dirty |= col.Games.RemoveAll(g => consoleNames.Contains(NormName(g.Name))) > 0;
+                dirty |= col.Games.RemoveAll(g => consoleNames.Contains(NormName(g.Name)) && !(g.Platforms ?? new List<string>()).Any(IsPlatPc)) > 0;          // un jeu EA / Ubisoft / GOG aussi sorti sur console (même nom sur Exophase) reste dans sa collection tant qu'il a la plateforme PC
             if (dirty) { colStore.Save(); BuildColList(); }
         }
         catch { }

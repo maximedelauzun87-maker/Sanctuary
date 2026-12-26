@@ -136,6 +136,14 @@
             <TextBlock x:Name="ExtrasBody" Visibility="Collapsed" FontSize="12" TextWrapping="Wrap"/>
           </StackPanel>
         </Border>
+        <Border Background="#CC151922" BorderBrush="#2EFFFFFF" BorderThickness="1" CornerRadius="12" Padding="16,10" Margin="0,0,0,8">
+<StackPanel>
+        <StackPanel x:Name="SoluceBox">
+          <TextBlock Text="📖  Soluce et guides" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource MutedBrush}" Margin="0,0,0,6"/>
+          <WrapPanel x:Name="SoluceLinks"/>
+        </StackPanel>
+        </StackPanel>
+        </Border>
         <Border Background="#CC151922" BorderBrush="#2EFFFFFF" BorderThickness="1" CornerRadius="12" Padding="22,18" Margin="0,0,0,12" Visibility="{Binding Visibility, ElementName=MediaBox}">
 <StackPanel>
         <StackPanel x:Name="MediaBox" Visibility="Collapsed" Margin="0,8,0,0">
@@ -198,14 +206,6 @@
             <UniformGrid x:Name="TtbGrid" Columns="3" Margin="0,12,0,0"/>
             <TextBlock x:Name="TtbInfo" Foreground="{StaticResource MutedBrush}" FontSize="12" TextWrapping="Wrap" Margin="0,8,0,0"/>
           </StackPanel>
-        </Border>
-        <Border Background="#CC151922" BorderBrush="#2EFFFFFF" BorderThickness="1" CornerRadius="12" Padding="22,18" Margin="0,0,0,12">
-<StackPanel>
-        <StackPanel x:Name="SoluceBox">
-          <TextBlock Text="📖  Soluce et guides" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource MutedBrush}" Margin="0,0,0,10"/>
-          <StackPanel x:Name="SoluceLinks"/>
-        </StackPanel>
-        </StackPanel>
         </Border>
         <Border Background="#CC151922" BorderBrush="#2EFFFFFF" BorderThickness="1" CornerRadius="12" Padding="22,18" Margin="0,0,0,12" Visibility="{Binding Visibility, ElementName=RelatedPanel}">
 <StackPanel>
