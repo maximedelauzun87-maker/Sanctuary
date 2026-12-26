@@ -98,7 +98,7 @@ public partial class DetailWindow : Window
             InfoRows.Children.Add(g);
         }
         // bloc « TEMPS DE JEU » : total en gros, détail dessous, mis à jour toutes les 20 s (session en cours)
-        var ptBig = new TextBlock { FontSize = 26, FontWeight = FontWeights.Bold, Foreground = (Brush)FindResource("TextBrush") };
+        var ptBig = new TextBlock { FontSize = 22, FontWeight = FontWeights.Bold, Foreground = (Brush)FindResource("TextBrush") };
         var ptSub = new TextBlock { FontSize = 12, TextWrapping = TextWrapping.Wrap, Foreground = (Brush)FindResource("MutedBrush"), Margin = new Thickness(0, 4, 0, 0), LineHeight = 18 };
         var ptBox = new StackPanel { Margin = new Thickness(0, 0, 0, 12) };
         ptBox.Children.Add(new TextBlock { Text = "⏱  TEMPS DE JEU", FontSize = 11, FontWeight = FontWeights.Bold, Foreground = (Brush)FindResource("MutedBrush") });
@@ -111,12 +111,13 @@ public partial class DetailWindow : Window
         MainWindow.LiveTimeChanged += liveHook; Closed += (_, _) => MainWindow.LiveTimeChanged -= liveHook;          // le temps total se met à jour dès qu'une partie se termine (ou toutes les 30 s pendant la partie)
         InfoRows.Children.Insert(0, ptBox);
         // bloc « JOUEURS EN CE MOMENT » : nombre de joueurs connectés sur Steam, comme sur la page Steam du jeu (rafraîchi toutes les minutes)
-        var plBig = new TextBlock { FontSize = 26, FontWeight = FontWeights.Bold, Foreground = (Brush)FindResource("TextBrush") };
+        var plBig = new TextBlock { FontSize = 22, FontWeight = FontWeights.Bold, Foreground = (Brush)FindResource("TextBrush") };
         var plBox = new StackPanel { Margin = new Thickness(0, 0, 0, 12), Visibility = Visibility.Collapsed };
         plBox.Children.Add(new TextBlock { Text = "👥  JOUEURS EN CE MOMENT", FontSize = 11, FontWeight = FontWeights.Bold, Foreground = (Brush)FindResource("MutedBrush") });
         plBox.Children.Add(plBig);
         plBox.Children.Add(new TextBlock { Text = "connectés sur Steam", FontSize = 12, Foreground = (Brush)FindResource("MutedBrush"), Margin = new Thickness(0, 2, 0, 0) });
         InfoRows.Children.Insert(1, plBox);
+        InfoRows.Children.Insert(2, new TextBlock { Text = "INFORMATIONS", FontSize = 11, FontWeight = FontWeights.Bold, Foreground = (Brush)FindResource("MutedBrush"), Margin = new Thickness(0, 2, 0, 8) });
         int plApp = 0; bool plLooked = false;
         async void RefreshPlayers()
         {
@@ -141,7 +142,6 @@ public partial class DetailWindow : Window
         InfoRows.Children.Add(devHost);          // Développeur / Éditeur (cliquables) : remplis par RefreshDevRows
         RefreshDevRows();
         Row("Sortie", Fr.Date(game.Released));
-        Row("Note IGDB", game.Rating.GetValueOrDefault() > 0 ? $"{game.Rating * 20:0}/100" : null);
         Row("Genres", game.Genres.Count > 0 ? string.Join(", ", game.Genres.Select(Fr.Genre)) : null);
         Row("Plateformes", game.Platforms.Count > 0 ? string.Join(", ", game.Platforms) : null);
 
@@ -165,7 +165,7 @@ public partial class DetailWindow : Window
         for (int i = 0; i < 5; i++)
         {
             int value = i + 1;
-            var star = new TextBlock { Text = "★", FontSize = 26, Cursor = Cursors.Hand, Margin = new Thickness(0, 0, 2, 0) };
+            var star = new TextBlock { Text = "★", FontSize = 22, Cursor = Cursors.Hand, Margin = new Thickness(0, 0, 2, 0) };
             star.MouseLeftButtonUp += (_, _) => ClickStar(value);
             stars.Add(star);
             StarsPanel.Children.Add(star);
@@ -185,7 +185,7 @@ public partial class DetailWindow : Window
             if (!IsLoaded || SideCol.ActualHeight <= 0) return;
             double other = SideCol.ActualHeight - CoverBox.ActualHeight;          // tout ce qui est sous la jaquette
             double avail = ActualHeight - 48 - other - 6;
-            double h = Math.Clamp(avail, 135, coverMaxW * 1.5);
+            double h = Math.Clamp(avail, Math.Min(300, coverMaxW * 1.5), coverMaxW * 1.5);
             double w = h / 1.5;
             if (Math.Abs(CoverBox.Width - w) < 2) return;
             CoverBox.Width = w; CoverBox.Height = h;
@@ -234,7 +234,7 @@ public partial class DetailWindow : Window
         {
             stars[i].Foreground = i < rating
                 ? new SolidColorBrush(Color.FromRgb(0xfa, 0xcc, 0x15))
-                : (Brush)FindResource("LineBrush");
+                : new SolidColorBrush(Color.FromRgb(0x6b, 0x73, 0x88));
         }
     }
 
@@ -466,14 +466,16 @@ public partial class DetailWindow : Window
             g.Children.Add(new TextBlock { Text = label, FontSize = 12, Foreground = (Brush)FindResource("MutedBrush") });
             var v = new TextBlock { FontSize = 12.5, TextWrapping = TextWrapping.Wrap, Foreground = (Brush)FindResource("TextBrush") };
             var names = value.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-            for (int i = 0; i < names.Length; i++)
+            int shown = Math.Min(names.Length, 3);
+            for (int i = 0; i < shown; i++)
             {
                 var nm = names[i];
                 var run = new System.Windows.Documents.Run(nm) { Cursor = Cursors.Hand, TextDecorations = TextDecorations.Underline, ToolTip = "Voir tous les jeux de " + nm };
                 run.MouseLeftButtonUp += (_, _) => { main.SearchLibraryFor(nm, game, navList); Close(); };
                 v.Inlines.Add(run);
-                if (i < names.Length - 1) v.Inlines.Add(new System.Windows.Documents.Run(", "));
+                if (i < shown - 1) v.Inlines.Add(new System.Windows.Documents.Run(", "));
             }
+            if (names.Length > shown) v.Inlines.Add(new System.Windows.Documents.Run("  … +" + (names.Length - shown)) { Foreground = (Brush)FindResource("MutedBrush"), ToolTip = string.Join(", ", names.Skip(shown)) });
             Grid.SetColumn(v, 1); g.Children.Add(v);
             devHost.Children.Add(g);
         }
@@ -906,7 +908,7 @@ public partial class DetailWindow : Window
             if (ExtrasHead.Parent is Panel hp)
             {
                 for (int i = hp.Children.Count - 1; i >= 0; i--) if (hp.Children[i] is WrapPanel w0 && Equals(w0.Tag, "pills")) hp.Children.RemoveAt(i);
-                var pills = MainWindow.ExtrasPills(text, 12, main.ExtrasClicks(game, tip, links)); pills.Tag = "pills"; pills.Margin = new Thickness(0, 10, 0, 0);
+                var pills = MainWindow.ExtrasPills(text, 12, main.ExtrasClicks(game, tip, links)); pills.Tag = "pills"; pills.Margin = new Thickness(0);
                 hp.Children.Insert(hp.Children.IndexOf(ExtrasHead), pills);
             }
             ExtrasHead.Visibility = Visibility.Collapsed; ExtrasBody.Visibility = Visibility.Collapsed; ExtrasLinks.Visibility = Visibility.Collapsed;
@@ -1691,6 +1693,9 @@ public partial class DetailWindow : Window
         return chip;
     }
 
+    /// <summary>Jeu déjà dans la bibliothèque (hors liste de souhaits) : pas besoin de la carte « Où l'acheter ».</summary>
+    bool HideStores() => !string.IsNullOrEmpty(game.Status) && game.Status != "toplay";
+
     void LoadPrices()
     {
         var q = Uri.EscapeDataString(game.Name);
@@ -1707,7 +1712,7 @@ public partial class DetailWindow : Window
         UsedPanel.Children.Add(StoreChip("Vinted", "https://www.vinted.fr/catalog?search_text=" + qq, "👕", out _));
         UsedPanel.Children.Add(StoreChip("Leboncoin", "https://www.leboncoin.fr/recherche?category=43&text=" + qq, "🟠", out _));
         UsedHdr.Visibility = Visibility.Visible;
-        StoresCard.Visibility = Visibility.Visible; StoresBox.Visibility = Visibility.Visible;
+        if (!HideStores()) { StoresCard.Visibility = Visibility.Visible; StoresBox.Visibility = Visibility.Visible; }
         if (!wish) return;
         PriceBox.Visibility = Visibility.Visible;
         _ = LoadDlPriceAsync();
@@ -1824,7 +1829,7 @@ public partial class DetailWindow : Window
                 StoresPanel.Children.Add(chip);
             }
             ShopsHdr.Visibility = Visibility.Visible;
-            StoresCard.Visibility = Visibility.Visible; StoresBox.Visibility = Visibility.Visible;
+            if (!HideStores()) { StoresCard.Visibility = Visibility.Visible; StoresBox.Visibility = Visibility.Visible; }
         }
         catch (Exception ex) { main.LogAdd($"Boutiques : {ex.Message}"); }
     }

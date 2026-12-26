@@ -18,11 +18,27 @@ public partial class MainWindow
     Dictionary<string, ExtraRec> extrasDisk;
     static string ExtrasFile => Path.Combine(Paths.Data, "badges_jeux.json");
 
+    static readonly System.Text.RegularExpressions.Regex WheelGameRx = new(@"assetto corsa|automobilista|iracing|rfactor|le mans ultimate|beamng|richard burns|live for speed|wrc|dirt rally|dirt 4|f1 (2\d|manager)|^f1 2|project cars|forza|the crew|need for speed|gran turismo|euro truck|american truck|truck simulator|test drive unlimited|burnout|grid|race driver|raceroom|gt legends|gtr|simbin|wreckfest|flatout|trackmania|nascar|motogp|ride \d|ets2|ats$|city car driving|farming simulator", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+
+    /// <summary>Jeux de course connus pour bien marcher avec un volant. Tu peux en ajouter dans volant_jeux.txt du dossier de données : un nom (ou un morceau de nom) par ligne.</summary>
+    static bool IsWheelGame(string title)
+    {
+        if (string.IsNullOrWhiteSpace(title)) return false;
+        if (WheelGameRx.IsMatch(title)) return true;
+        try
+        {
+            var f = System.IO.Path.Combine(Paths.Data, "volant_jeux.txt");
+            if (System.IO.File.Exists(f)) foreach (var l in System.IO.File.ReadAllLines(f)) { var s = l.Trim(); if (s.Length > 2 && !s.StartsWith("#") && title.IndexOf(s, StringComparison.OrdinalIgnoreCase) >= 0) return true; }
+        }
+        catch { }
+        return false;
+    }
+
     /// <summary>Lecture du cache sur disque (7 jours) ; sinon recherche en arrière-plan, deux à la fois, sans jamais toucher à l'interface.</summary>
     internal async Task<(string Text, string Tip, string Links)> ExtrasBadgeAsync(Game g)
     {
         lock (extrasMem) if (extrasMem.TryGetValue(g.Id, out var m)) return m;
-        string key = "v12|" + NormName(g.Name);
+        string key = "v13|" + NormName(g.Name);
         lock (extrasMem)
         {
             try { extrasDisk ??= Json.Read<Dictionary<string, ExtraRec>>(ExtrasFile) ?? new(); } catch { extrasDisk = new(); }
@@ -43,6 +59,8 @@ public partial class MainWindow
     async Task<(string Text, string Tip, string Links)> ExtrasComputeAsync(Game g)
     {
         var parts = new List<string>(); var tips = new List<string>(); var links = new List<string>(); string frLang = null;
+        if (IsGunGame(g.Name)) { parts.Add("🔫 Pistolet Sinden"); tips.Add("Pistolet : jeu de tir compatible avec le Sinden."); }
+        if (IsWheelGame(g.Name)) { parts.Add("🏎 Volant G923"); tips.Add("Volant : jeu de course compatible avec un volant (G923)."); }
         try
         {
             string ra = RaPlatformOf(g);

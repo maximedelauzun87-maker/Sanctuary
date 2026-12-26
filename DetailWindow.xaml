@@ -225,7 +225,8 @@
 
     </Grid>
 
-    <StackPanel x:Name="SideCol" Grid.Column="0" Width="270" VerticalAlignment="Top">
+    <ScrollViewer x:Name="SideScroll" Grid.Column="0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" VerticalAlignment="Top" Focusable="False">
+    <StackPanel x:Name="SideCol" Width="270" VerticalAlignment="Top">
       <Viewbox x:Name="CoverBox" Width="150" Height="225" HorizontalAlignment="Center"><Viewbox.Effect><DropShadowEffect Color="#7c5cff" BlurRadius="34" ShadowDepth="0" Opacity="0.5"/></Viewbox.Effect>
         <ContentControl Content="{Binding}" ContentTemplate="{StaticResource CoverTemplate}"/>
       </Viewbox>
@@ -309,13 +310,12 @@
       <StackPanel x:Name="ExtraBtns"/>
       </StackPanel>
       <WrapPanel x:Name="PlatRow" Visibility="Collapsed" HorizontalAlignment="Center" Margin="0,10,0,0"/>
-        <Border Background="#CC151922" BorderBrush="#2EFFFFFF" BorderThickness="1" CornerRadius="12" Padding="14,12" Margin="0,14,0,0">
+        <Border Background="#CC151922" BorderBrush="#2EFFFFFF" BorderThickness="1" CornerRadius="12" Padding="12,9" Margin="0,8,0,0">
           <StackPanel>
-            <TextBlock Text="INFORMATIONS" FontSize="11" FontWeight="Bold" Foreground="{StaticResource MutedBrush}" Margin="0,0,0,8"/>
             <StackPanel x:Name="InfoRows"/>
           </StackPanel>
         </Border>
-      <Border Background="#CC151922" BorderBrush="#2EFFFFFF" BorderThickness="1" CornerRadius="12" Padding="14,12" Margin="0,14,0,0">
+      <Border Background="#CC151922" BorderBrush="#2EFFFFFF" BorderThickness="1" CornerRadius="12" Padding="12,9" Margin="0,8,0,0">
         <StackPanel>
           <TextBlock Text="STATUT DANS MA BIBLIOTHÈQUE" FontSize="11" FontWeight="Bold" Foreground="{StaticResource MutedBrush}" Margin="0,0,0,8"/>
           <WrapPanel x:Name="StatusPanel"/>
@@ -336,7 +336,7 @@
         </StackPanel>
         </StackPanel>
       </Border>
-      <Border x:Name="StoresCard" Visibility="Collapsed" Background="#CC151922" BorderBrush="#2EFFFFFF" BorderThickness="1" CornerRadius="12" Padding="14,12" Margin="0,14,0,0">
+      <Border x:Name="StoresCard" Visibility="Collapsed" Background="#CC151922" BorderBrush="#2EFFFFFF" BorderThickness="1" CornerRadius="12" Padding="12,9" Margin="0,8,0,0">
 <StackPanel x:Name="StoresBox" Visibility="Collapsed">
           <TextBlock Text="🛒  OÙ L'ACHETER" FontSize="11" FontWeight="Bold" Foreground="{StaticResource MutedBrush}" Margin="0,0,0,8"/>
           <TextBlock x:Name="ShopsHdr" Text="Boutiques" Visibility="Collapsed" FontSize="11.5" Foreground="{StaticResource MutedBrush}" Margin="0,2,0,5"/>
@@ -348,12 +348,12 @@
           <StackPanel x:Name="PriceBox" Visibility="Collapsed" Margin="0,6,0,0"/>
         </StackPanel>
       </Border>
-      <Border x:Name="ExtrasCard" Visibility="Collapsed" Background="#CC151922" BorderBrush="#2EFFFFFF" BorderThickness="1" CornerRadius="12" Padding="14,12" Margin="0,12,0,0">
+      <Border x:Name="ExtrasCard" Visibility="Collapsed" Background="#CC151922" BorderBrush="#2EFFFFFF" BorderThickness="1" CornerRadius="12" Padding="12,9" Margin="0,8,0,0">
           <StackPanel>
-            <TextBlock Text="🧩  Extras du jeu" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource MutedBrush}"/>
-            <TextBlock x:Name="ExtrasHead" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" TextWrapping="Wrap" Margin="0,10,0,0"/>
-            <WrapPanel x:Name="ExtrasLinks" Margin="0,10,0,0"/>
-            <TextBlock x:Name="ExtrasBody" Foreground="{StaticResource MutedBrush}" FontSize="12" TextWrapping="Wrap" Margin="0,8,0,0"/>
+            <TextBlock Text="🧩  EXTRAS DU JEU" FontSize="11" FontWeight="Bold" Foreground="{StaticResource MutedBrush}" Margin="0,0,0,8"/>
+            <TextBlock x:Name="ExtrasHead" Visibility="Collapsed" FontSize="15" TextWrapping="Wrap"/>
+            <WrapPanel x:Name="ExtrasLinks" Visibility="Collapsed"/>
+            <TextBlock x:Name="ExtrasBody" Visibility="Collapsed" FontSize="12" TextWrapping="Wrap"/>
           </StackPanel>
         </Border>
       <StackPanel x:Name="ActionsHost" Margin="0,12,0,0">
@@ -362,6 +362,7 @@
         <Button x:Name="RemoveBtn" Content="Retirer de ma bibliothèque" Foreground="#f87171" Padding="0,6" Click="Remove_Click"/>
       </StackPanel>
     </StackPanel>
+    </ScrollViewer>
   </Grid>
   </Grid>
 </Window>
