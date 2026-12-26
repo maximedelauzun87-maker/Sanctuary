@@ -9,7 +9,7 @@ namespace RAWGame;
 /// <summary>Grille virtualisée (taille de case fixe) : seules les jaquettes visibles, plus une ligne de marge, existent. Rend le mode grille du Big Picture fluide même avec des centaines de jeux.</summary>
 public class VirtualWrapPanel : VirtualizingPanel, IScrollInfo
 {
-    public const double ItemW = 224, ItemH = 355;          // 190 × 285 de jaquette + marges et cadre de sélection
+    public const double ItemW = 224, ItemH = 322;          // 190 × 285 de jaquette + marges et cadre de sélection
     /// <summary>Premier et dernier index générés (pour charger les jaquettes visibles).</summary>
     public static event Action<int, int> RangeChanged;
 

@@ -68,7 +68,7 @@
     <local:PlatKeyConverter x:Key="PlatKey"/>
     <DataTemplate x:Key="GameCard">
       <StackPanel Width="180" Margin="8,8,8,12" Cursor="Hand" Background="Transparent"
-                  MouseLeftButtonUp="Card_Click" ContextMenuOpening="Card_ContextMenuOpening">
+                  MouseLeftButtonUp="Card_Click" ContextMenuOpening="Card_ContextMenuOpening" ToolTip="{Binding Name}">
         <StackPanel.ContextMenu>
           <ContextMenu>
             <MenuItem Header="Ouvrir la fiche" Click="CardMenu_Open"/>
@@ -100,10 +100,7 @@
             </Button.Template>
           </Button>
         </Grid>
-        <TextBlock Text="{Binding Name}" Margin="0,7,0,0" FontWeight="SemiBold" FontSize="13"
-                   TextWrapping="Wrap" TextTrimming="CharacterEllipsis" MaxHeight="38"
-                   Foreground="{StaticResource TextBrush}"/>
-        <TextBlock Text="{Binding Subtitle}" FontSize="11" Foreground="{StaticResource MutedBrush}"/>
+        <TextBlock Text="{Binding Subtitle}" Margin="0,6,0,0" FontSize="11" Foreground="{StaticResource MutedBrush}"/>
       </StackPanel>
       <DataTemplate.Triggers>
         <Trigger SourceName="CardGrid" Property="IsMouseOver" Value="True">

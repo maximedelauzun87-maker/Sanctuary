@@ -28,13 +28,11 @@
       </Setter>
     </Style>
     <DataTemplate x:Key="MiniCard">
-      <StackPanel Width="112" Margin="0,0,10,0" Cursor="Hand" Background="Transparent"
+      <StackPanel Width="112" Margin="0,0,10,0" Cursor="Hand" Background="Transparent" ToolTip="{Binding Name}"
                   MouseLeftButtonUp="Mini_Click">
         <Viewbox Width="112" Height="168">
           <ContentControl Content="{Binding}" ContentTemplate="{StaticResource CoverTemplate}"/>
         </Viewbox>
-        <TextBlock Text="{Binding Name}" FontSize="11" Margin="0,4,0,0" TextTrimming="CharacterEllipsis"
-                   Foreground="{StaticResource TextBrush}" ToolTip="{Binding Name}"/>
       </StackPanel>
     </DataTemplate>
   </Window.Resources>
