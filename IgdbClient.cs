@@ -385,6 +385,52 @@ public class IgdbClient
         return null;
     }
 
+    readonly Dictionary<int, (bool Solo, bool Multi, bool Split, int Fr)?> modesMem = new();
+
+    /// <summary>Modes de jeu (solo, multijoueur en ligne, écran partagé) et français (0 inconnu, 1 absent, 2 textes, 3 textes + voix) d'après IGDB : sert aux jeux qui ne sont pas sur Steam.</summary>
+    public async Task<(bool Solo, bool Multi, bool Split, int Fr)?> ModesAsync(int id)
+    {
+        try
+        {
+            var igN = await IgdbIdAsync(id); if (igN == null) return null;
+            int ig = igN.Value;
+            lock (modesMem) if (modesMem.TryGetValue(ig, out var m)) return m;
+            var js = await Q("games", $"fields game_modes.name,multiplayer_modes.onlinecoop,multiplayer_modes.splitscreen,multiplayer_modes.offlinecoop,language_supports.language.locale,language_supports.language_support_type.name; where id = {ig}; limit 1;");
+            foreach (var x in js as JsonArray ?? new JsonArray())
+            {
+                bool solo = false, multi = false, split = false; int fr = 0;
+                if (x?["game_modes"] is JsonArray gm) foreach (var n in gm)
+                {
+                    var s = n?["name"]?.ToString() ?? "";
+                    if (s.Contains("Single", StringComparison.OrdinalIgnoreCase)) solo = true;
+                    if (s.Contains("Multiplayer", StringComparison.OrdinalIgnoreCase) || s.Contains("Co-op", StringComparison.OrdinalIgnoreCase) || s.Contains("MMO", StringComparison.OrdinalIgnoreCase) || s.Contains("Battle", StringComparison.OrdinalIgnoreCase)) multi = true;
+                    if (s.Contains("Split", StringComparison.OrdinalIgnoreCase)) split = true;
+                }
+                if (x?["multiplayer_modes"] is JsonArray mm) foreach (var n in mm)
+                {
+                    try { if (n?["onlinecoop"]?.GetValue<bool>() == true) multi = true; } catch { }
+                    try { if (n?["splitscreen"]?.GetValue<bool>() == true) split = true; } catch { }
+                }
+                if (x?["language_supports"] is JsonArray ls && ls.Count > 0)
+                {
+                    fr = 1;
+                    foreach (var n in ls)
+                    {
+                        var loc = n?["language"]?["locale"]?.ToString() ?? "";
+                        if (!loc.StartsWith("fr", StringComparison.OrdinalIgnoreCase)) continue;
+                        var ty = n?["language_support_type"]?["name"]?.ToString() ?? "";
+                        fr = Math.Max(fr, ty.Contains("Audio", StringComparison.OrdinalIgnoreCase) ? 3 : 2);
+                    }
+                }
+                var r = (solo, multi, split, fr);
+                lock (modesMem) modesMem[ig] = r;
+                return r;
+            }
+        }
+        catch (Exception ex) { Log("Modes (IGDB) : " + ex.Message); }
+        return null;
+    }
+
     readonly Dictionary<int, (List<string> Editions, string Series, List<string> SeriesGames)> seriesMem = new();
 
     /// <summary>Éditions du jeu (Deluxe, Game of the Year…) et série (collection ou franchise) avec les jeux qui la composent.</summary>

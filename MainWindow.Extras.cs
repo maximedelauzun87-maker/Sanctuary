@@ -34,11 +34,26 @@ public partial class MainWindow
         return false;
     }
 
+    const string ExtrasKeyVer = "v17|";
+
+    /// <summary>Pastilles déjà connues d'un jeu (mémoire ou disque), sans aucune requête réseau. Renvoie false si le jeu n'a pas encore été analysé.</summary>
+    internal bool ExtrasCache(Game g, out string text)
+    {
+        text = null;
+        lock (extrasMem)
+        {
+            if (extrasMem.TryGetValue(g.Id, out var m)) { text = m.Text; return true; }
+            try { extrasDisk ??= Json.Read<Dictionary<string, ExtraRec>>(ExtrasFile) ?? new(); } catch { extrasDisk = new(); }
+            if (extrasDisk.TryGetValue(ExtrasKeyVer + NormName(g.Name), out var rec)) { text = rec.Text; return true; }
+        }
+        return false;
+    }
+
     /// <summary>Lecture du cache sur disque (7 jours) ; sinon recherche en arrière-plan, deux à la fois, sans jamais toucher à l'interface.</summary>
     internal async Task<(string Text, string Tip, string Links)> ExtrasBadgeAsync(Game g)
     {
         lock (extrasMem) if (extrasMem.TryGetValue(g.Id, out var m)) return m;
-        string key = "v13|" + NormName(g.Name);
+        string key = ExtrasKeyVer + NormName(g.Name);
         lock (extrasMem)
         {
             try { extrasDisk ??= Json.Read<Dictionary<string, ExtraRec>>(ExtrasFile) ?? new(); } catch { extrasDisk = new(); }
@@ -99,11 +114,23 @@ public partial class MainWindow
             var (sapp, sd, workshop, langs, ctrl) = await SteamDlcAsync(g);
             if (sapp > 0)
             {
-                bool sp = (ctrl ?? "").Contains("|split"); string cs = (ctrl ?? "").Replace("|split", "");
+                bool sp = (ctrl ?? "").Contains("|split"); string cs = (ctrl ?? "").Split('|')[0]; bool CF(string f) => (ctrl ?? "").Contains("|" + f);
                 if (cs == "full") { parts.Add("🕹 Manette : prise en charge complète"); tips.Add("Manette : le jeu se joue entièrement à la manette (Xbox directement ; PlayStation, Switch et autres via Steam Input)."); }
                 else if (cs == "partial") { parts.Add("🕹 Manette : partielle"); tips.Add("Manette : prise en charge partielle. Certains menus demandent le clavier et la souris."); }
                 else parts.Add("🕹 Pas de manette annoncée");
-                if (sp) parts.Add("👥 Co-op local");
+                if (CF("solo")) parts.Add("👤 Solo");
+                if (CF("multi")) parts.Add("🌍 Multijoueur en ligne");
+                if (CF("mmo") || (CF("multi") && !CF("solo"))) parts.Add("📡 En ligne obligatoire");
+                if (sp) parts.Add("👥 Écran partagé");
+                if (CF("cloud")) parts.Add("☁ Sauvegardes Steam Cloud");
+                if (CF("family")) parts.Add("👪 Partage familial");
+                try
+                {
+                    var rj = JsonNode.Parse(await freeHttp.GetStringAsync($"https://store.steampowered.com/appreviews/{sapp}?json=1&language=all&purchase_type=all&num_per_page=0&l=french"));
+                    var qs = rj?["query_summary"]; int tot = qs?["total_reviews"]?.GetValue<int>() ?? 0; string rd0 = qs?["review_score_desc"]?.ToString();
+                    if (tot >= 10 && !string.IsNullOrWhiteSpace(rd0) && !rd0.StartsWith("No user", StringComparison.OrdinalIgnoreCase)) parts.Insert(0, "⭐ Évaluations Steam : " + rd0.ToLowerInvariant());
+                }
+                catch { }
             }
             if (!string.IsNullOrEmpty(langs))
             {
@@ -123,12 +150,49 @@ public partial class MainWindow
             }
             if (sd != null && sd.Count > 0)
             {
-                if (!parts.Any(p => p.StartsWith("🧩"))) parts.Add("🧩 " + sd.Count + " DLC");
                 int promo = sd.Count(x => x.Disc > 0);
-                if (promo > 0) parts.Add("🔥 " + promo + " en promo");
+                string dlcTxt = "🧩 " + sd.Count + " DLC" + (promo == sd.Count ? " (tous en promo)" : promo > 0 ? " (" + promo + " en promo)" : "");
+                int di = parts.FindIndex(p => p.StartsWith("🧩"));
+                if (di >= 0) parts[di] = dlcTxt; else parts.Add(dlcTxt);
                 lock (extrasMem) dlcMem[g.Id] = string.Join("\n", sd.Select(x => x.Id + "\t" + x.Name.Replace('\t', ' ') + "\t" + x.Price + "\t" + x.Disc));
                 links.RemoveAll(l => l.StartsWith("Chercher les DLC"));
                 links.Add("Voir les DLC sur Steam\thttps://store.steampowered.com/dlc/" + sapp + "/");
+            }
+        }
+        catch { }
+        try
+        {
+            // jeux hors Steam (ou que Steam n'a pas renseignés) : modes de jeu et français d'après IGDB
+            if (Igdb.HasIgdb && !parts.Any(p => p.StartsWith("👤") || p.StartsWith("🇫🇷") || p.StartsWith("🌐 Pas")))
+            {
+                var md = await Igdb.ModesAsync(g.Id);
+                if (md != null)
+                {
+                    var mv = md.Value; var add = new List<string>();
+                    if (mv.Fr == 3) add.Add("🇫🇷 Français (interface + voix)"); else if (mv.Fr == 2) add.Add("🇫🇷 Français (textes)"); else if (mv.Fr == 1) add.Add("🌐 Pas de français");
+                    if (mv.Solo) add.Add("👤 Solo");
+                    if (mv.Multi) add.Add("🌍 Multijoueur en ligne");
+                    if (mv.Multi && !mv.Solo) add.Add("📡 En ligne obligatoire");
+                    if (mv.Split && !parts.Any(p => p.StartsWith("👥"))) add.Add("👥 Écran partagé");
+                    parts.AddRange(add);
+                }
+            }
+        }
+        catch { }
+        try
+        {
+            if (Igdb.HasIgdb)
+            {
+                var tb = await Igdb.TimeToBeatAsync(g.Id);
+                if (tb != null)
+                {
+                    int sec = tb.Value.Normal > 0 ? tb.Value.Normal : tb.Value.Fast;
+                    if (sec > 0 && sec <= 1440000)
+                    {
+                        double h = sec / 3600.0; string cat = h < 10 ? "court" : h < 30 ? "moyen" : "long";
+                        parts.Add("⏱ ~" + (Math.Round(h * 2) / 2).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture) + " h pour finir (" + cat + ")");
+                    }
+                }
             }
         }
         catch { }
@@ -237,11 +301,12 @@ public partial class MainWindow
         try
         {
             var j = JsonNode.Parse(await freeHttp.GetStringAsync($"https://store.steampowered.com/api/appdetails?appids={app}&filters=basic,categories&cc=fr&l=french"));
-            bool workshop = false; bool split = false;
+            bool workshop = false; bool split = false; var flags = "";
             string langs = j?[app.ToString()]?["data"]?["supported_languages"]?.ToString();
-            try { foreach (var cat in j?[app.ToString()]?["data"]?["categories"] as JsonArray ?? new JsonArray()) { int cid = cat?["id"]?.GetValue<int>() ?? 0; if (cid == 30) workshop = true; if (cid == 24 || cid == 39) split = true; } } catch { }
+            try { foreach (var cat in j?[app.ToString()]?["data"]?["categories"] as JsonArray ?? new JsonArray()) { int cid = cat?["id"]?.GetValue<int>() ?? 0; if (cid == 30) workshop = true; if (cid == 24 || cid == 39) split = true; if (cid == 2) flags += "|solo"; if (cid == 36 || cid == 38 || cid == 20) flags += "|multi"; if (cid == 20) flags += "|mmo"; if (cid == 23) flags += "|cloud"; if (cid == 62) flags += "|family"; } } catch { }
             string ctrl = j?[app.ToString()]?["data"]?["controller_support"]?.ToString();
             if (split) ctrl = (ctrl ?? "") + "|split";
+            ctrl = (ctrl ?? "") + flags;
             var dl = j?[app.ToString()]?["data"]?["dlc"] as JsonArray;
             if (dl == null || dl.Count == 0) return (app, new(), workshop, langs, ctrl);
             var ids = dl.Select(x => { try { return x.GetValue<int>(); } catch { return 0; } }).Where(x => x > 0).Take(15).ToList();

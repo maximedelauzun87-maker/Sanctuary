@@ -35,6 +35,67 @@ public partial class MainWindow
 
     static readonly (string Label, int Bit)[] FilterModeDefs = { ("Solo", 2), ("Multijoueur", 4), ("Coopération", 8), ("Écran partagé", 16), ("Massivement multijoueur", 32), ("Battle royale", 64) };
 
+    readonly Dictionary<int, string[]> fExtraVals = new();
+    TextBlock fExtrasLink;
+    bool fExtrasRun, fExtrasStop;
+
+    /// <summary>Cases « Extras » d'un jeu d'après les pastilles déjà lues (aucune requête) et son nom pour pistolet / volant.</summary>
+    IEnumerable<string> ExtrasFilterValues(Game g)
+    {
+        if (fExtraVals.TryGetValue(g.Id, out var v)) return v;
+        var l = new List<string>();
+        if (IsGunGame(g.Name)) l.Add("gun");
+        if (IsWheelGame(g.Name)) l.Add("wheel");
+        if (ExtrasCache(g, out var text) && text != null)
+            foreach (var p in text.Split(new[] { "  ·  " }, StringSplitOptions.RemoveEmptyEntries))
+            {
+                if (p.StartsWith("🩹")) l.Add("patch");
+                else if (p.StartsWith("🧩")) { l.Add("dlc"); if (p.Contains("promo")) l.Add("promo"); }
+                else if (p.StartsWith("➕")) l.Add("exp");
+                else if (p.StartsWith("🔁")) l.Add("remaster");
+                else if (p.StartsWith("🛠")) l.Add("mods");
+                else if (p.StartsWith("🇫🇷")) l.Add("fr");
+                else if (p.StartsWith("🕹 Manette : prise en charge complète")) l.Add("pad");
+                else if (p.StartsWith("📡")) l.Add("online");
+                else if (p.StartsWith("⏱")) l.Add(p.Contains("(court)") ? "short" : p.Contains("(moyen)") ? "mid" : "long");
+            }
+        return fExtraVals[g.Id] = l.Distinct().ToArray();
+    }
+
+    void UpdateExtrasLink()
+    {
+        if (fExtrasLink == null) return;
+        int known = 0; foreach (var g in fLastAll) if (ExtrasCache(g, out _)) known++;
+        fExtrasLink.Text = fExtrasRun ? $"⏹ Arrêter l'analyse ({known} / {fLastAll.Count} jeux lus)" : known >= fLastAll.Count && fLastAll.Count > 0 ? $"✔ {known} / {fLastAll.Count} jeux lus  (relire les nouveaux)" : $"🔍 Analyser ma bibliothèque ({known} / {fLastAll.Count} jeux lus)";
+    }
+
+    /// <summary>Lit les extras de tous les jeux affichés, par petits lots, en tâche de fond ; un second clic arrête. Ce qui est lu reste en cache sur disque.</summary>
+    async void ExtrasAnalyzeClick()
+    {
+        if (fExtrasRun) { fExtrasStop = true; return; }
+        var todo = fLastAll.Where(g => !ExtrasCache(g, out _)).ToList();
+        if (todo.Count == 0) { UpdateExtrasLink(); return; }
+        fExtrasRun = true; fExtrasStop = false; UpdateExtrasLink();
+        try
+        {
+            for (int i = 0; i < todo.Count && !fExtrasStop; i += 4)
+            {
+                var batch = todo.Skip(i).Take(4).ToList();
+                await Task.WhenAll(batch.Select(async g => { try { await ExtrasBadgeAsync(g); } catch { } }));
+                fExtraVals.Clear();
+                var gx = fGroups?.FirstOrDefault(x => x.Id == "extras"); if (gx != null) UpdateFilterGroup(gx, fLastAll);
+                UpdateExtrasLink();
+            }
+        }
+        finally
+        {
+            fExtrasRun = false; fExtraVals.Clear(); UpdateExtrasLink();
+            var gx = fGroups?.FirstOrDefault(x => x.Id == "extras"); if (gx != null) UpdateFilterGroup(gx, fLastAll);
+            if (SelOf("extras").Count > 0 && ready) RefreshLibrary();
+            SetStatus(fExtrasStop ? "Analyse des extras arrêtée (ce qui est lu est gardé)." : "✔ Analyse des extras terminée.");
+        }
+    }
+
     HashSet<string> SelOf(string id) { if (!fSel.TryGetValue(id, out var s)) fSel[id] = s = new HashSet<string>(); return s; }
 
     static IEnumerable<string> SplitNames(string s) =>
@@ -49,6 +110,8 @@ public partial class MainWindow
                 Fixed = new List<(string, string)> { ("90", "90 et plus"), ("80", "80 à 89"), ("70", "70 à 79"), ("60", "60 à 69"), ("50", "50 à 59"), ("0", "Moins de 50"), ("none", "Sans note") } },
             new FGroup { Id = "genre", Title = "Genres", Open = true, Search = true, Values = g => g.Genres, Label = v => Fr.Genre(v) },
             new FGroup { Id = "mode", Title = "Modes de jeu", Open = true, Values = g => g.ModesBits == 0 ? new[] { "none" } : FilterModeDefs.Where(d => (g.ModesBits & d.Bit) != 0).Select(d => d.Bit.ToString()), Fixed = FilterModeDefs.Select(d => (d.Bit.ToString(), d.Label)).Append(("none", "Non renseigné")).ToList() },
+            new FGroup { Id = "extras", Title = "Extras (DLC, patchs, mods, langue…)", Open = false, Values = g => ExtrasFilterValues(g),
+                Fixed = new List<(string, string)> { ("patch", "🩹 Patch disponible"), ("dlc", "🧩 Avec DLC"), ("promo", "🔥 DLC en promo"), ("exp", "➕ Avec extensions"), ("remaster", "🔁 Remaster / remake"), ("mods", "🛠 Mods"), ("fr", "🇫🇷 Disponible en français"), ("pad", "🕹 Manette complète"), ("gun", "🔫 Pistolet Sinden"), ("wheel", "🏎 Volant"), ("short", "⏱ Court (moins de 10 h)"), ("mid", "⏱ Moyen (10 à 30 h)"), ("long", "⏱ Long (plus de 30 h)"), ("online", "📡 En ligne obligatoire") } },
             new FGroup { Id = "vr", Title = "Réalité virtuelle", Open = true, Values = g => g.Vr ? new[] { "1" } : new string[0], Fixed = new List<(string, string)> { ("1", "🥽 Jeux VR") } },
             new FGroup { Id = "players", Title = "Nombre de joueurs", Open = true, Values = g => { return new[] { FilterSpec.BucketOf(g).ToString() }; },
                 Fixed = new List<(string, string)> { ("1", "1 joueur"), ("2", "2 joueurs"), ("4", "3 à 4 joueurs"), ("8", "Plus de 4 joueurs"), ("0", "Non renseigné") } },
@@ -105,7 +168,7 @@ public partial class MainWindow
     {
         if (fSideBuilt) return;
         fSideBuilt = true;
-        var prio = new List<string> { "install", "genre", "mode", "vr", "players", "time", "score", "added", "decade", "dev", "pub" };          // ordre de priorité des filtres : les plus utiles en haut
+        var prio = new List<string> { "install", "genre", "mode", "vr", "extras", "players", "time", "score", "added", "decade", "dev", "pub" };          // ordre de priorité des filtres : les plus utiles en haut
         fGroups = MakeFilterGroups().OrderBy(x => { int k = prio.IndexOf(x.Id); return k < 0 ? 99 : k; }).ToList();
         FilterSpec.ValuesOf = (id, g) => { var gr = fGroups.FirstOrDefault(x => x.Id == id); return gr == null ? new string[0] : gr.Values(g); };
         FilterSide.Children.Clear();
@@ -124,6 +187,13 @@ public partial class MainWindow
                 outer.Children.Add(tb);
             }
             outer.Children.Add(group.Body);
+            if (group.Id == "extras")
+            {
+                fExtrasLink = new TextBlock { FontSize = 12, Foreground = Res("AccentBrush"), Cursor = Cursors.Hand, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 2),
+                    ToolTip = "Lit les DLC, patchs, mods et langues de chaque jeu en tâche de fond (Steam, IGDB, RetroAchievements). Ça peut prendre longtemps pour une grosse bibliothèque : tu peux arrêter à tout moment, ce qui est déjà lu est gardé." };
+                fExtrasLink.MouseLeftButtonUp += (s6, e6) => ExtrasAnalyzeClick();
+                outer.Children.Add(fExtrasLink); UpdateExtrasLink();
+            }
             if (group.Fixed != null)
                 foreach (var fx in group.Fixed) { string v = fx.V; group.Body.Children.Add(FilterCheck(group.Id, v, fx.L, on => { if (on) SelOf(group.Id).Add(v); else SelOf(group.Id).Remove(v); })); }
             FilterSide.Children.Add(FilterSection(group.Title, outer, group.Open));
