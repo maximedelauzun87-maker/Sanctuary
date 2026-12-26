@@ -115,20 +115,20 @@
             </ControlTemplate>
           </Button.Template>
         </Button>
-        <Border Background="#CC151922" BorderBrush="#2EFFFFFF" BorderThickness="1" CornerRadius="12" Padding="22,18" Margin="0,0,0,12">
+        <Border Background="#CC151922" BorderBrush="#2EFFFFFF" BorderThickness="1" CornerRadius="12" Padding="16,10" Margin="0,0,0,8">
 <StackPanel>
-        <DockPanel Margin="0,0,0,10">
-          <Button x:Name="LangBtn" DockPanel.Dock="Right" Content="🌐 Traduire en français" Visibility="Collapsed" Padding="12,3" Cursor="Hand" Click="Lang_Click"/>
+        <DockPanel Margin="0,0,0,2">
+          <Button x:Name="LangBtn" DockPanel.Dock="Right" Content="🌐 Traduire en français" Visibility="Collapsed" Padding="10,1" FontSize="12" Cursor="Hand" Click="Lang_Click"/>
           <TextBlock Text="À propos de ce jeu" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center"/>
         </DockPanel>
       <TextBox x:Name="DescBox" IsReadOnly="True" TextWrapping="Wrap" AcceptsReturn="True" BorderThickness="0" Background="Transparent"
-               VerticalScrollBarVisibility="Disabled" Margin="0,0,0,0" Padding="0,2" FontSize="14" TextBlock.LineHeight="22"
+               VerticalScrollBarVisibility="Disabled" Margin="0,0,0,0" Padding="0,0" FontSize="13" TextBlock.LineHeight="19"
                Foreground="{StaticResource TextBrush}" Text="Chargement de la description…"/>
-      <TextBlock x:Name="DescMore" Text="Lire la suite ▾" Visibility="Collapsed" Cursor="Hand" Margin="0,2,0,10"
+      <TextBlock x:Name="DescMore" Text="Lire la suite ▾" Visibility="Collapsed" Cursor="Hand" Margin="0,0,0,0"
                  Foreground="{StaticResource AccentBrush}" MouseLeftButtonUp="DescMore_Click"/>
         </StackPanel>
         </Border>
-      <Border x:Name="ExtrasCard" Visibility="Collapsed" Background="#CC151922" BorderBrush="#2EFFFFFF" BorderThickness="1" CornerRadius="12" Padding="22,18" Margin="0,0,0,12">
+      <Border x:Name="ExtrasCard" Visibility="Collapsed" Background="#CC151922" BorderBrush="#2EFFFFFF" BorderThickness="1" CornerRadius="12" Padding="16,10" Margin="0,0,0,8">
           <StackPanel>
             <TextBlock Text="🧩  Extras du jeu" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource MutedBrush}" Margin="0,0,0,8"/>
             <TextBlock x:Name="ExtrasHead" Visibility="Collapsed" FontSize="15" TextWrapping="Wrap"/>
