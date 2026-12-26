@@ -34,7 +34,7 @@ public partial class MainWindow
         return false;
     }
 
-    const string ExtrasKeyVer = "v17|";
+    const string ExtrasKeyVer = "v20|";
 
     /// <summary>Pastilles déjà connues d'un jeu (mémoire ou disque), sans aucune requête réseau. Renvoie false si le jeu n'a pas encore été analysé.</summary>
     internal bool ExtrasCache(Game g, out string text)
@@ -196,6 +196,9 @@ public partial class MainWindow
             }
         }
         catch { }
+        string[] order = { "📡", "🇫🇷", "🌐", "🕹", "👤", "🌍", "👥", "⭐", "⏱", "🧩", "➕", "🔁", "🩹", "🛠", "🔫", "🏎", "☁", "👪" };
+        int Rank(string p) { for (int i = 0; i < order.Length; i++) if (p.StartsWith(order[i])) return i; return order.Length; }
+        parts = parts.Select((p, i) => (p, i)).OrderBy(x => Rank(x.p)).ThenBy(x => x.i).Select(x => x.p).ToList();
         var res = parts.Count == 0 ? ((string)null, (string)null, (string)null) : (string.Join("  ·  ", parts), string.Join("\n\n", tips), string.Join("\n", links));
         lock (extrasMem) extrasMem[g.Id] = res;
         return res;
