@@ -24,7 +24,7 @@ public partial class MainWindow
         lock (extrasMem)
         {
             try { extrasDisk ??= Json.Read<Dictionary<string, ExtraRec>>(ExtrasFile) ?? new(); } catch { extrasDisk = new(); }
-            if (extrasDisk.TryGetValue(key, out var rec) && DateTimeOffset.UtcNow.ToUnixTimeSeconds() - rec.At < (rec.Text == null ? 86400 : 7 * 86400) && (rec.Text == null || rec.Links != null)) { var r0 = (rec.Text, rec.Tip, rec.Links); extrasMem[g.Id] = r0; return r0; }
+            if (extrasDisk.TryGetValue(key, out var rec) && DateTimeOffset.UtcNow.ToUnixTimeSeconds() - rec.At < (rec.Text == null ? 86400 : 7 * 86400) && (rec.Text == null || (rec.Links != null && !rec.Links.Contains("IGDB : fiche")))) { var r0 = (rec.Text, rec.Tip, rec.Links); extrasMem[g.Id] = r0; return r0; }
         }
         await extrasGate.WaitAsync();
         try
@@ -68,7 +68,6 @@ public partial class MainWindow
                     if (e.Value.Dlc > 0) { parts.Add("🧩 " + e.Value.Dlc + " DLC"); }
                     if (e.Value.Exp > 0) { parts.Add("➕ " + e.Value.Exp + (e.Value.Exp > 1 ? " extensions" : " extension")); }
                     if (e.Value.Other > 0) { parts.Add("🔁 remaster / remake"); }
-                    if (!string.IsNullOrEmpty(e.Value.Url)) links.Add("IGDB : fiche du jeu\t" + e.Value.Url);
                     if (e.Value.Dlc > 0) links.Add("Chercher les DLC sur Steam\thttps://store.steampowered.com/search/?category1=21&term=" + Uri.EscapeDataString(g.Name));
                     if (e.Value.Names.Count > 0) tips.Add("Contenus liés (IGDB) :\n" + string.Join("\n", e.Value.Names.Take(8).Select(n => "• " + n)));
                 }
