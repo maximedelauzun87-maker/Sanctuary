@@ -917,6 +917,12 @@ public partial class DetailWindow : Window
                 var pills = MainWindow.ExtrasPills(text, 14); pills.Tag = "pills"; pills.Margin = new Thickness(0, 10, 0, 0);
                 hp.Children.Insert(hp.Children.IndexOf(ExtrasHead), pills);
             }
+            if (ExtrasBody.Parent is Panel bp0)
+            {
+                for (int i = bp0.Children.Count - 1; i >= 0; i--) if (bp0.Children[i] is StackPanel s0 && Equals(s0.Tag, "dlc")) bp0.Children.RemoveAt(i);
+                var dl = main.BuildDlcList(game, 13, null);
+                if (dl != null) { dl.Tag = "dlc"; bp0.Children.Insert(bp0.Children.IndexOf(ExtrasBody), dl); }
+            }
             ExtrasHead.Visibility = Visibility.Collapsed; ExtrasBody.Text = tip ?? ""; ExtrasBody.Visibility = string.IsNullOrEmpty(tip) ? Visibility.Collapsed : Visibility.Visible;
             ExtrasCard.Visibility = Visibility.Visible;
         }

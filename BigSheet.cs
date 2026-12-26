@@ -262,6 +262,8 @@ public class BigSheet : Grid
             var (text, tip, links) = await main.ExtrasBadgeAsync(game);
             if (text == null) return;
             extrasBox.Children.Add(MainWindow.ExtrasPills(text, 20));
+            var dlcList = main.BuildDlcList(game, 16, el => Register(el));
+            if (dlcList != null) extrasBox.Children.Add(dlcList);
             if (!string.IsNullOrEmpty(tip)) extrasBox.Children.Add(new TextBlock { Text = tip, FontSize = 15, Foreground = Muted, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 10, 0, 0) });
             var lw = new WrapPanel { Margin = new Thickness(0, 14, 0, 0) };
             foreach (var ln in (links ?? "").Split('\n', StringSplitOptions.RemoveEmptyEntries))

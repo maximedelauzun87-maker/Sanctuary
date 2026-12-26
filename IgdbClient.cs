@@ -385,6 +385,40 @@ public class IgdbClient
         return null;
     }
 
+    readonly Dictionary<int, (List<string> Editions, string Series, List<string> SeriesGames)> seriesMem = new();
+
+    /// <summary>Éditions du jeu (Deluxe, Game of the Year…) et série (collection ou franchise) avec les jeux qui la composent.</summary>
+    public async Task<(List<string> Editions, string Series, List<string> SeriesGames)?> EditionsSeriesAsync(int id)
+    {
+        try
+        {
+            var igN = await IgdbIdAsync(id); if (igN == null) return null;
+            int ig = igN.Value;
+            lock (seriesMem) if (seriesMem.TryGetValue(ig, out var m)) return m;
+            var eds = new List<string>();
+            foreach (var x in await Q("games", $"fields name; where version_parent = {ig}; limit 10;") as JsonArray ?? new JsonArray())
+            { var n = x?["name"]?.ToString(); if (!string.IsNullOrEmpty(n)) eds.Add(n); }
+            string series = null; var sg = new List<string>();
+            foreach (var x in await Q("games", $"fields collections.name,collections.games.name,franchises.name,franchises.games.name; where id = {ig}; limit 1;") as JsonArray ?? new JsonArray())
+            {
+                foreach (var key in new[] { "collections", "franchises" })
+                {
+                    if (series != null) break;
+                    if (x?[key] is JsonArray arr && arr.Count > 0)
+                    {
+                        series = arr[0]?["name"]?.ToString();
+                        if (arr[0]?["games"] is JsonArray gl) foreach (var gg in gl) { var n = gg?["name"]?.ToString(); if (!string.IsNullOrEmpty(n)) sg.Add(n); }
+                    }
+                }
+            }
+            var r = (eds, series, sg);
+            lock (seriesMem) seriesMem[ig] = r;
+            return r;
+        }
+        catch (Exception ex) { Log("Éditions / série (IGDB) : " + ex.Message); }
+        return null;
+    }
+
     public async Task<int?> SteamAppIdAsync(int id)
     {
         try

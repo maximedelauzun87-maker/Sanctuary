@@ -1,4 +1,5 @@
 ﻿using System.IO;
+using System.Text.Json.Nodes;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -9,9 +10,10 @@ namespace RAWGame;
 public partial class MainWindow
 {
     readonly Dictionary<int, (string Text, string Tip, string Links)> extrasMem = new();
+    readonly Dictionary<int, string> dlcMem = new();          // DLC Steam du jeu : une ligne par DLC (identifiant, nom, prix, réduction), séparés par une tabulation
 
     /// <summary>Texte du badge et sa bulle d'aide ; (null, null) si rien à signaler.</summary>
-    class ExtraRec { public string Text { get; set; } public string Tip { get; set; } public string Links { get; set; } public long At { get; set; } }
+    class ExtraRec { public string Text { get; set; } public string Tip { get; set; } public string Links { get; set; } public string Dlc { get; set; } public long At { get; set; } }
     static readonly SemaphoreSlim extrasGate = new(2);
     Dictionary<string, ExtraRec> extrasDisk;
     static string ExtrasFile => Path.Combine(Paths.Data, "badges_jeux.json");
@@ -20,18 +22,18 @@ public partial class MainWindow
     internal async Task<(string Text, string Tip, string Links)> ExtrasBadgeAsync(Game g)
     {
         lock (extrasMem) if (extrasMem.TryGetValue(g.Id, out var m)) return m;
-        string key = NormName(g.Name);
+        string key = "v11|" + NormName(g.Name);
         lock (extrasMem)
         {
             try { extrasDisk ??= Json.Read<Dictionary<string, ExtraRec>>(ExtrasFile) ?? new(); } catch { extrasDisk = new(); }
-            if (extrasDisk.TryGetValue(key, out var rec) && DateTimeOffset.UtcNow.ToUnixTimeSeconds() - rec.At < (rec.Text == null ? 86400 : 7 * 86400) && (rec.Text == null || (rec.Links != null && !rec.Links.Contains("IGDB : fiche")))) { var r0 = (rec.Text, rec.Tip, rec.Links); extrasMem[g.Id] = r0; return r0; }
+            if (extrasDisk.TryGetValue(key, out var rec) && DateTimeOffset.UtcNow.ToUnixTimeSeconds() - rec.At < (rec.Text == null ? 86400 : 7 * 86400) && (rec.Text == null || (rec.Links != null && !rec.Links.Contains("IGDB : fiche")))) { var r0 = (rec.Text, rec.Tip, rec.Links); extrasMem[g.Id] = r0; dlcMem[g.Id] = rec.Dlc ?? ""; return r0; }
         }
         await extrasGate.WaitAsync();
         try
         {
             var res = await Task.Run(() => ExtrasComputeAsync(g));
             Dictionary<string, ExtraRec> snap;
-            lock (extrasMem) { extrasDisk[key] = new ExtraRec { Text = res.Text, Tip = res.Tip, Links = res.Links, At = DateTimeOffset.UtcNow.ToUnixTimeSeconds() }; snap = new Dictionary<string, ExtraRec>(extrasDisk); }
+            lock (extrasMem) { extrasDisk[key] = new ExtraRec { Text = res.Text, Tip = res.Tip, Links = res.Links, Dlc = dlcMem.TryGetValue(g.Id, out var dl0) ? dl0 : "", At = DateTimeOffset.UtcNow.ToUnixTimeSeconds() }; snap = new Dictionary<string, ExtraRec>(extrasDisk); }
             _ = Task.Run(() => { try { Json.Write(ExtrasFile, snap); } catch { } });
             return res;
         }
@@ -40,7 +42,7 @@ public partial class MainWindow
 
     async Task<(string Text, string Tip, string Links)> ExtrasComputeAsync(Game g)
     {
-        var parts = new List<string>(); var tips = new List<string>(); var links = new List<string>();
+        var parts = new List<string>(); var tips = new List<string>(); var links = new List<string>(); string frLang = null;
         try
         {
             string ra = RaPlatformOf(g);
@@ -74,9 +76,211 @@ public partial class MainWindow
             }
         }
         catch { }
+        try
+        {
+            var (sapp, sd, workshop, langs, ctrl) = await SteamDlcAsync(g);
+            if (sapp > 0)
+            {
+                bool sp = (ctrl ?? "").Contains("|split"); string cs = (ctrl ?? "").Replace("|split", "");
+                if (cs == "full") { parts.Add("🕹 Manette : prise en charge complète"); tips.Add("Manette : le jeu se joue entièrement à la manette (Xbox directement ; PlayStation, Switch et autres via Steam Input)."); }
+                else if (cs == "partial") { parts.Add("🕹 Manette : partielle"); tips.Add("Manette : prise en charge partielle. Certains menus demandent le clavier et la souris."); }
+                else parts.Add("🕹 Pas de manette annoncée");
+                if (sp) parts.Add("👥 Co-op local");
+                try { await SteamExtrasAsync(sapp, parts, tips); } catch { }
+            }
+            if (!string.IsNullOrEmpty(langs))
+            {
+                foreach (var seg in langs.Split(new[] { "<br>" }, StringSplitOptions.None)[0].Split(','))
+                {
+                    var nm0 = System.Text.RegularExpressions.Regex.Replace(seg, "<[^>]+>", "").Replace("*", "").Trim();
+                    if (nm0.Equals("Français", StringComparison.OrdinalIgnoreCase) || nm0.Equals("French", StringComparison.OrdinalIgnoreCase)) { frLang = seg.Contains("<strong>*</strong>") ? "🇫🇷 Français (interface + voix)" : "🇫🇷 Français (textes)"; break; }
+                }
+                parts.Add(frLang ?? "🌐 Pas de français");
+            }
+            if (workshop)
+            {
+                parts.Add("🛠 Mods");
+                links.Add("🛠  Mods : Steam Workshop\thttps://steamcommunity.com/app/" + sapp + "/workshop/");
+                links.Add("Mods : Nexus Mods\thttps://www.nexusmods.com/search?keywords=" + Uri.EscapeDataString(g.Name));
+                links.Add("Mods : ModDB\thttps://www.moddb.com/search?q=" + Uri.EscapeDataString(g.Name));
+            }
+            if (sd != null && sd.Count > 0)
+            {
+                if (!parts.Any(p => p.StartsWith("🧩"))) parts.Add("🧩 " + sd.Count + " DLC");
+                int promo = sd.Count(x => x.Disc > 0);
+                if (promo > 0) parts.Add("🔥 " + promo + " en promo");
+                lock (extrasMem) dlcMem[g.Id] = string.Join("\n", sd.Select(x => x.Id + "\t" + x.Name.Replace('\t', ' ') + "\t" + x.Price + "\t" + x.Disc));
+                links.RemoveAll(l => l.StartsWith("Chercher les DLC"));
+                links.Add("Voir les DLC sur Steam\thttps://store.steampowered.com/dlc/" + sapp + "/");
+            }
+        }
+        catch { }
+        try
+        {
+            if (Igdb.HasIgdb)
+            {
+                var es = await Igdb.EditionsSeriesAsync(g.Id);
+                if (es != null)
+                {
+                    if (es.Value.Editions.Count > 0) { parts.Add("📦 " + es.Value.Editions.Count + (es.Value.Editions.Count > 1 ? " éditions" : " édition")); tips.Add("Éditions de ce jeu (IGDB) :\n" + string.Join("\n", es.Value.Editions.Take(8).Select(n => "• " + n))); }
+                    var sg = es.Value.SeriesGames;
+                    if (es.Value.Series != null && sg.Count > 1)
+                    {
+                        HashSet<string> mine; lock (lib.Lock) mine = lib.Games.Values.Select(x => NormName(x.Name)).ToHashSet();
+                        string me = NormName(g.Name);
+                        var others = sg.Where(n => NormName(n) != me).ToList();
+                        var miss = others.Where(n => !mine.Contains(NormName(n))).ToList();
+                        int have = others.Count - miss.Count;
+                        parts.Add("📚 Série : " + (have + 1) + " / " + sg.Count + " dans ta bibliothèque");
+                        tips.Add("Série « " + es.Value.Series + " » : tu as " + (have + 1) + " jeu(x) sur " + sg.Count + "." + (miss.Count > 0 ? "\nIl te manque :\n" + string.Join("\n", miss.Take(8).Select(n => "• " + n)) : ""));
+                    }
+                }
+            }
+        }
+        catch { }
         var res = parts.Count == 0 ? ((string)null, (string)null, (string)null) : (string.Join("  ·  ", parts), string.Join("\n\n", tips), string.Join("\n", links));
         lock (extrasMem) extrasMem[g.Id] = res;
         return res;
+    }
+
+    sealed class DlcRow { public int Id; public string Name, Price; public int Disc; }
+    HashSet<int> ownedDlc;
+    static string OwnedDlcFile => Path.Combine(Paths.Data, "dlc_possedes.json");
+
+    bool DlcOwned(int id) { lock (extrasMem) { try { ownedDlc ??= new HashSet<int>(Json.Read<List<int>>(OwnedDlcFile) ?? new()); } catch { ownedDlc = new(); } return ownedDlc.Contains(id); } }
+
+    /// <summary>Marque ou démarque un DLC comme possédé (choix gardé dans dlc_possedes.json) ; renvoie le nouvel état.</summary>
+    bool DlcToggle(int id)
+    {
+        bool now; List<int> snap;
+        lock (extrasMem) { DlcOwned(id); if (!ownedDlc.Remove(id)) ownedDlc.Add(id); now = ownedDlc.Contains(id); snap = ownedDlc.ToList(); }
+        _ = Task.Run(() => { try { Json.Write(OwnedDlcFile, snap); } catch { } });
+        return now;
+    }
+
+    List<DlcRow> DlcRows(Game g)
+    {
+        var res = new List<DlcRow>(); string s;
+        lock (extrasMem) dlcMem.TryGetValue(g.Id, out s);
+        foreach (var ln in (s ?? "").Split('\n', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var f = ln.Split('\t'); if (f.Length < 4 || !int.TryParse(f[0], out var id)) continue;
+            int.TryParse(f[3], out var d); res.Add(new DlcRow { Id = id, Name = f[1], Price = f[2], Disc = d });
+        }
+        return res;
+    }
+
+    /// <summary>Liste des DLC Steam du jeu avec leur prix ; un clic (ou A à la manette) marque le DLC comme possédé. Null s'il n'y en a aucun.</summary>
+    internal StackPanel BuildDlcList(Game g, double size, Action<FrameworkElement> register)
+    {
+        var rows = DlcRows(g); if (rows.Count == 0) return null;
+        var box = new StackPanel { Margin = new Thickness(0, 6, 0, 6) };
+        var head = new TextBlock { FontSize = size - 1, Foreground = new SolidColorBrush(Color.FromRgb(0xAA, 0xB0, 0xC4)), Margin = new Thickness(0, 0, 0, 6), TextWrapping = TextWrapping.Wrap };
+        void Count() { int n = rows.Count(r => DlcOwned(r.Id)); head.Text = "DLC Steam · " + n + " / " + rows.Count + " possédé" + (n > 1 ? "s" : "") + "  (clique sur un DLC pour le marquer comme possédé)"; }
+        Count(); box.Children.Add(head);
+        foreach (var r in rows)
+        {
+            var row = r;
+            var tb = new TextBlock { FontSize = size, TextWrapping = TextWrapping.Wrap };
+            var b = new Border { CornerRadius = new CornerRadius(8), Padding = new Thickness(10, 5, 10, 5), Margin = new Thickness(0, 0, 0, 3), Cursor = System.Windows.Input.Cursors.Hand, Background = new SolidColorBrush(Color.FromArgb(0x22, 255, 255, 255)), BorderThickness = new Thickness(1), Child = tb };
+            void Paint()
+            {
+                bool own = DlcOwned(row.Id);
+                string price = string.IsNullOrEmpty(row.Price) ? "" : "  —  " + row.Price + (row.Disc > 0 ? "  (−" + row.Disc + " %)" : "");
+                tb.Text = (own ? "✔  " : "☐  ") + row.Name + (own ? "" : price);
+                var c = own ? Color.FromRgb(0x7B, 0xD8, 0x8F) : row.Disc > 0 ? Color.FromRgb(0xFF, 0x6B, 0x6B) : Colors.White;
+                tb.Foreground = new SolidColorBrush(c);
+                b.BorderBrush = new SolidColorBrush(Color.FromArgb(0x50, c.R, c.G, c.B));
+            }
+            Paint();
+            b.MouseLeftButtonUp += (_, _) => { DlcToggle(row.Id); Paint(); Count(); };
+            box.Children.Add(b); register?.Invoke(b);
+        }
+        return box;
+    }
+
+    /// <summary>Compatibilité Steam Deck et dernière actualité publiée sur Steam.</summary>
+    async Task SteamExtrasAsync(int app, List<string> parts, List<string> tips)
+    {
+        await steamGate.WaitAsync();
+        try
+        {
+            try
+            {
+                var dj = JsonNode.Parse(await freeHttp.GetStringAsync($"https://store.steampowered.com/saleaction/ajaxgetdeckappcompatibilityreport?nAppID={app}"));
+                int cat = dj?["results"]?["resolved_category"]?.GetValue<int>() ?? 0;
+                string lab = cat == 3 ? "Vérifié" : cat == 2 ? "Jouable" : cat == 1 ? "Non pris en charge" : null;
+                if (lab != null) { parts.Add("🎮 Steam Deck : " + lab); tips.Add("Compatibilité Steam Deck : " + lab + "."); }
+            }
+            catch { }
+            await Task.Delay(250);
+            try
+            {
+                var nj = JsonNode.Parse(await freeHttp.GetStringAsync($"https://api.steampowered.com/ISteamNews/GetNewsForApp/v2/?appid={app}&count=3&maxlength=1"));
+                var it = (nj?["appnews"]?["newsitems"] as JsonArray)?.FirstOrDefault();
+                if (it != null)
+                {
+                    var dt = DateTimeOffset.FromUnixTimeSeconds(it["date"]?.GetValue<long>() ?? 0).LocalDateTime;
+                    int days = (int)(DateTime.Now - dt).TotalDays;
+                    parts.Add("🔄 Actu il y a " + (days < 1 ? "moins d'un jour" : days < 60 ? days + " j" : days < 700 ? days / 30 + " mois" : days / 365 + " ans"));
+                    tips.Add("Dernière actualité Steam (" + dt.ToString("dd/MM/yyyy") + ") : " + it["title"]);
+                }
+            }
+            catch { }
+        }
+        finally { steamGate.Release(); }
+    }
+
+    static readonly SemaphoreSlim steamGate = new(1);
+
+    /// <summary>DLC du jeu sur la boutique Steam avec leur prix en France (nom, prix, réduction) ; (0, null) si le jeu n'est pas sur Steam. La possession d'un DLC n'est pas lisible par l'API publique de Steam : elle n'est donc pas indiquée.</summary>
+    async Task<(int App, List<(int Id, string Name, string Price, int Disc)> List, bool Workshop, string Langs, string Ctrl)> SteamDlcAsync(Game g)
+    {
+        int app = g.SteamApp;
+        if (app <= 0 && Igdb.HasIgdb) app = await Igdb.SteamAppIdAsync(g.Id) ?? 0;
+        if (app <= 0) return (0, null, false, null, null);
+        await steamGate.WaitAsync();
+        try
+        {
+            var j = JsonNode.Parse(await freeHttp.GetStringAsync($"https://store.steampowered.com/api/appdetails?appids={app}&filters=basic,categories&cc=fr&l=french"));
+            bool workshop = false; bool split = false;
+            string langs = j?[app.ToString()]?["data"]?["supported_languages"]?.ToString();
+            try { foreach (var cat in j?[app.ToString()]?["data"]?["categories"] as JsonArray ?? new JsonArray()) { int cid = cat?["id"]?.GetValue<int>() ?? 0; if (cid == 30) workshop = true; if (cid == 24 || cid == 39) split = true; } } catch { }
+            string ctrl = j?[app.ToString()]?["data"]?["controller_support"]?.ToString();
+            if (split) ctrl = (ctrl ?? "") + "|split";
+            var dl = j?[app.ToString()]?["data"]?["dlc"] as JsonArray;
+            if (dl == null || dl.Count == 0) return (app, new(), workshop, langs, ctrl);
+            var ids = dl.Select(x => { try { return x.GetValue<int>(); } catch { return 0; } }).Where(x => x > 0).Take(15).ToList();
+            var prices = new Dictionary<int, (string P, int D)>();
+            try
+            {
+                var pj = JsonNode.Parse(await freeHttp.GetStringAsync($"https://store.steampowered.com/api/appdetails?appids={string.Join(",", ids)}&filters=price_overview&cc=fr"));
+                foreach (var id in ids)
+                {
+                    var po = pj?[id.ToString()]?["data"]?["price_overview"];
+                    if (po != null) prices[id] = (po["final_formatted"]?.ToString() ?? "", (int)(po["discount_percent"]?.GetValue<int>() ?? 0));
+                }
+            }
+            catch { }
+            var res = new List<(int Id, string Name, string Price, int Disc)>();
+            foreach (var id in ids)
+            {
+                string nm = null;
+                try
+                {
+                    var nj = JsonNode.Parse(await freeHttp.GetStringAsync($"https://store.steampowered.com/api/appdetails?appids={id}&filters=basic&cc=fr&l=french"));
+                    nm = nj?[id.ToString()]?["data"]?["name"]?.ToString();
+                }
+                catch { }
+                await Task.Delay(250);
+                if (string.IsNullOrWhiteSpace(nm)) continue;
+                prices.TryGetValue(id, out var pr);
+                res.Add((id, nm, string.IsNullOrEmpty(pr.P) ? "gratuit ou non vendu seul" : pr.P, pr.D));
+            }
+            return (app, res, workshop, langs, ctrl);
+        }
+        catch { return (0, null, false, null, null); }
+        finally { steamGate.Release(); }
     }
 
     /// <summary>Une pastille de couleur par élément du résumé : patch (orange), DLC (violet), extension (bleu), remaster / remake (vert).</summary>
@@ -85,7 +289,7 @@ public partial class MainWindow
         var wp = new WrapPanel();
         foreach (var part in (text ?? "").Split(new[] { "  ·  " }, StringSplitOptions.RemoveEmptyEntries))
         {
-            Color c = part.StartsWith("🩹") ? Color.FromRgb(0xF5, 0xA6, 0x23) : part.StartsWith("🧩") ? Color.FromRgb(0xB3, 0x88, 0xFF) : part.StartsWith("➕") ? Color.FromRgb(0x4F, 0xC3, 0xF7) : Color.FromRgb(0x7B, 0xD8, 0x8F);
+            Color c = part.StartsWith("🩹") ? Color.FromRgb(0xF5, 0xA6, 0x23) : part.StartsWith("🧩") ? Color.FromRgb(0xB3, 0x88, 0xFF) : part.StartsWith("➕") ? Color.FromRgb(0x4F, 0xC3, 0xF7) : part.StartsWith("🔥") ? Color.FromRgb(0xFF, 0x6B, 0x6B) : part.StartsWith("🛠") ? Color.FromRgb(0x4D, 0xD0, 0xC4) : part.StartsWith("🇫🇷") ? Color.FromRgb(0x6E, 0xA8, 0xFE) : part.StartsWith("🕹") ? Color.FromRgb(0xFF, 0xB8, 0x6C) : part.StartsWith("👥") ? Color.FromRgb(0xFF, 0x9F, 0xE0) : part.StartsWith("📚") ? Color.FromRgb(0x82, 0xAA, 0xFF) : part.StartsWith("📦") ? Color.FromRgb(0xC7, 0x92, 0xEA) : part.StartsWith("🌐") ? Color.FromRgb(0xAA, 0xB0, 0xC4) : part.StartsWith("🎮") ? Color.FromRgb(0xA3, 0xE6, 0x35) : part.StartsWith("🔄") ? Color.FromRgb(0xF0, 0xC6, 0x74) : part.StartsWith("📦") ? Color.FromRgb(0xC7, 0x92, 0xEA) : part.StartsWith("📚") ? Color.FromRgb(0x82, 0xAA, 0xFF) : Color.FromRgb(0x7B, 0xD8, 0x8F);
             wp.Children.Add(new Border
             {
                 CornerRadius = new CornerRadius(size), Padding = new Thickness(size * 0.8, size * 0.3, size * 0.8, size * 0.3), Margin = new Thickness(0, 0, 8, 6),
