@@ -57,9 +57,10 @@ static class PlatformTile
         var text = res("TextBrush"); var muted = res("MutedBrush");
         var col = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center };
         col.Children.Add(LogoBox(logoName, width - 28, 32, text));
-        var line = new TextBlock { FontSize = 11, TextAlignment = TextAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 5, 0, 0), MaxWidth = width - 20, Foreground = on ? Brushes.White : muted };
-        line.Inlines.Add(new System.Windows.Documents.Run(label + "  "));
-        line.Inlines.Add(new System.Windows.Documents.Run(count.ToString()) { FontWeight = FontWeights.Bold, Foreground = on ? Brushes.White : text });
+        var line = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 5, 0, 0), HorizontalAlignment = HorizontalAlignment.Center };          // le nom se coupe avec « … », le nombre reste toujours visible
+        var nameTb = new TextBlock { Text = label, FontSize = 11, TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = Math.Max(30, width - 20 - 8 * (count.ToString().Length + 1)), Foreground = on ? Brushes.White : muted, Margin = new Thickness(0, 0, 6, 0) };
+        var countTb = new TextBlock { Text = count.ToString(), FontSize = 11, FontWeight = FontWeights.Bold, Foreground = on ? Brushes.White : text };
+        line.Children.Add(nameTb); line.Children.Add(countTb);
         col.Children.Add(line);
         var tile = new Border
         {
