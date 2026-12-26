@@ -91,6 +91,7 @@ public class BigSheet : Grid
         if (game.Rating.GetValueOrDefault() > 0) pills.Children.Add(Pill($"IGDB {game.Rating * 20:0}", Color.FromArgb(0x70, 234, 179, 8)));
         if (!string.IsNullOrEmpty(game.Status)) { Color sc; try { sc = (Color)ColorConverter.ConvertFromString(Statuts.Color(game.Status)); } catch { sc = Colors.Gray; } pills.Children.Add(Pill(Statuts.Label(game.Status), Color.FromArgb(0x90, sc.R, sc.G, sc.B))); }
         body.Children.Add(pills);
+        body.Children.Add(extrasBox);
 
         BuildGuides();
         body.Children.Add(Card("À PROPOS DE CE JEU", desc));
@@ -112,7 +113,7 @@ public class BigSheet : Grid
         SetColumnSpan(hint, 2); Children.Add(hint);
 
         Action onPs3Exit = () => { try { achBox.Children.Clear(); LoadAch(); } catch { } };          // jeu RPCS3 fermé : trophées relus
-        Loaded += (_, _) => { _ = LoadAsync(); _ = LoadTtbAsync(); LoadAch(); BuildGames(); main.Ps3Exited += onPs3Exit; };
+        Loaded += (_, _) => { _ = LoadAsync(); _ = LoadTtbAsync(); _ = LoadExtrasBadgeAsync(); LoadAch(); BuildGames(); main.Ps3Exited += onPs3Exit; };
         Unloaded += (_, _) => { cts.Cancel(); StopInline(); main.Ps3Exited -= onPs3Exit; };
     }
 
@@ -248,6 +249,20 @@ public class BigSheet : Grid
         Add("PowerPyx", G("guide", "powerpyx.com"));
         Add("Fandom Wiki", "https://www.fandom.com/?s=" + q);
         Add("▶  YouTube", "https://www.youtube.com/results?search_query=" + Uri.EscapeDataString(game.Name + " walkthrough"));
+    }
+
+    readonly StackPanel extrasBox = new();
+
+    /// <summary>Badge « patch / DLC / extensions » en haut de la fiche.</summary>
+    async Task LoadExtrasBadgeAsync()
+    {
+        try
+        {
+            var (text, tip) = await main.ExtrasBadgeAsync(game);
+            if (text == null) return;
+            extrasBox.Children.Add(MainWindow.ExtrasPill(text, null, 18, Brushes.White));
+        }
+        catch { }
     }
 
     /// <summary>Durée pour finir le jeu (IGDB) : histoire, histoire + extras, 100 %.</summary>

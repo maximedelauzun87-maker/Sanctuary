@@ -518,8 +518,12 @@ public class AchSources
     }
 
     /// <summary>Trouve le jeu dans RetroAchievements et lit la liste de ses versions reconnues (noms des fichiers de référence, avec leur région).</summary>
+    /// <summary>Versions du dernier jeu lu qui demandent un correctif (traduction, MSU-1…) : nom du fichier de référence et étiquettes.</summary>
+    internal List<string> RaPatches = new();
+
     internal async Task<(int Id, List<string> Names)> RaGameHashesAsync(AchGame g)
     {
+        RaPatches = new List<string>();
         var u = Uri.EscapeDataString(cfg.RaUser.Trim());
         var k = Uri.EscapeDataString(cfg.RaKey.Trim());
         int id = g.AppId;
@@ -528,6 +532,18 @@ public class AchSources
         var j = Parse(await GetAsync($"https://retroachievements.org/API/API_GetGameHashes.php?z={u}&y={k}&i={id}"));
         var arr = j?["Results"] as JsonArray ?? j as JsonArray;
         var names = arr == null ? new List<string>() : arr.Where(x => x != null).Select(x => Str(x["Name"]) ?? "").Where(n => n != "").ToList();
+        try
+        {
+            if (arr != null)
+                foreach (var x in arr)
+                {
+                    if (x == null) continue;
+                    var pu = Str(x["PatchUrl"]); var nm = Str(x["Name"]) ?? "";
+                    var labels = x["Labels"] is JsonArray la ? string.Join(", ", la.Where(l => l != null).Select(l => l.ToString())) : "";
+                    if (!string.IsNullOrEmpty(pu) || labels.IndexOf("patch", StringComparison.OrdinalIgnoreCase) >= 0 || labels.IndexOf("msu", StringComparison.OrdinalIgnoreCase) >= 0) RaPatches.Add(nm + (labels != "" ? "  [" + labels + "]" : ""));
+                }
+        }
+        catch { }
         return (id, names);
     }
 

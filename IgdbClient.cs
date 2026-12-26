@@ -359,6 +359,32 @@ public class IgdbClient
         return null;
     }
 
+    readonly Dictionary<int, (int Dlc, int Exp, int Other, List<string> Names)?> extrasMem = new();
+
+    /// <summary>DLC, extensions et remasters / remakes du jeu (IGDB) ; null si IGDB ne connaît pas le jeu.</summary>
+    public async Task<(int Dlc, int Exp, int Other, List<string> Names)?> ExtrasAsync(int id)
+    {
+        try
+        {
+            var igN = await IgdbIdAsync(id); if (igN == null) return null;
+            int ig = igN.Value;
+            lock (extrasMem) if (extrasMem.TryGetValue(ig, out var m)) return m;
+            var js = await Q("games", $"fields dlcs.name,expansions.name,standalone_expansions.name,remakes.name,remasters.name; where id = {ig}; limit 1;");
+            foreach (var x in js as JsonArray ?? new JsonArray())
+            {
+                int Cnt(string k) => x?[k] is JsonArray a ? a.Count : 0;
+                var names = new List<string>();
+                foreach (var k in new[] { "dlcs", "expansions", "standalone_expansions", "remakes", "remasters" })
+                    if (x?[k] is JsonArray a) foreach (var n in a) { var s = n?["name"]?.ToString(); if (!string.IsNullOrEmpty(s)) names.Add(s); }
+                var r = (Cnt("dlcs"), Cnt("expansions") + Cnt("standalone_expansions"), Cnt("remakes") + Cnt("remasters"), names);
+                lock (extrasMem) extrasMem[ig] = r;
+                return r;
+            }
+        }
+        catch (Exception ex) { Log("DLC (IGDB) : " + ex.Message); }
+        return null;
+    }
+
     public async Task<int?> SteamAppIdAsync(int id)
     {
         try

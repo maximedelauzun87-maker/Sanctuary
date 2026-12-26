@@ -159,6 +159,11 @@ public partial class MainWindow
                 try { var ep = EmuEntryOf(g)?.Path; if (!string.IsNullOrEmpty(ep)) mine = rx.Matches(System.IO.Path.GetFileName(ep)).Select(m => m.Value).FirstOrDefault(); } catch { }
                 var msg = "✔ « " + g.Name + " » est compatible RetroAchievements.\n\n" + items.Count + " succès trouvés (" + cons + ").\n\n";
                 msg += regs.Count > 0 ? "Versions reconnues : " + string.Join(", ", regs) + " (" + raNames.Count + " fichier(s) de référence).\n" : "Les noms des versions reconnues ne précisent pas la région (" + raNames.Count + " fichier(s) de référence).\n";
+                if (Sources.RaPatches.Count > 0)
+                {
+                    msg += "\n🩹 Versions qui demandent un patch (traduction, musique…) :\n" + string.Join("\n", Sources.RaPatches.Take(6).Select(p => "   • " + p)) + "\n(à appliquer sur la ROM d'origine ; le correctif est sur retroachievements.org/game/" + raId + "/hashes)\n";
+                    try { var ep2 = EmuEntryOf(g)?.Path; if (!string.IsNullOrEmpty(ep2) && System.Text.RegularExpressions.Regex.IsMatch(System.IO.Path.GetFileName(ep2), @"\((Fr|French|Hack|Patched|Translated)[^)]*\)|\[T[+-]", System.Text.RegularExpressions.RegexOptions.IgnoreCase)) msg += "Ta ROM semble déjà patchée (« " + System.IO.Path.GetFileName(ep2) + " ») : vérifie qu'elle a bien aussi le correctif de compatibilité.\n"; } catch { }
+                }
                 if (mine != null && regs.Count > 0) msg += "\nTa version (« " + mine + " ») : " + (regs.Contains(mine) || regs.Contains("World") ? "elle devrait être reconnue." : "pas dans la liste : elle risque de ne pas être reconnue. Une ROM USA est le plus sûr.");
                 else msg += "\nRetroAchievements reconnaît une version précise du jeu (par son empreinte) : une ROM d'une autre région, ou modifiée, peut ne pas fonctionner.";
                 MessageBox.Show(this, msg, "RetroAchievements", MessageBoxButton.OK, MessageBoxImage.Information);

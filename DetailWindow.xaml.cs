@@ -355,6 +355,7 @@ public partial class DetailWindow : Window
         {
             _ = LoadStoresAsync();
             _ = LoadTtbAsync();
+            _ = LoadExtrasBadgeAsync();
             ShowAchievements();
             LoadPrices();
             BuildSoluce();
@@ -891,6 +892,18 @@ public partial class DetailWindow : Window
                 if (!compact) row.Children.Add(new TextBlock { Text = c.Shown, FontSize = 12, FontWeight = FontWeights.SemiBold, Foreground = text, VerticalAlignment = VerticalAlignment.Center });
                 CollSummary.Children.Add(new Border { CornerRadius = new CornerRadius(8), Padding = compact ? new Thickness(7, 5, 7, 5) : new Thickness(9, 5, 10, 5), Margin = new Thickness(0, 0, 6, 6), ToolTip = c.Shown, Background = (Brush)FindResource("CardBrush"), BorderBrush = (Brush)FindResource("LineBrush"), BorderThickness = new Thickness(1), Child = row });
             }
+        }
+        catch { }
+    }
+
+    /// <summary>Badge « patch / DLC / extensions » sous les durées.</summary>
+    async Task LoadExtrasBadgeAsync()
+    {
+        try
+        {
+            var (text, tip) = await main.ExtrasBadgeAsync(game);
+            if (text == null || TtbInfo.Parent is not Panel p) return;
+            p.Children.Insert(p.Children.IndexOf(TtbInfo) + 1, MainWindow.ExtrasPill(text, tip, 13, (Brush)FindResource("TextBrush")));
         }
         catch { }
     }

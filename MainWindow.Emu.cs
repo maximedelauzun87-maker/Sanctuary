@@ -23,6 +23,12 @@ public partial class MainWindow
     void StartEmuCursorWatch()
     {
         try { SystemParametersInfo(0x57, 0, IntPtr.Zero, 0); } catch { }          // au cas où une fermeture brutale aurait laissé le pointeur masqué
+        try
+        {
+            var bat = Path.Combine(Paths.Data, "Restaurer_curseur.bat");          // double-clic : remet le pointeur Windows si un jeu l'a laissé caché
+            if (!File.Exists(bat)) File.WriteAllText(bat, "@echo off\r\npowershell -NoProfile -Command \"Add-Type -MemberDefinition '[DllImport(\\\"user32.dll\\\")] public static extern bool SystemParametersInfo(uint a,uint b,IntPtr c,uint d);' -Name W -Namespace S; [S.W]::SystemParametersInfo(0x57,0,[IntPtr]::Zero,0)\"\r\n", System.Text.Encoding.ASCII);
+        }
+        catch { }
         AppDomain.CurrentDomain.ProcessExit += (_, _) => ShowCursorBack();
         cursorTimer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(700) };
         cursorTimer.Tick += (_, _) =>

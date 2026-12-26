@@ -53,25 +53,32 @@ public partial class MainWindow
     /// <summary>Un jeu tourne (lancé depuis Sanctuary / le Big Picture) : le Big Picture ne doit plus réagir à la souris ni au curseur manette derrière lui.</summary>
     internal bool GameRunningNow => livePlaying.Count > 0 || AnyEmulatorRunning();
 
-    long emuChk; bool emuRun; string emuSeen = "";
-    /// <summary>Un émulateur (RPCS3, DuckStation, PCSX2, PPSSPP, Snes9x, Dolphin…) tourne-t-il ? Vérifié au plus une fois par seconde.</summary>
+    long emuChk; volatile bool emuRun; string emuSeen = ""; volatile bool emuScanning;
+    /// <summary>Un émulateur (RPCS3, DuckStation, PCSX2, PPSSPP, Snes9x, Dolphin…) tourne-t-il ? Réponse immédiate (dernière lecture) ; la liste des processus est relue en arrière-plan au plus une fois par seconde, jamais sur l'interface.</summary>
     internal bool AnyEmulatorRunning()
     {
         long now = Environment.TickCount64;
-        if (now - emuChk > 1000)
+        if (now - emuChk > 1000 && !emuScanning)
         {
-            emuChk = now; emuRun = false;
-            try
+            emuChk = now; emuScanning = true;
+            Task.Run(() =>
             {
-                foreach (var p in Process.GetProcesses())
+                bool found = false; string seen = "";
+                try
                 {
-                    try { var n = p.ProcessName.ToLowerInvariant(); if ((n.StartsWith("rpcs3") || n.StartsWith("duckstation") || n.StartsWith("pcsx2") || n.StartsWith("ppsspp") || n.StartsWith("snes9x") || n.StartsWith("rmg") || n.StartsWith("retroarch") || n.StartsWith("xenia") || n.StartsWith("bsnes") || n.StartsWith("mesen") || n.StartsWith("dolphin")) && p.MainWindowHandle != IntPtr.Zero) { emuRun = true; if (emuSeen != n) { emuSeen = n; LogAdd("Émulateur détecté : " + n + " (la manette lui est confiée, le Big Picture ne bouge plus)"); } } } catch { }          // un processus sans fenêtre (resté en arrière-plan) ne compte pas
-                    finally { p.Dispose(); }
-                    if (emuRun) break;
+                    foreach (var p in Process.GetProcesses())
+                    {
+                        try { var n = p.ProcessName.ToLowerInvariant(); if ((n.StartsWith("rpcs3") || n.StartsWith("duckstation") || n.StartsWith("pcsx2") || n.StartsWith("ppsspp") || n.StartsWith("snes9x") || n.StartsWith("rmg") || n.StartsWith("retroarch") || n.StartsWith("xenia") || n.StartsWith("bsnes") || n.StartsWith("mesen") || n.StartsWith("dolphin")) && p.MainWindowHandle != IntPtr.Zero) { found = true; seen = n; } } catch { }          // un processus sans fenêtre (resté en arrière-plan) ne compte pas
+                        finally { p.Dispose(); }
+                        if (found) break;
+                    }
                 }
-                if (!emuRun) emuSeen = "";
-            }
-            catch { }
+                catch { }
+                string prev = emuSeen;
+                emuRun = found; emuSeen = found ? seen : "";
+                if (found && prev != seen) { try { Dispatcher.BeginInvoke(new Action(() => LogAdd("Émulateur détecté : " + seen + " (la manette lui est confiée, le Big Picture ne bouge plus)"))); } catch { } }
+                emuScanning = false;
+            });
         }
         return emuRun;
     }
