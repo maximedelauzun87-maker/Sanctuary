@@ -498,11 +498,7 @@ public partial class DetailWindow : Window
         LangBtn.Visibility = canTr ? Visibility.Visible : Visibility.Collapsed;
         LangBtn.Content = translated == null ? "🌐 Traduire en français" : showingFr ? "Voir l'original" : "Voir la traduction";
         DescBox.Text = header + (fr ? translated : original)
-            + (descSource == "none" || descSource == "moi" ? "" : fr
-                ? $"\n\n(Description fournie par {descSource}, traduite automatiquement en français.)"
-                : descSource != "IGDB" ? $"\n\n(Description fournie par {descSource}.)"
-                : "\n\n(Description fournie par IGDB, en anglais."
-                  + (translateError != null ? " Traduction indisponible : " + translateError + "." : "") + ")");
+            + (!fr && descSource == "IGDB" && translateError != null ? "\n\n(Traduction indisponible : " + translateError + ".)" : "");
         if (prev != null && prev.StartsWith("Chargement"))          // la description apparaît en fondu au lieu de « sauter » à l'écran
         { var an = new System.Windows.Media.Animation.DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(320)); an.Completed += (_, _) => DescBox.BeginAnimation(OpacityProperty, null); DescBox.BeginAnimation(OpacityProperty, an); }
     }
