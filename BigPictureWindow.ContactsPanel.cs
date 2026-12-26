@@ -8,7 +8,7 @@ namespace RAWGame;
 
 public partial class BigPictureWindow
 {
-    Border contactsPop; StackPanel contactsRows; bool contactsOn; int cIx;
+    Border contactsPop; StackPanel contactsRows; bool contactsOn; int cIx; ushort cLastNav;
     readonly List<(Border Row, Contact C)> contactItems = new();
 
     /// <summary>Liste « Contacts » dans le style de Big Picture, sous la carte en haut à gauche : ▲▼ choisir, A écrire, B fermer.</summary>
@@ -66,11 +66,11 @@ public partial class BigPictureWindow
             var row = new StackPanel { Orientation = Orientation.Horizontal }; row.Children.Add(av); row.Children.Add(tx);
             var card = new Border { CornerRadius = new CornerRadius(14), Padding = new Thickness(10, 7, 10, 7), Margin = new Thickness(0, 0, 0, 3), BorderThickness = new Thickness(2), BorderBrush = Brushes.Transparent, Background = new SolidColorBrush(Color.FromArgb(0x1E, 255, 255, 255)), Child = row, Cursor = Cursors.Hand };
             var cc = it.C;
-            card.MouseLeftButtonUp += (_, _) => { CloseContactsPanel(); main.MessageContactPublic(cc); };
+            card.MouseLeftButtonUp += (_, _) => { CloseContactsPanel(); OpenContactChat(cc); };
             contactsRows.Children.Add(card); contactItems.Add((card, cc));
         }
         if (list.Count > 0) for (int g = lastGrp + 1; g <= 2; g++) Header(g);
-        contactsRows.Children.Add(new TextBlock { Text = "▲▼ choisir    A : écrire    B : fermer", FontSize = 12.5, Foreground = new SolidColorBrush(Color.FromRgb(170, 176, 196)), HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 12, 0, 0) });
+        contactsRows.Children.Add(new TextBlock { Text = "▲▼ choisir    A : écrire    B : fermer    (LB + RB : ouvrir / fermer)", FontSize = 12.5, Foreground = new SolidColorBrush(Color.FromRgb(170, 176, 196)), HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 12, 0, 0) });
     }
 
     void ContactsFocus()
@@ -84,5 +84,20 @@ public partial class BigPictureWindow
     }
 
     void ContactsMove(int d) { if (contactItems.Count == 0) return; cIx = Math.Clamp(cIx + d, 0, contactItems.Count - 1); BigSound.Move(); ContactsFocus(); }
-    void ContactsActivate() { if (cIx < 0 || cIx >= contactItems.Count) { CloseContactsPanel(); return; } var c = contactItems[cIx].C; CloseContactsPanel(); main.MessageContactPublic(c); }
+    void ContactsActivate() { if (cIx < 0 || cIx >= contactItems.Count) { CloseContactsPanel(); return; } var c = contactItems[cIx].C; CloseContactsPanel(); OpenContactChat(c); }
+
+    /// <summary>Ouvre la discussion du contact (Steam, Discord ou Xbox, selon ce qu'il a), donne la souris à la manette et affiche le clavier de Windows pour écrire.</summary>
+    void OpenContactChat(Contact c)
+    {
+        try
+        {
+            main.MessageContactPublic(c);
+            main.EnableExternalPad(600);
+            var t = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(1800) };
+            t.Tick += (_, _) => { t.Stop(); try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("osk.exe") { UseShellExecute = true }); } catch { } };
+            t.Start();
+            PadToast("Discussion ouverte : stick gauche = souris, A = clic, clavier Windows à l'écran");
+        }
+        catch { }
+    }
 }

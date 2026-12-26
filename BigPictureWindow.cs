@@ -2588,6 +2588,21 @@ public partial class BigPictureWindow : Window
             lastBoth = both;
             if (st.LT > 120 && !both) b |= 0x100; if (st.RT > 120 && !both) b |= 0x200;           // gâchettes = LB / RB
             ushort pressed = (ushort)(b & ~lastButtons);
+            if (!introOn)
+            {
+                if ((b & 0x300) == 0x300 && (pressed & 0x300) != 0 && !both) { lastButtons = b; if (contactsOn) CloseContactsPanel(); else ToggleContactsPanel(); return; }          // LB + RB ensemble : contacts, depuis n'importe quel écran
+                if (contactsOn)          // liste des contacts ouverte : ▲▼ choisir, A écrire, B / Menu fermer (prioritaire sur tout le reste)
+                {
+                    ushort cb = b; if (st.LY > 14000) cb |= 0x1; else if (st.LY < -14000) cb |= 0x2;
+                    ushort cp = (ushort)(cb & ~cLastNav); cLastNav = cb;
+                    lastButtons = b;
+                    if ((cp & 0x1) != 0) ContactsMove(-1);
+                    if ((cp & 0x2) != 0) ContactsMove(1);
+                    if ((pressed & 0x1000) != 0) ContactsActivate();
+                    if ((pressed & 0x2000) != 0 || (pressed & 0x10) != 0) CloseContactsPanel();
+                    return;
+                }
+            }
             if (introOn) { if (pressed != 0) SkipIntro(); lastButtons = b; return; }
             if (entryOn) { lastButtons = b; EntryPad(pressed); return; }
             if (sheet != null)

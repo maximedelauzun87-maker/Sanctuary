@@ -896,14 +896,23 @@ public partial class DetailWindow : Window
         catch { }
     }
 
-    /// <summary>Badge « patch / DLC / extensions » sous les durées.</summary>
+    /// <summary>Carte « DLC, extensions et patchs » sous la durée pour finir le jeu (cachée s'il n'y a rien).</summary>
     async Task LoadExtrasBadgeAsync()
     {
         try
         {
-            var (text, tip) = await main.ExtrasBadgeAsync(game);
-            if (text == null || TtbInfo.Parent is not Panel p) return;
-            p.Children.Insert(p.Children.IndexOf(TtbInfo) + 1, MainWindow.ExtrasPill(text, tip, 13, (Brush)FindResource("TextBrush")));
+            var (text, tip, links) = await main.ExtrasBadgeAsync(game);
+            if (text == null) return;
+            ExtrasLinks.Children.Clear();
+            foreach (var ln in (links ?? "").Split('\n', StringSplitOptions.RemoveEmptyEntries))
+            {
+                var kv = ln.Split('\t'); if (kv.Length < 2) continue; var url = kv[1];
+                var bt = new Button { Content = kv[0], Padding = new Thickness(12, 5, 12, 5), Margin = new Thickness(0, 0, 8, 6), Cursor = System.Windows.Input.Cursors.Hand };
+                bt.Click += (_, _) => MainWindow.OpenUrl(url);
+                ExtrasLinks.Children.Add(bt);
+            }
+            ExtrasHead.Text = text; ExtrasBody.Text = tip ?? ""; ExtrasBody.Visibility = string.IsNullOrEmpty(tip) ? Visibility.Collapsed : Visibility.Visible;
+            ExtrasCard.Visibility = Visibility.Visible;
         }
         catch { }
     }

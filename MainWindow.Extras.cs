@@ -8,39 +8,39 @@ namespace RAWGame;
 /// <summary>Badge de la fiche jeu : patch disponible (RetroAchievements, jeux rétro), DLC et extensions (IGDB).</summary>
 public partial class MainWindow
 {
-    readonly Dictionary<int, (string Text, string Tip)> extrasMem = new();
+    readonly Dictionary<int, (string Text, string Tip, string Links)> extrasMem = new();
 
     /// <summary>Texte du badge et sa bulle d'aide ; (null, null) si rien à signaler.</summary>
-    class ExtraRec { public string Text { get; set; } public string Tip { get; set; } public long At { get; set; } }
+    class ExtraRec { public string Text { get; set; } public string Tip { get; set; } public string Links { get; set; } public long At { get; set; } }
     static readonly SemaphoreSlim extrasGate = new(2);
     Dictionary<string, ExtraRec> extrasDisk;
     static string ExtrasFile => Path.Combine(Paths.Data, "badges_jeux.json");
 
     /// <summary>Lecture du cache sur disque (7 jours) ; sinon recherche en arrière-plan, deux à la fois, sans jamais toucher à l'interface.</summary>
-    internal async Task<(string Text, string Tip)> ExtrasBadgeAsync(Game g)
+    internal async Task<(string Text, string Tip, string Links)> ExtrasBadgeAsync(Game g)
     {
         lock (extrasMem) if (extrasMem.TryGetValue(g.Id, out var m)) return m;
         string key = NormName(g.Name);
         lock (extrasMem)
         {
             try { extrasDisk ??= Json.Read<Dictionary<string, ExtraRec>>(ExtrasFile) ?? new(); } catch { extrasDisk = new(); }
-            if (extrasDisk.TryGetValue(key, out var rec) && DateTimeOffset.UtcNow.ToUnixTimeSeconds() - rec.At < (rec.Text == null ? 86400 : 7 * 86400)) { var r0 = (rec.Text, rec.Tip); extrasMem[g.Id] = r0; return r0; }
+            if (extrasDisk.TryGetValue(key, out var rec) && DateTimeOffset.UtcNow.ToUnixTimeSeconds() - rec.At < (rec.Text == null ? 86400 : 7 * 86400)) { var r0 = (rec.Text, rec.Tip, rec.Links); extrasMem[g.Id] = r0; return r0; }
         }
         await extrasGate.WaitAsync();
         try
         {
             var res = await Task.Run(() => ExtrasComputeAsync(g));
             Dictionary<string, ExtraRec> snap;
-            lock (extrasMem) { extrasDisk[key] = new ExtraRec { Text = res.Text, Tip = res.Tip, At = DateTimeOffset.UtcNow.ToUnixTimeSeconds() }; snap = new Dictionary<string, ExtraRec>(extrasDisk); }
+            lock (extrasMem) { extrasDisk[key] = new ExtraRec { Text = res.Text, Tip = res.Tip, Links = res.Links, At = DateTimeOffset.UtcNow.ToUnixTimeSeconds() }; snap = new Dictionary<string, ExtraRec>(extrasDisk); }
             _ = Task.Run(() => { try { Json.Write(ExtrasFile, snap); } catch { } });
             return res;
         }
         finally { extrasGate.Release(); }
     }
 
-    async Task<(string Text, string Tip)> ExtrasComputeAsync(Game g)
+    async Task<(string Text, string Tip, string Links)> ExtrasComputeAsync(Game g)
     {
-        var parts = new List<string>(); var tips = new List<string>();
+        var parts = new List<string>(); var tips = new List<string>(); var links = new List<string>();
         try
         {
             string ra = RaPlatformOf(g);
@@ -52,6 +52,7 @@ public partial class MainWindow
                 {
                     bool fr = pl.Any(p => System.Text.RegularExpressions.Regex.IsMatch(p, @"\((Fr|French)\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase));
                     parts.Add("🩹 " + (fr ? "Patch FR / " : "Patch ") + "disponible" + (pl.Count > 1 ? " (" + pl.Count + ")" : ""));
+                    links.Add("🩹  Patchs sur RetroAchievements\thttps://retroachievements.org/game/" + raId + "/hashes");
                     tips.Add("Versions qui demandent un patch (RetroAchievements) :\n" + string.Join("\n", pl.Take(6).Select(p => "• " + p)));
                 }
             }
@@ -67,12 +68,14 @@ public partial class MainWindow
                     if (e.Value.Dlc > 0) { parts.Add("🧩 " + e.Value.Dlc + " DLC"); }
                     if (e.Value.Exp > 0) { parts.Add("➕ " + e.Value.Exp + (e.Value.Exp > 1 ? " extensions" : " extension")); }
                     if (e.Value.Other > 0) { parts.Add("🔁 remaster / remake"); }
+                    if (!string.IsNullOrEmpty(e.Value.Url)) links.Add("IGDB : fiche du jeu\t" + e.Value.Url);
+                    if (e.Value.Dlc > 0) links.Add("Chercher les DLC sur Steam\thttps://store.steampowered.com/search/?category1=21&term=" + Uri.EscapeDataString(g.Name));
                     if (e.Value.Names.Count > 0) tips.Add("Contenus liés (IGDB) :\n" + string.Join("\n", e.Value.Names.Take(8).Select(n => "• " + n)));
                 }
             }
         }
         catch { }
-        var res = parts.Count == 0 ? ((string)null, (string)null) : (string.Join("  ·  ", parts), string.Join("\n\n", tips));
+        var res = parts.Count == 0 ? ((string)null, (string)null, (string)null) : (string.Join("  ·  ", parts), string.Join("\n\n", tips), string.Join("\n", links));
         lock (extrasMem) extrasMem[g.Id] = res;
         return res;
     }

@@ -91,10 +91,10 @@ public class BigSheet : Grid
         if (game.Rating.GetValueOrDefault() > 0) pills.Children.Add(Pill($"IGDB {game.Rating * 20:0}", Color.FromArgb(0x70, 234, 179, 8)));
         if (!string.IsNullOrEmpty(game.Status)) { Color sc; try { sc = (Color)ColorConverter.ConvertFromString(Statuts.Color(game.Status)); } catch { sc = Colors.Gray; } pills.Children.Add(Pill(Statuts.Label(game.Status), Color.FromArgb(0x90, sc.R, sc.G, sc.B))); }
         body.Children.Add(pills);
-        body.Children.Add(extrasBox);
 
         BuildGuides();
         body.Children.Add(Card("À PROPOS DE CE JEU", desc));
+        extrasCardEl = Card("DLC, EXTENSIONS ET PATCHS", extrasBox); extrasCardEl.Visibility = Visibility.Collapsed; body.Children.Add(extrasCardEl);
         achCardEl = Card("MES SUCCÈS ET TROPHÉES", achBox); body.Children.Add(achCardEl);
         body.Children.Add(Card("DURÉE POUR FINIR LE JEU", ttbBox));
         body.Children.Add(Card("SOLUCE ET GUIDES", guidesBox));
@@ -252,15 +252,29 @@ public class BigSheet : Grid
     }
 
     readonly StackPanel extrasBox = new();
+    Border extrasCardEl;
 
-    /// <summary>Badge « patch / DLC / extensions » en haut de la fiche.</summary>
+    /// <summary>Carte « DLC, extensions et patchs » sous la durée pour finir le jeu (cachée s'il n'y a rien).</summary>
     async Task LoadExtrasBadgeAsync()
     {
         try
         {
-            var (text, tip) = await main.ExtrasBadgeAsync(game);
+            var (text, tip, links) = await main.ExtrasBadgeAsync(game);
             if (text == null) return;
-            extrasBox.Children.Add(MainWindow.ExtrasPill(text, null, 18, Brushes.White));
+            extrasBox.Children.Add(new TextBlock { Text = text, FontSize = 22, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap });
+            if (!string.IsNullOrEmpty(tip)) extrasBox.Children.Add(new TextBlock { Text = tip, FontSize = 15, Foreground = Muted, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 10, 0, 0) });
+            var lw = new WrapPanel { Margin = new Thickness(0, 14, 0, 0) };
+            foreach (var ln in (links ?? "").Split('\n', StringSplitOptions.RemoveEmptyEntries))
+            {
+                var kv = ln.Split('\t'); if (kv.Length < 2) continue; var url = kv[1];
+                var b = new Border { CornerRadius = new CornerRadius(10), Padding = new Thickness(16, 9, 16, 9), Margin = new Thickness(0, 0, 10, 10), Cursor = Cursors.Hand,
+                    Background = new SolidColorBrush(Color.FromArgb(0x40, 255, 255, 255)), BorderBrush = new SolidColorBrush(Color.FromArgb(0x38, 255, 255, 255)), BorderThickness = new Thickness(1),
+                    Child = new TextBlock { Text = kv[0], FontSize = 15, FontWeight = FontWeights.SemiBold } };
+                b.MouseLeftButtonUp += (_, _) => MainWindow.OpenUrl(url);
+                lw.Children.Add(b); Register(b);
+            }
+            if (lw.Children.Count > 0) extrasBox.Children.Add(lw);
+            if (extrasCardEl != null) extrasCardEl.Visibility = Visibility.Visible;
         }
         catch { }
     }

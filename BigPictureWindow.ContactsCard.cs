@@ -29,7 +29,7 @@ public partial class BigPictureWindow
         var card = new Border
         {
             CornerRadius = new CornerRadius(22), Padding = new Thickness(12, 7, 18, 7), Cursor = Cursors.Hand, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center,
-            Background = normalBg, BorderBrush = normalBorder, BorderThickness = new Thickness(1), Child = row, ToolTip = "Mes contacts (F6)",
+            Background = normalBg, BorderBrush = normalBorder, BorderThickness = new Thickness(1), Child = row, ToolTip = "Mes contacts (F6 · LB + RB à la manette)",
             Effect = new System.Windows.Media.Effects.DropShadowEffect { BlurRadius = 18, ShadowDepth = 3, Opacity = 0.4 },
         };
         card.MouseEnter += (_, _) => card.BorderBrush = accentBrush;
