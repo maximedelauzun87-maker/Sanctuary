@@ -130,7 +130,7 @@
         </Border>
         <Border x:Name="ExtrasCard" Visibility="Collapsed" Background="#CC151922" BorderBrush="#2EFFFFFF" BorderThickness="1" CornerRadius="12" Padding="22,18" Margin="0,0,0,12">
           <StackPanel>
-            <TextBlock Text="🧩  DLC, extensions et patchs" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource MutedBrush}"/>
+            <TextBlock Text="🧩  Extras du jeu (cliquer sur une pastille)" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource MutedBrush}"/>
             <TextBlock x:Name="ExtrasHead" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" TextWrapping="Wrap" Margin="0,10,0,0"/>
             <WrapPanel x:Name="ExtrasLinks" Margin="0,10,0,0"/>
             <TextBlock x:Name="ExtrasBody" Foreground="{StaticResource MutedBrush}" FontSize="12" TextWrapping="Wrap" Margin="0,8,0,0"/>

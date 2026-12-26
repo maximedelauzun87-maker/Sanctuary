@@ -283,19 +283,63 @@ public partial class MainWindow
         finally { steamGate.Release(); }
     }
 
+    /// <summary>Action de chaque pastille cliquable : patch (page RetroAchievements), mods (Steam Workshop), DLC / extensions (fenêtre avec la liste).</summary>
+    internal Func<string, Action> ExtrasClicks(Game g, string tip, string links)
+    {
+        string L(Func<string, bool> f)
+        {
+            foreach (var ln in (links ?? "").Split('\n', StringSplitOptions.RemoveEmptyEntries)) { var kv = ln.Split('\t'); if (kv.Length >= 2 && f(kv[0])) return kv[1]; }
+            return null;
+        }
+        return part =>
+        {
+            if (part.StartsWith("🩹")) { var u = L(l => l.StartsWith("🩹")); return u == null ? null : () => OpenUrl(u); }
+            if (part.StartsWith("🛠")) { var u = L(l => l.Contains("Workshop")); return u == null ? null : () => OpenUrl(u); }
+            if (part.StartsWith("🧩") || part.StartsWith("➕") || part.StartsWith("🔁") || part.StartsWith("🔥")) return () => ShowExtrasWindow(g, tip, links);
+            return null;
+        };
+    }
+
+    /// <summary>Fenêtre « DLC et extensions » : DLC Steam avec prix (clic = possédé), contenus liés d'IGDB et lien vers la boutique.</summary>
+    void ShowExtrasWindow(Game g, string tip, string links)
+    {
+        try
+        {
+            var root = new StackPanel { Margin = new Thickness(20) };
+            root.Children.Add(new TextBlock { Text = "DLC et extensions : " + g.Name, FontSize = 17, FontWeight = FontWeights.Bold, Foreground = Brushes.White, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 10) });
+            var dl = BuildDlcList(g, 14, null); if (dl != null) root.Children.Add(dl);
+            var rel = (tip ?? "").Split(new[] { "\n\n" }, StringSplitOptions.RemoveEmptyEntries).FirstOrDefault(x => x.StartsWith("Contenus liés"));
+            if (rel != null) root.Children.Add(new TextBlock { Text = rel, FontSize = 13, Foreground = new SolidColorBrush(Color.FromRgb(0xAA, 0xB0, 0xC4)), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 10, 0, 0) });
+            var bar = new WrapPanel { Margin = new Thickness(0, 14, 0, 0) };
+            foreach (var ln in (links ?? "").Split('\n', StringSplitOptions.RemoveEmptyEntries))
+            {
+                var kv = ln.Split('\t'); if (kv.Length < 2 || !(kv[0].Contains("DLC") || kv[0].Contains("Workshop") || kv[0].Contains("Nexus") || kv[0].Contains("ModDB"))) continue; var url = kv[1];
+                var b = new Button { Content = kv[0], Padding = new Thickness(12, 5, 12, 5), Margin = new Thickness(0, 0, 8, 6) };
+                b.Click += (_, _) => OpenUrl(url); bar.Children.Add(b);
+            }
+            if (bar.Children.Count > 0) root.Children.Add(bar);
+            var w = new Window { Title = "DLC et extensions", Width = 620, Height = 560, Owner = this, WindowStartupLocation = WindowStartupLocation.CenterOwner, Background = new SolidColorBrush(Color.FromRgb(18, 20, 30)), Content = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Content = root } };
+            w.ShowDialog();
+        }
+        catch { }
+    }
+
     /// <summary>Une pastille de couleur par élément du résumé : patch (orange), DLC (violet), extension (bleu), remaster / remake (vert).</summary>
-    internal static WrapPanel ExtrasPills(string text, double size)
+    internal static WrapPanel ExtrasPills(string text, double size, Func<string, Action> click = null, Action<FrameworkElement> register = null)
     {
         var wp = new WrapPanel();
         foreach (var part in (text ?? "").Split(new[] { "  ·  " }, StringSplitOptions.RemoveEmptyEntries))
         {
             Color c = part.StartsWith("🩹") ? Color.FromRgb(0xF5, 0xA6, 0x23) : part.StartsWith("🧩") ? Color.FromRgb(0xB3, 0x88, 0xFF) : part.StartsWith("➕") ? Color.FromRgb(0x4F, 0xC3, 0xF7) : part.StartsWith("🔥") ? Color.FromRgb(0xFF, 0x6B, 0x6B) : part.StartsWith("🛠") ? Color.FromRgb(0x4D, 0xD0, 0xC4) : part.StartsWith("🇫🇷") ? Color.FromRgb(0x6E, 0xA8, 0xFE) : part.StartsWith("🕹") ? Color.FromRgb(0xFF, 0xB8, 0x6C) : part.StartsWith("👥") ? Color.FromRgb(0xFF, 0x9F, 0xE0) : part.StartsWith("📚") ? Color.FromRgb(0x82, 0xAA, 0xFF) : part.StartsWith("📦") ? Color.FromRgb(0xC7, 0x92, 0xEA) : part.StartsWith("🌐") ? Color.FromRgb(0xAA, 0xB0, 0xC4) : part.StartsWith("🎮") ? Color.FromRgb(0xA3, 0xE6, 0x35) : part.StartsWith("🔄") ? Color.FromRgb(0xF0, 0xC6, 0x74) : part.StartsWith("📦") ? Color.FromRgb(0xC7, 0x92, 0xEA) : part.StartsWith("📚") ? Color.FromRgb(0x82, 0xAA, 0xFF) : Color.FromRgb(0x7B, 0xD8, 0x8F);
-            wp.Children.Add(new Border
+            var act = click?.Invoke(part);
+            var pill = new Border
             {
                 CornerRadius = new CornerRadius(size), Padding = new Thickness(size * 0.8, size * 0.3, size * 0.8, size * 0.3), Margin = new Thickness(0, 0, 8, 6),
                 Background = new SolidColorBrush(Color.FromArgb(0x38, c.R, c.G, c.B)), BorderBrush = new SolidColorBrush(Color.FromArgb(0xB0, c.R, c.G, c.B)), BorderThickness = new Thickness(1),
-                Child = new TextBlock { Text = part, FontSize = size, FontWeight = FontWeights.SemiBold, Foreground = new SolidColorBrush(c) }
-            });
+                Child = new TextBlock { Text = part + (act != null ? "  ›" : ""), FontSize = size, FontWeight = FontWeights.SemiBold, Foreground = new SolidColorBrush(c) }
+            };
+            if (act != null) { pill.Cursor = System.Windows.Input.Cursors.Hand; pill.MouseLeftButtonUp += (_, _) => act(); register?.Invoke(pill); }
+            wp.Children.Add(pill);
         }
         return wp;
     }

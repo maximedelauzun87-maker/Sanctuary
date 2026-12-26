@@ -94,7 +94,7 @@ public class BigSheet : Grid
 
         BuildGuides();
         body.Children.Add(Card("À PROPOS DE CE JEU", desc));
-        extrasCardEl = Card("DLC, EXTENSIONS ET PATCHS", extrasBox); extrasCardEl.Visibility = Visibility.Collapsed; body.Children.Add(extrasCardEl);
+        extrasCardEl = Card("EXTRAS DU JEU", extrasBox); extrasCardEl.Visibility = Visibility.Collapsed; body.Children.Add(extrasCardEl);
         achCardEl = Card("MES SUCCÈS ET TROPHÉES", achBox); body.Children.Add(achCardEl);
         body.Children.Add(Card("DURÉE POUR FINIR LE JEU", ttbBox));
         body.Children.Add(Card("SOLUCE ET GUIDES", guidesBox));
@@ -261,21 +261,7 @@ public class BigSheet : Grid
         {
             var (text, tip, links) = await main.ExtrasBadgeAsync(game);
             if (text == null) return;
-            extrasBox.Children.Add(MainWindow.ExtrasPills(text, 20));
-            var dlcList = main.BuildDlcList(game, 16, el => Register(el));
-            if (dlcList != null) extrasBox.Children.Add(dlcList);
-            if (!string.IsNullOrEmpty(tip)) extrasBox.Children.Add(new TextBlock { Text = tip, FontSize = 15, Foreground = Muted, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 10, 0, 0) });
-            var lw = new WrapPanel { Margin = new Thickness(0, 14, 0, 0) };
-            foreach (var ln in (links ?? "").Split('\n', StringSplitOptions.RemoveEmptyEntries))
-            {
-                var kv = ln.Split('\t'); if (kv.Length < 2) continue; var url = kv[1];
-                var b = new Border { CornerRadius = new CornerRadius(10), Padding = new Thickness(16, 9, 16, 9), Margin = new Thickness(0, 0, 10, 10), Cursor = Cursors.Hand,
-                    Background = new SolidColorBrush(Color.FromArgb(0x40, 255, 255, 255)), BorderBrush = new SolidColorBrush(Color.FromArgb(0x38, 255, 255, 255)), BorderThickness = new Thickness(1),
-                    Child = new TextBlock { Text = kv[0], FontSize = 15, FontWeight = FontWeights.SemiBold } };
-                b.MouseLeftButtonUp += (_, _) => MainWindow.OpenUrl(url);
-                lw.Children.Add(b); Register(b);
-            }
-            if (lw.Children.Count > 0) extrasBox.Children.Add(lw);
+            extrasBox.Children.Add(MainWindow.ExtrasPills(text, 20, main.ExtrasClicks(game, tip, links), el => Register(el)));
             if (extrasCardEl != null) extrasCardEl.Visibility = Visibility.Visible;
         }
         catch { }

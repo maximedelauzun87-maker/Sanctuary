@@ -903,27 +903,13 @@ public partial class DetailWindow : Window
         {
             var (text, tip, links) = await main.ExtrasBadgeAsync(game);
             if (text == null) return;
-            ExtrasLinks.Children.Clear();
-            foreach (var ln in (links ?? "").Split('\n', StringSplitOptions.RemoveEmptyEntries))
-            {
-                var kv = ln.Split('\t'); if (kv.Length < 2) continue; var url = kv[1];
-                var bt = new Button { Content = kv[0], Padding = new Thickness(12, 5, 12, 5), Margin = new Thickness(0, 0, 8, 6), Cursor = System.Windows.Input.Cursors.Hand };
-                bt.Click += (_, _) => MainWindow.OpenUrl(url);
-                ExtrasLinks.Children.Add(bt);
-            }
             if (ExtrasHead.Parent is Panel hp)
             {
                 for (int i = hp.Children.Count - 1; i >= 0; i--) if (hp.Children[i] is WrapPanel w0 && Equals(w0.Tag, "pills")) hp.Children.RemoveAt(i);
-                var pills = MainWindow.ExtrasPills(text, 14); pills.Tag = "pills"; pills.Margin = new Thickness(0, 10, 0, 0);
+                var pills = MainWindow.ExtrasPills(text, 14, main.ExtrasClicks(game, tip, links)); pills.Tag = "pills"; pills.Margin = new Thickness(0, 10, 0, 0);
                 hp.Children.Insert(hp.Children.IndexOf(ExtrasHead), pills);
             }
-            if (ExtrasBody.Parent is Panel bp0)
-            {
-                for (int i = bp0.Children.Count - 1; i >= 0; i--) if (bp0.Children[i] is StackPanel s0 && Equals(s0.Tag, "dlc")) bp0.Children.RemoveAt(i);
-                var dl = main.BuildDlcList(game, 13, null);
-                if (dl != null) { dl.Tag = "dlc"; bp0.Children.Insert(bp0.Children.IndexOf(ExtrasBody), dl); }
-            }
-            ExtrasHead.Visibility = Visibility.Collapsed; ExtrasBody.Text = tip ?? ""; ExtrasBody.Visibility = string.IsNullOrEmpty(tip) ? Visibility.Collapsed : Visibility.Visible;
+            ExtrasHead.Visibility = Visibility.Collapsed; ExtrasBody.Visibility = Visibility.Collapsed; ExtrasLinks.Visibility = Visibility.Collapsed;
             ExtrasCard.Visibility = Visibility.Visible;
         }
         catch { }
