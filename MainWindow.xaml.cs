@@ -689,6 +689,7 @@ public partial class MainWindow : Window
     bool LaunchGameCore(Game g)
     {
         ApplyLaunch(g);
+        StartSindenIfNeeded(g);
         if (g.SteamLaunchId > 0)
         {
             LaunchSteamQuiet(g.SteamLaunchId, g.Vr && g.VrOnly);      // Steam reste en arrière-plan ; jeu uniquement VR : SteamVR

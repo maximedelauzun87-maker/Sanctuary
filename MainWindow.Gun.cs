@@ -12,6 +12,78 @@ public partial class MainWindow
 {
     static string GunFlagFile => Path.Combine(Paths.Data, "pistolet_actif.txt");
     static bool GunOn => File.Exists(GunFlagFile);
+
+    // ---------------------------------------------------------------- logiciel Sinden lancé avec le jeu
+    static string SindenPathFile => Path.Combine(Paths.Data, "sinden_chemin.txt");
+    static string SindenOffFile => Path.Combine(Paths.Data, "sinden_auto_off.txt");
+    static bool SindenAuto => !File.Exists(SindenOffFile);
+    static bool sindenAsked;
+
+    static bool SindenRunning()
+    {
+        try { return System.Diagnostics.Process.GetProcessesByName("Lightgun").Length > 0 || System.Diagnostics.Process.GetProcessesByName("LightgunMono").Length > 0; } catch { return false; }
+    }
+
+    /// <summary>Chemin du logiciel Sinden (Lightgun.exe) : celui choisi, sinon cherché une fois dans les dossiers habituels (profondeur limitée).</summary>
+    static string FindSindenExe()
+    {
+        try
+        {
+            if (File.Exists(SindenPathFile)) { var p = File.ReadAllText(SindenPathFile).Trim(); if (File.Exists(p)) return p; }
+            var roots = new List<string>();
+            foreach (var f in new[] { Environment.SpecialFolder.ProgramFiles, Environment.SpecialFolder.ProgramFilesX86, Environment.SpecialFolder.Desktop, Environment.SpecialFolder.MyDocuments, Environment.SpecialFolder.UserProfile })
+                try { var d = Environment.GetFolderPath(f); if (!string.IsNullOrEmpty(d)) roots.Add(d); } catch { }
+            try { var dl = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads"); roots.Add(dl); } catch { }
+            foreach (var dr in DriveInfo.GetDrives()) try { if (dr.DriveType == DriveType.Fixed && dr.IsReady) roots.Add(dr.RootDirectory.FullName); } catch { }
+            var started = DateTime.Now;
+            string Walk(string dir, int depth)
+            {
+                if (depth > 4 || (DateTime.Now - started).TotalSeconds > 12) return null;
+                try
+                {
+                    var f = Path.Combine(dir, "Lightgun.exe"); if (File.Exists(f)) return f;
+                    foreach (var sub in Directory.GetDirectories(dir))
+                    {
+                        var n = Path.GetFileName(sub).ToLowerInvariant();
+                        if (n.StartsWith("$") || n is "windows" or "appdata" or "node_modules" or ".git" or "system volume information") continue;
+                        var r = Walk(sub, depth + 1); if (r != null) return r;
+                    }
+                }
+                catch { }
+                return null;
+            }
+            foreach (var r in roots.Distinct()) { var x = Walk(r, 0); if (x != null) { try { File.WriteAllText(SindenPathFile, x); } catch { } return x; } }
+        }
+        catch { }
+        return null;
+    }
+
+    /// <summary>Au lancement d'un jeu de pistolet : démarre le logiciel Sinden s'il n'est pas déjà ouvert (en tâche de fond, sans bloquer le lancement).</summary>
+    void StartSindenIfNeeded(Game g)
+    {
+        try
+        {
+            if (g == null || !GunOn || !SindenAuto || !IsGunGame(g.Name)) return;
+            _ = Task.Run(() =>
+            {
+                try
+                {
+                    if (SindenRunning()) return;
+                    var exe = FindSindenExe();
+                    if (exe == null)
+                    {
+                        if (!sindenAsked) { sindenAsked = true; Dispatcher.BeginInvoke(new Action(() => SetStatus("🔫 Logiciel Sinden introuvable : choisis Lightgun.exe dans Réglages > Contrôleurs > Pistolet Sinden."))); }
+                        return;
+                    }
+                    var psi = new System.Diagnostics.ProcessStartInfo(exe) { WorkingDirectory = Path.GetDirectoryName(exe), UseShellExecute = true, WindowStyle = System.Diagnostics.ProcessWindowStyle.Minimized };
+                    System.Diagnostics.Process.Start(psi);
+                    Dispatcher.BeginInvoke(new Action(() => { LogAdd("Sinden : logiciel lancé (" + exe + ")"); SetStatus("🔫 Logiciel Sinden lancé."); }));
+                }
+                catch (Exception ex) { Dispatcher.BeginInvoke(new Action(() => LogAdd("Sinden : lancement impossible : " + ex.Message))); }
+            });
+        }
+        catch { }
+    }
     static void GunSetOn(bool on) { try { if (on) File.WriteAllText(GunFlagFile, DateTime.Now.ToString("s")); else File.Delete(GunFlagFile); } catch { } }
 
     /// <summary>Jeux de tir connus (PS1, PS2, PC). Tu peux en ajouter dans pistolet_jeux.txt du dossier de données : un nom (ou un morceau de nom) par ligne.</summary>
@@ -236,6 +308,9 @@ public partial class MainWindow
             var on = new CheckBox { Content = "Régler les émulateurs pour le pistolet quand je lance un jeu de tir", IsChecked = GunOn, Margin = new Thickness(0, 0, 0, 8) };
             on.Click += (_, _) => { GunSetOn(on.IsChecked == true); SetStatus(on.IsChecked == true ? "Pistolet : les jeux de tir seront réglés au lancement." : "Pistolet coupé : au prochain jeu, tes manettes normales sont remises."); };
             box.Children.Add(on);
+            var auto = new CheckBox { Content = "Lancer aussi le logiciel Sinden (Lightgun.exe) avec ces jeux", IsChecked = SindenAuto, Margin = new Thickness(0, 0, 0, 8) };
+            auto.Click += (_, _) => { try { if (auto.IsChecked == true) File.Delete(SindenOffFile); else File.WriteAllText(SindenOffFile, "1"); } catch { } };
+            box.Children.Add(auto);
             string St(string console, string label) { string p = null; try { p = EmuExeFor(console); } catch { } return (p != null ? "✔  " : "✖  ") + label + (p != null ? "" : " : pas trouvé"); }
             var rdef = Emulators.All.FirstOrDefault(d => d.Exes.Length > 0 && d.Exes[0] == "retroarch.exe");
             var rows = new StackPanel { Margin = new Thickness(0, 0, 0, 8) };
@@ -245,7 +320,13 @@ public partial class MainWindow
             var btns = new WrapPanel { Margin = new Thickness(0, 0, 0, 4) };
             var b1 = new Button { Content = "Voir mes jeux compatibles", Padding = new Thickness(12, 6, 12, 6), Margin = new Thickness(0, 0, 8, 6) }; b1.Click += (_, _) => ShowGunGames();
             var b2 = new Button { Content = "Tout remettre comme avant", Padding = new Thickness(12, 6, 12, 6), Margin = new Thickness(0, 0, 8, 6) }; b2.Click += (_, _) => SetStatus(GunRestoreAll());
-            btns.Children.Add(b1); btns.Children.Add(b2); box.Children.Add(btns);
+            var b3 = new Button { Content = "Choisir le logiciel Sinden…", Padding = new Thickness(12, 6, 12, 6), Margin = new Thickness(0, 0, 8, 6), ToolTip = "Sélectionne Lightgun.exe (le logiciel du pistolet). Sinon Sanctuary le cherche seul dans les dossiers habituels." };
+            b3.Click += (_, _) =>
+            {
+                var dlg = new Microsoft.Win32.OpenFileDialog { Title = "Logiciel Sinden (Lightgun.exe)", Filter = "Lightgun.exe|Lightgun*.exe|Programmes|*.exe" };
+                if (dlg.ShowDialog(this) == true) { try { File.WriteAllText(SindenPathFile, dlg.FileName); sindenAsked = false; SetStatus("🔫 Logiciel Sinden : " + dlg.FileName); } catch { } }
+            };
+            btns.Children.Add(b1); btns.Children.Add(b2); btns.Children.Add(b3); box.Children.Add(btns);
             box.Children.Add(Hint("Dans le logiciel Sinden : gâchette = MouseLeft, bouton avant gauche = MouseRight (Turbo), bordure assez épaisse et toujours visible sur l'image.", new Thickness(0)));
             gunCard = box; GunHost.Children.Add(box);
         }
