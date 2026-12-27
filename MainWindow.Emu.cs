@@ -131,6 +131,7 @@ public partial class MainWindow
     internal string LaunchEmu(Game g)
     {
         var entry = EmuEntryOf(g); if (entry == null) return "ROM introuvable.";
+        StartSindenIfNeeded(g);
         var def = Emulators.Of(entry.Console);
         if (!File.Exists(entry.Path)) return "ROM introuvable : " + entry.Path;
         var exe = EmuExeFor(entry.Console);

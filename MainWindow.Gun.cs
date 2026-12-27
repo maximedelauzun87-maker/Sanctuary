@@ -18,6 +18,7 @@ public partial class MainWindow
     static string SindenOffFile => Path.Combine(Paths.Data, "sinden_auto_off.txt");
     static bool SindenAuto => !File.Exists(SindenOffFile);
     static bool sindenAsked;
+    DateTime sindenLast = DateTime.MinValue;
 
     static bool SindenRunning()
     {
@@ -63,7 +64,13 @@ public partial class MainWindow
     {
         try
         {
-            if (g == null || !GunOn || !SindenAuto || !IsGunGame(g.Name)) return;
+            if (g == null) return;
+            if ((DateTime.Now - sindenLast).TotalSeconds < 8) return;          // deux chemins de lancement pour un même clic
+            string full = g.Name; try { var ee = EmuEntryOf(g); if (ee != null) full += " " + ee.Title + " " + Path.GetFileNameWithoutExtension(ee.Path); } catch { }
+            if (!GunOn) { LogAdd("Sinden : option pistolet coupée dans Réglages > Contrôleurs, logiciel non lancé."); return; }
+            if (!SindenAuto) return;
+            if (!IsGunGame(full)) { LogAdd("Sinden : « " + g.Name + " » n'est pas reconnu comme jeu de pistolet (ajoute son nom dans pistolet_jeux.txt)."); return; }
+            sindenLast = DateTime.Now;
             _ = Task.Run(() =>
             {
                 try
