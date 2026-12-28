@@ -103,7 +103,9 @@ public partial class MainWindow
         {
             var eArc = await EmuInstallAsync("neo");
             if (eArc == null) { var exArc = EmuExeFor("neo"); if (exArc != null) eArc = await EnsureRetroCoreAsync(exArc, "neo"); }
-            return eArc;
+            string eTp = null;
+            try { if (EmuExeFor("arcade") == null) eTp = await InstallTeknoParrotAsync(); } catch (Exception exTp) { eTp = "TeknoParrot : " + exTp.Message; }
+            return eArc ?? eTp;
         }
         lock (emuInstalling) if (!emuInstalling.Add(key)) return "Installation déjà en cours.";
         try

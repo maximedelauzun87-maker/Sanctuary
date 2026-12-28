@@ -395,6 +395,16 @@ public partial class MainWindow
                     };
                     btns.Children.Add(gcBtn);
                 }
+                if (def.Key == "arcade")          // TeknoParrot : installateur officiel (pas de téléchargement direct fiable) puis choix de TeknoParrotUi.exe avec 📂
+                {
+                    var tpBtn = new Button { Content = "🦜  TeknoParrot", ToolTip = "Ouvre le site officiel : télécharge l'installateur, installe-le, puis clique sur 📂 et choisis TeknoParrotUi.exe", Margin = new Thickness(6, 0, 0, 0), Padding = new Thickness(10, 4, 10, 4) };
+                    tpBtn.Click += (_, _) =>
+                    {
+                        try { Process.Start(new ProcessStartInfo("https://teknoparrot.com/") { UseShellExecute = true }); } catch { }
+                        EmuResult.Text = "Télécharge l'installateur TeknoParrot, installe-le, lance-le une fois (mises à jour), puis ici clique sur 📂 et choisis TeknoParrotUi.exe.";
+                    };
+                    btns.Children.Add(tpBtn);
+                }
                 btns.Children.Add(dirBtn); btns.Children.Add(inst); btns.Children.Add(pick);
                 row.Children.Add(btns);
                 var txt = new StackPanel();
