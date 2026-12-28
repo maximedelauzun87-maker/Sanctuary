@@ -105,7 +105,9 @@ public partial class MainWindow
             if (eArc == null) { var exArc = EmuExeFor("neo"); if (exArc != null) eArc = await EnsureRetroCoreAsync(exArc, "neo"); }
             string eTp = null;
             try { if (EmuExeFor("arcade") == null) eTp = await InstallTeknoParrotAsync(); } catch (Exception exTp) { eTp = "TeknoParrot : " + exTp.Message; }
-            return eArc ?? eTp;
+            string eMame = null;
+            try { if (!(cfg.EmuExes.TryGetValue("mame", out var mx) && File.Exists(mx))) eMame = await InstallMameAsync(); } catch (Exception exM) { eMame = "MAME : " + exM.Message; }
+            return eArc ?? eMame ?? eTp;
         }
         lock (emuInstalling) if (!emuInstalling.Add(key)) return "Installation déjà en cours.";
         try

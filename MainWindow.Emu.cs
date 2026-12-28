@@ -132,6 +132,7 @@ public partial class MainWindow
     internal string LaunchEmu(Game g)
     {
         var entry = EmuEntryOf(g); if (entry == null) return "ROM introuvable.";
+        if (entry.Console == "arcade" && entry.Path.EndsWith(".zip", StringComparison.OrdinalIgnoreCase) && cfg.EmuExes.TryGetValue("mame", out var mameExe) && File.Exists(mameExe)) return LaunchMame(g, mameExe, entry);          // MAME installé : il lit les ROM d'arcade
         if (entry.Console == "arcade" && entry.Path.EndsWith(".zip", StringComparison.OrdinalIgnoreCase)) entry = new EmuEntry { Console = "neo", Title = entry.Title, Path = entry.Path, Game = entry.Game, Searched = entry.Searched };          // ROM d'arcade : RetroArch + cœur FBNeo
         StartSindenIfNeeded(g);
         var def = Emulators.Of(entry.Console);
@@ -349,6 +350,7 @@ public partial class MainWindow
             foreach (var def in Emulators.All.Where(d => EmuEnabled.Contains(d.Key)))
             {
                 var exe = cfg.EmuExes.TryGetValue(def.Key, out var p) && File.Exists(p) ? p : null;
+                if (exe == null && def.Key == "arcade" && cfg.EmuExes.TryGetValue("mame", out var pMame) && File.Exists(pMame)) exe = pMame;
                 if (exe == null && def.Key == "arcade" && cfg.EmuExes.TryGetValue("neo", out var pArc) && File.Exists(pArc)) exe = pArc;          // arcade : RetroArch (FBNeo) à défaut de TeknoParrot
                 var row = new DockPanel { Margin = new Thickness(0, 4, 0, 4), LastChildFill = true, Tag = def.Key, Visibility = emuSel == def.Key ? Visibility.Visible : Visibility.Collapsed };
                 var btns = new StackPanel { Orientation = Orientation.Horizontal };
@@ -517,7 +519,10 @@ public partial class MainWindow
                         foreach (var xml in Directory.EnumerateFiles(upDir, "*.xml"))
                         {
                             var (ttl, gp) = TeknoProfile(xml);
-                            if (ttl.Length < 2 || string.IsNullOrWhiteSpace(gp) || found.Any(x => x.Console == "arcade" && NormName(x.Title) == NormName(ttl))) continue;
+                            if (ttl.Length < 2 || string.IsNullOrWhiteSpace(gp)) continue;
+                            var dupZip = found.FirstOrDefault(x => x.Console == "arcade" && NormName(x.Title) == NormName(ttl));
+                            if (dupZip != null && !dupZip.Path.EndsWith(".zip", StringComparison.OrdinalIgnoreCase)) continue;
+                            if (dupZip != null) found.Remove(dupZip);          // même jeu en zip (MAME) et en profil TeknoParrot : le profil TeknoParrot passe devant
                             found.Add(new EmuEntry { Console = "arcade", Title = ttl, Path = xml });
                         }
                 }

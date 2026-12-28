@@ -31,6 +31,52 @@ public partial class MainWindow
         return null;
     }
 
+    /// <summary>Télécharge MAME (version officielle publiée sur GitHub, archive auto-extractible 7-Zip) et le range dans le dossier des émulateurs. Renvoie null si tout va bien.</summary>
+    async Task<string> InstallMameAsync()
+    {
+        const string manual = "MAME : téléchargement automatique impossible. Télécharge-le sur mamedev.org, extrais-le, puis choisis mame.exe avec le bouton 📂 de la ligne Arcade.";
+        using var http = EmuHttp();
+        await Dispatcher.InvokeAsync(() => SetStatus("⬇ Téléchargement de MAME…"));
+        var url = await GitHubAssetAsync(http, "mamedev/mame", n => n.EndsWith("_64bit.exe", StringComparison.OrdinalIgnoreCase));
+        if (url == null) return manual;
+        var dir = EmuDir("mame");
+        var tmp = Path.Combine(Path.GetTempPath(), "sanctuary_mame.exe");
+        await File.WriteAllBytesAsync(tmp, await http.GetByteArrayAsync(url));
+        if (Directory.Exists(dir)) { try { Directory.Delete(dir, true); } catch { } }
+        Directory.CreateDirectory(dir);
+        await Dispatcher.InvokeAsync(() => SetStatus("Installation de MAME…"));
+        var psi = new ProcessStartInfo(tmp) { UseShellExecute = false, CreateNoWindow = true };
+        psi.ArgumentList.Add("-o" + dir); psi.ArgumentList.Add("-y");
+        using (var p = Process.Start(psi)) { if (p != null) await Task.Run(() => p.WaitForExit(300000)); }
+        try { File.Delete(tmp); } catch { }
+        var exe = Directory.EnumerateFiles(dir, "mame.exe", SearchOption.AllDirectories).FirstOrDefault();
+        if (exe == null) return manual;
+        cfg.EmuExes["mame"] = exe; cfg.Save();
+        await Dispatcher.InvokeAsync(() => SetStatus("✔ MAME installé."));
+        return null;
+    }
+
+    /// <summary>Lance un jeu d'arcade avec MAME : le nom du zip est le nom du jeu, le dossier du zip est le dossier des ROM (les disques .chd se rangent dans un sous-dossier du même nom que le jeu).</summary>
+    string LaunchMame(Game g, string mameExe, EmuEntry entry)
+    {
+        try
+        {
+            var rom = Path.GetFileNameWithoutExtension(entry.Path);
+            var romDir = Path.GetDirectoryName(entry.Path);
+            var psi = new ProcessStartInfo(mameExe) { UseShellExecute = false, WorkingDirectory = Path.GetDirectoryName(mameExe) };
+            psi.ArgumentList.Add(rom); psi.ArgumentList.Add("-rompath"); psi.ArgumentList.Add(romDir); psi.ArgumentList.Add("-skip_gameinfo");
+            var proc = Process.Start(psi);
+            if (proc == null) return "MAME n'a pas démarré.";
+            lastEmuGame = g; lastEmuGameAt = DateTime.Now;
+            MarkPlayed(g);
+            BringEmulatorToFront(proc);
+            proc.EnableRaisingEvents = true;
+            proc.Exited += (_, _) => Dispatcher.BeginInvoke(new Action(() => { RefocusBigPicture(); if (page == "home") OpenHomePage(); }));
+            return null;
+        }
+        catch (Exception ex) { return ex.Message; }
+    }
+
     // ------------------------------------------------------------ sauvegarde des sauvegardes d'émulateurs
     static string EmuBackDirFile => Path.Combine(Paths.Data, "sauvegarde_emus_dossier.txt");
     static string EmuBackOffFile => Path.Combine(Paths.Data, "sauvegarde_emus_off.txt");
