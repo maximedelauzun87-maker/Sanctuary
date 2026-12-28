@@ -158,7 +158,7 @@ public static class Emulators
         ["defender"] = "Defender", ["joust"] = "Joust", ["robotron"] = "Robotron: 2084", ["bublbobl"] = "Bubble Bobble", ["rtype"] = "R-Type", ["rtype2"] = "R-Type II", ["gradius"] = "Gradius", ["tmnt"] = "Teenage Mutant Ninja Turtles", ["simpsons"] = "The Simpsons", ["xmen"] = "X-Men", ["ssriders"] = "Sunset Riders",
         ["outrun"] = "Out Run", ["kov"] = "Knights of Valour", ["ddonpach"] = "DoDonPachi", ["donpachi"] = "DonPachi", ["mk"] = "Mortal Kombat", ["mk2"] = "Mortal Kombat II", ["umk3"] = "Ultimate Mortal Kombat 3", ["nbajam"] = "NBA Jam", ["smashtv"] = "Smash T.V.", ["gauntlet"] = "Gauntlet",
     };
-    static readonly HashSet<string> ArcadeBios = new(StringComparer.OrdinalIgnoreCase) { "neogeo", "pgm", "decocass", "ym2608", "midssio", "nmk004", "skns", "isgsm", "qsound", "cchip", "namcoc69", "namcoc70", "namcoc75", "hng64", "aes", "coleco", "msx", "spectrum", "fdsbios", "ngp", "ngpc", "spec128", "tms5220", "stvbios", "cps3" };
+    static readonly HashSet<string> ArcadeBios = new(StringComparer.OrdinalIgnoreCase) { "neogeo", "pgm", "decocass", "ym2608", "midssio", "nmk004", "skns", "isgsm", "qsound", "cchip", "namcoc69", "namcoc70", "namcoc75", "hng64", "aes", "coleco", "msx", "spectrum", "fdsbios", "ngp", "ngpc", "spec128", "tms5220", "stvbios", "cps3", "timecrs4", "tsf1-ha" };          // + jeux Namco System 246/256/357 : TeknoParrot seulement (pas FBNeo)
     static string NeoName(string t) => NeoNames.TryGetValue((t ?? "").Trim(), out var n) ? n : ArcadeNames.TryGetValue((t ?? "").Trim(), out var n2) ? n2 : t;
 
     public static string CleanName(string name)
