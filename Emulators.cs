@@ -46,7 +46,7 @@ public static class Emulators
         new("saturn", "Saturn", "Saturn (RetroArch)", "32", new[] { "retroarch.exe" },
             new[] { ".cue", ".chd", ".iso", ".ccd", ".mds" }, p => new[] { "-L", @"cores\mednafen_saturn_libretro.dll", "-f", p }),
         new("dc", "Dreamcast", "Dreamcast (RetroArch)", "23", new[] { "retroarch.exe" },
-            new[] { ".gdi", ".cdi", ".chd" }, p => new[] { "-L", @"cores\flycast_libretro.dll", "-f", p }),
+            new[] { ".gdi", ".cdi", ".chd", ".m3u" }, p => new[] { "-L", @"cores\flycast_libretro.dll", "-f", p }),
         new("wii", "Wii", "Wii (Dolphin)", "5", new[] { "Dolphin.exe" },
             new[] { ".wbfs", ".rvz", ".wad", ".wia", ".gcz", ".gcm", ".ciso", ".iso" }, p => MainWindow.IsGameCubeFile(p) ? new[] { "-b", "-C", "Dolphin.Display.Fullscreen=True", "-C", "GFX.Settings.AspectRatio=1", "-e", p } : new[] { "-b", "-C", "Dolphin.Display.Fullscreen=True", "-e", p }),      // -C : plein écran forcé pour cette partie (GameCube comme Wii)
         new("wiiu", "Wii U", "Wii U (Cemu)", "41", new[] { "Cemu.exe" },
@@ -164,7 +164,7 @@ public static class Emulators
     public static string CleanName(string name)
     {
         var t = Regex.Replace(name, @"\s*[\(\[].*?[\)\]]", "").Replace('_', ' ');
-        t = Regex.Replace(t, @"[\s\-–,]*\b(?:disc|disk|cd)\s*\d+(?:\s*(?:of|/)\s*\d+)?\s*$", "", RegexOptions.IgnoreCase);
+        t = Regex.Replace(t, @"[\s\-–,]*\b(?:disc|disk|cd|gd)\s*\d+(?:\s*(?:of|/)\s*\d+)?\s*$", "", RegexOptions.IgnoreCase);
         return t.Trim(' ', '-', '–', ',');
     }
 

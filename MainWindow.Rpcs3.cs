@@ -381,6 +381,26 @@ public partial class MainWindow
         return small.Count >= 3 && small.All(big.Contains);
     }
 
+    /// <summary>Script AutoHotkey (.ahk) rangé dans le dossier scripts_ps3 de Sanctuary dont le nom (avant le premier tiret bas) est contenu dans le nom du jeu. Ex. : TimeCrisis_RPCS3_Sinden.ahk pour « Time Crisis: Razing Storm ».</summary>
+    string Ps3ScriptFor(Game g)
+    {
+        try
+        {
+            var dir = System.IO.Path.Combine(Paths.Data, "scripts_ps3");
+            System.IO.Directory.CreateDirectory(dir);
+            static string Alnum(string s) => new string((s ?? "").Where(char.IsLetterOrDigit).Select(char.ToLowerInvariant).ToArray());
+            var gname = Alnum(g.Name);
+            foreach (var f in System.IO.Directory.EnumerateFiles(dir, "*.ahk"))
+            {
+                var stem = System.IO.Path.GetFileNameWithoutExtension(f); int us = stem.IndexOf('_'); if (us > 0) stem = stem.Substring(0, us);
+                var key = Alnum(stem);
+                if (key.Length >= 4 && gname.Contains(key)) return f;
+            }
+        }
+        catch { }
+        return null;
+    }
+
     internal string LaunchPs3(Game g)
     {
         var err = LaunchPs3Core(g);
@@ -392,6 +412,12 @@ public partial class MainWindow
     {
         var entry = Ps3EntryOf(g);
         if (entry == null) return "Ce jeu n'est pas dans votre liste RPCS3.";
+        var script = Ps3ScriptFor(g);
+        if (script != null)          // script AutoHotkey du jeu (ex. pistolet Sinden) : c'est lui qui lance RPCS3
+        {
+            try { Process.Start(new ProcessStartInfo(script) { UseShellExecute = true, WorkingDirectory = System.IO.Path.GetDirectoryName(script) }); LogAdd("PS3 : script lancé : " + script); return null; }
+            catch (Exception exS) { return "Script AutoHotkey impossible à lancer (AutoHotkey v1 installé ?) : " + exS.Message; }
+        }
         var exe = Rpcs3Library.ExePath(cfg.Rpcs3Path);
         if (exe == null) return "rpcs3.exe introuvable dans le dossier indiqué.";
         try
