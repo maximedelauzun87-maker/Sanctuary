@@ -28,7 +28,7 @@ public partial class MainWindow
             icon.Margin = new Thickness(0); icon.HorizontalAlignment = HorizontalAlignment.Center;
             var label = new TextBlock { Text = name, FontSize = 12, FontWeight = FontWeights.SemiBold, Foreground = (Brush)FindResource("TextBrush"), TextAlignment = TextAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 6, 0, 0) };
             var panel = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-            var emuName = key switch { "wii" => "Dolphin", "wiiu" => "Cemu", "n64" or "snes" or "md" or "sms" or "saturn" or "dc" or "nes" or "neo" or "pce" => "RetroArch", "ps3" => "RPCS3", "ps2" => "PCSX2", "ps1" => "DuckStation", "arcade" => "TeknoParrot", _ => "" };
+            var emuName = key switch { "wii" => "Dolphin", "wiiu" => "Cemu", "n64" or "snes" or "md" or "sms" or "saturn" or "dc" or "nes" or "neo" or "pce" => "RetroArch", "ps3" => "RPCS3", "ps2" => "PCSX2", "ps1" => "DuckStation", "arcade" => "MAME", _ => "" };
             panel.Children.Add(icon); panel.Children.Add(label);
             if (emuName.Length > 0) panel.Children.Add(new TextBlock { Text = emuName, FontSize = 10.5, Foreground = (Brush)FindResource("MutedBrush"), TextAlignment = TextAlignment.Center });
             var brandName = key is "wii" or "wiiu" or "n64" or "snes" or "nes" ? "Nintendo" : key is "md" or "sms" or "saturn" or "dc" ? "Sega" : key == "pce" ? "NEC" : key == "neo" ? "SNK" : key == "arcade" ? "Arcade" : "Sony";

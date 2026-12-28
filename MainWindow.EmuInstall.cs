@@ -99,15 +99,13 @@ public partial class MainWindow
     internal async Task<string> EmuInstallAsync(string key)
     {
         var def = Emulators.Of(key); if (def == null) return "Console inconnue.";
-        if (key == "arcade")          // ROM d'arcade : RetroArch + cœur FBNeo (TeknoParrot reste à installer à la main)
+        if (key == "arcade")          // ROM d'arcade : RetroArch + cœur FBNeo, et MAME
         {
             var eArc = await EmuInstallAsync("neo");
             if (eArc == null) { var exArc = EmuExeFor("neo"); if (exArc != null) eArc = await EnsureRetroCoreAsync(exArc, "neo"); }
-            string eTp = null;
-            try { if (EmuExeFor("arcade") == null) eTp = await InstallTeknoParrotAsync(); } catch (Exception exTp) { eTp = "TeknoParrot : " + exTp.Message; }
             string eMame = null;
-            try { if (!(cfg.EmuExes.TryGetValue("mame", out var mx) && File.Exists(mx))) eMame = await InstallMameAsync(); } catch (Exception exM) { eMame = "MAME : " + exM.Message; }
-            return eArc ?? eMame ?? eTp;
+            try { if (!(cfg.EmuExes.TryGetValue("mame", out var mx) && File.Exists(mx)) && EmuExeFor("arcade") == null) eMame = await InstallMameAsync(); } catch (Exception exM) { eMame = "MAME : " + exM.Message; }
+            return eArc ?? eMame;
         }
         lock (emuInstalling) if (!emuInstalling.Add(key)) return "Installation déjà en cours.";
         try

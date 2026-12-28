@@ -9,28 +9,6 @@ namespace RAWGame;
 /// <summary>Sauvegarde des sauvegardes d'émulateurs (à la fermeture d'un émulateur, ou sur demande), boutiques d'un jeu et bilan de l'année.</summary>
 public partial class MainWindow
 {
-    /// <summary>Télécharge TeknoParrot (version officielle publiée sur GitHub) dans le dossier des émulateurs de Sanctuary. Renvoie null si tout va bien.</summary>
-    async Task<string> InstallTeknoParrotAsync()
-    {
-        const string manual = "TeknoParrot : téléchargement automatique impossible. Télécharge-le sur teknoparrot.com, dézippe-le, puis choisis TeknoParrotUi.exe avec le bouton 📂 de la ligne Arcade.";
-        using var http = EmuHttp();
-        await Dispatcher.InvokeAsync(() => SetStatus("⬇ Téléchargement de TeknoParrot…"));
-        var url = await GitHubAssetAsync(http, "teknogods/TeknoParrotUI", n => n.EndsWith(".zip", StringComparison.OrdinalIgnoreCase) && n.Contains("TeknoParrot", StringComparison.OrdinalIgnoreCase));
-        if (url == null) return manual;
-        var dir = EmuDir("teknoparrot");
-        var tmp = Path.Combine(Path.GetTempPath(), "sanctuary_teknoparrot.zip");
-        await File.WriteAllBytesAsync(tmp, await http.GetByteArrayAsync(url));
-        if (Directory.Exists(dir)) { try { Directory.Delete(dir, true); } catch { } }
-        Directory.CreateDirectory(dir);
-        await Task.Run(() => System.IO.Compression.ZipFile.ExtractToDirectory(tmp, dir, true));
-        try { File.Delete(tmp); } catch { }
-        var exe = Directory.EnumerateFiles(dir, "TeknoParrotUi.exe", SearchOption.AllDirectories).FirstOrDefault();
-        if (exe == null) return manual;
-        cfg.EmuExes["arcade"] = exe; cfg.Save();
-        await Dispatcher.InvokeAsync(() => SetStatus("✔ TeknoParrot installé : lance-le une fois pour y ajouter tes jeux."));
-        return null;
-    }
-
     /// <summary>Télécharge MAME (version officielle publiée sur GitHub, archive auto-extractible 7-Zip) et le range dans le dossier des émulateurs. Renvoie null si tout va bien.</summary>
     async Task<string> InstallMameAsync()
     {
@@ -51,7 +29,7 @@ public partial class MainWindow
         try { File.Delete(tmp); } catch { }
         var exe = Directory.EnumerateFiles(dir, "mame.exe", SearchOption.AllDirectories).FirstOrDefault();
         if (exe == null) return manual;
-        cfg.EmuExes["mame"] = exe; cfg.Save();
+        cfg.EmuExes["mame"] = exe; cfg.EmuExes["arcade"] = exe; cfg.Save();
         await Dispatcher.InvokeAsync(() => SetStatus("✔ MAME installé."));
         return null;
     }

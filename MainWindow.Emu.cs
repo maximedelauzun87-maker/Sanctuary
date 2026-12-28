@@ -132,7 +132,7 @@ public partial class MainWindow
     internal string LaunchEmu(Game g)
     {
         var entry = EmuEntryOf(g); if (entry == null) return "ROM introuvable.";
-        if (entry.Console == "arcade" && entry.Path.EndsWith(".zip", StringComparison.OrdinalIgnoreCase) && cfg.EmuExes.TryGetValue("mame", out var mameExe) && File.Exists(mameExe)) return LaunchMame(g, mameExe, entry);          // MAME installé : il lit les ROM d'arcade
+        if (entry.Console == "arcade" && entry.Path.EndsWith(".zip", StringComparison.OrdinalIgnoreCase) && ((cfg.EmuExes.TryGetValue("mame", out var mameExe) && File.Exists(mameExe)) || (mameExe = EmuExeFor("arcade")) != null)) return LaunchMame(g, mameExe, entry);          // MAME installé : il lit les ROM d'arcade
         if (entry.Console == "arcade" && entry.Path.EndsWith(".zip", StringComparison.OrdinalIgnoreCase)) entry = new EmuEntry { Console = "neo", Title = entry.Title, Path = entry.Path, Game = entry.Game, Searched = entry.Searched };          // ROM d'arcade : RetroArch + cœur FBNeo
         StartSindenIfNeeded(g);
         var def = Emulators.Of(entry.Console);
@@ -397,16 +397,6 @@ public partial class MainWindow
                     };
                     btns.Children.Add(gcBtn);
                 }
-                if (def.Key == "arcade")          // TeknoParrot : installateur officiel (pas de téléchargement direct fiable) puis choix de TeknoParrotUi.exe avec 📂
-                {
-                    var tpBtn = new Button { Content = "🦜  TeknoParrot", ToolTip = "Ouvre le site officiel : télécharge l'installateur, installe-le, puis clique sur 📂 et choisis TeknoParrotUi.exe", Margin = new Thickness(6, 0, 0, 0), Padding = new Thickness(10, 4, 10, 4) };
-                    tpBtn.Click += (_, _) =>
-                    {
-                        try { Process.Start(new ProcessStartInfo("https://teknoparrot.com/") { UseShellExecute = true }); } catch { }
-                        EmuResult.Text = "Télécharge l'installateur TeknoParrot, installe-le, lance-le une fois (mises à jour), puis ici clique sur 📂 et choisis TeknoParrotUi.exe.";
-                    };
-                    btns.Children.Add(tpBtn);
-                }
                 btns.Children.Add(dirBtn); btns.Children.Add(inst); btns.Children.Add(pick);
                 row.Children.Add(btns);
                 var txt = new StackPanel();
@@ -508,25 +498,6 @@ public partial class MainWindow
                     }
                 }
                 catch { }
-            }
-            if (EmuEnabled.Contains("arcade"))          // TeknoParrot : chaque profil configuré (jeu indiqué) est un jeu
-            {
-                try
-                {
-                    var tp = EmuExeFor("arcade");
-                    var upDir = tp == null ? null : Path.Combine(Path.GetDirectoryName(tp), "UserProfiles");
-                    if (upDir != null && Directory.Exists(upDir))
-                        foreach (var xml in Directory.EnumerateFiles(upDir, "*.xml"))
-                        {
-                            var (ttl, gp) = TeknoProfile(xml);
-                            if (ttl.Length < 2 || string.IsNullOrWhiteSpace(gp)) continue;
-                            var dupZip = found.FirstOrDefault(x => x.Console == "arcade" && NormName(x.Title) == NormName(ttl));
-                            if (dupZip != null && !dupZip.Path.EndsWith(".zip", StringComparison.OrdinalIgnoreCase)) continue;
-                            if (dupZip != null) found.Remove(dupZip);          // même jeu en zip (MAME) et en profil TeknoParrot : le profil TeknoParrot passe devant
-                            found.Add(new EmuEntry { Console = "arcade", Title = ttl, Path = xml });
-                        }
-                }
-                catch (Exception ex) { LogAdd("TeknoParrot : " + ex.Message); }
             }
             foreach (var f in found) { var old = emuCache.Entries.FirstOrDefault(x => string.Equals(x.Path, f.Path, StringComparison.OrdinalIgnoreCase)); if (old != null && old.Searched) { f.Game = old.Game; f.Searched = true; } }
             foreach (var f2 in found.Where(x => x.Searched && x.Game != null).ToList())

@@ -55,7 +55,7 @@ public static class Emulators
             new[] { ".nes", ".unf", ".unif" }, p => new[] { "-L", @"cores\nestopia_libretro.dll", "-f", p }),
         new("neo", "Neo Geo", "Neo Geo (RetroArch)", "80", new[] { "retroarch.exe" },
             new[] { ".zip" }, p => new[] { "-L", @"cores\fbneo_libretro.dll", "-f", p }),
-        new("arcade", "Arcade", "Arcade (TeknoParrot + ROM)", "52", new[] { "TeknoParrotUi.exe" },
+        new("arcade", "Arcade", "Arcade (MAME / FBNeo)", "52", new[] { "mame.exe" },
             new[] { ".zip" }, p => new[] { "--profile=" + System.IO.Path.GetFileName(p) }),          // pas de fichier de jeu : les jeux sont les profils configurés de TeknoParrot (dossier UserProfiles)
         new("pce", "PC Engine", "PC Engine (RetroArch)", "86", new[] { "retroarch.exe" },
             new[] { ".pce", ".sgx", ".cue", ".chd" }, p => new[] { "-L", @"cores\mednafen_pce_fast_libretro.dll", "-f", p }),
