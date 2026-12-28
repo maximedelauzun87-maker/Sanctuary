@@ -349,6 +349,7 @@ public partial class MainWindow
             foreach (var def in Emulators.All.Where(d => EmuEnabled.Contains(d.Key)))
             {
                 var exe = cfg.EmuExes.TryGetValue(def.Key, out var p) && File.Exists(p) ? p : null;
+                if (exe == null && def.Key == "arcade" && cfg.EmuExes.TryGetValue("neo", out var pArc) && File.Exists(pArc)) exe = pArc;          // arcade : RetroArch (FBNeo) à défaut de TeknoParrot
                 var row = new DockPanel { Margin = new Thickness(0, 4, 0, 4), LastChildFill = true, Tag = def.Key, Visibility = emuSel == def.Key ? Visibility.Visible : Visibility.Collapsed };
                 var btns = new StackPanel { Orientation = Orientation.Horizontal };
                 DockPanel.SetDock(btns, Dock.Right);
