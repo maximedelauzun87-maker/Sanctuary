@@ -42,6 +42,7 @@ public partial class MainWindow
             FontSize = 13, Foreground = Res("MutedBrush"), Margin = new Thickness(2, 2, 0, 0) });
 
         StatsPanel.Children.Add(BuildTonightCard(games));          // « Que jouer ce soir ? »
+        StatsPanel.Children.Add(BuildYearCard(games));          // bilan de l'année
 
         // ---- grandes cartes
         var hero = new System.Windows.Controls.Primitives.UniformGrid { Rows = 1, Margin = new Thickness(0, 16, -14, 4) };

@@ -46,6 +46,7 @@ public partial class MainWindow
         var l = new List<string>();
         if (IsGunGame(g.Name)) l.Add("gun");
         if (IsWheelGame(g.Name)) l.Add("wheel");
+        try { if (StoresOf(g).Count >= 2) l.Add("multi"); } catch { }
         if (ExtrasCache(g, out var text) && text != null)
             foreach (var p in text.Split(new[] { "  ·  " }, StringSplitOptions.RemoveEmptyEntries))
             {
@@ -111,7 +112,7 @@ public partial class MainWindow
             new FGroup { Id = "genre", Title = "Genres", Open = true, Search = true, Values = g => g.Genres, Label = v => Fr.Genre(v) },
             new FGroup { Id = "mode", Title = "Modes de jeu", Open = true, Values = g => g.ModesBits == 0 ? new[] { "none" } : FilterModeDefs.Where(d => (g.ModesBits & d.Bit) != 0).Select(d => d.Bit.ToString()), Fixed = FilterModeDefs.Select(d => (d.Bit.ToString(), d.Label)).Append(("none", "Non renseigné")).ToList() },
             new FGroup { Id = "extras", Title = "Extras (DLC, patchs, mods, langue…)", Open = false, Values = g => ExtrasFilterValues(g),
-                Fixed = new List<(string, string)> { ("patch", "🩹 Patch disponible"), ("dlc", "🧩 Avec DLC"), ("promo", "🔥 DLC en promo"), ("exp", "➕ Avec extensions"), ("remaster", "🔁 Remaster / remake"), ("mods", "🛠 Mods"), ("fr", "🇫🇷 Disponible en français"), ("pad", "🕹 Manette complète"), ("gun", "🔫 Pistolet Sinden"), ("wheel", "🏎 Volant"), ("short", "⏱ Court (moins de 10 h)"), ("mid", "⏱ Moyen (10 à 30 h)"), ("long", "⏱ Long (plus de 30 h)"), ("online", "📡 En ligne obligatoire") } },
+                Fixed = new List<(string, string)> { ("patch", "🩹 Patch disponible"), ("dlc", "🧩 Avec DLC"), ("promo", "🔥 DLC en promo"), ("exp", "➕ Avec extensions"), ("remaster", "🔁 Remaster / remake"), ("mods", "🛠 Mods"), ("fr", "🇫🇷 Disponible en français"), ("pad", "🕹 Manette complète"), ("gun", "🔫 Pistolet Sinden"), ("wheel", "🏎 Volant"), ("short", "⏱ Court (moins de 10 h)"), ("mid", "⏱ Moyen (10 à 30 h)"), ("long", "⏱ Long (plus de 30 h)"), ("online", "📡 En ligne obligatoire"), ("multi", "🛒 Dans plusieurs boutiques") } },
             new FGroup { Id = "vr", Title = "Réalité virtuelle", Open = true, Values = g => g.Vr ? new[] { "1" } : new string[0], Fixed = new List<(string, string)> { ("1", "🥽 Jeux VR") } },
             new FGroup { Id = "players", Title = "Nombre de joueurs", Open = true, Values = g => { return new[] { FilterSpec.BucketOf(g).ToString() }; },
                 Fixed = new List<(string, string)> { ("1", "1 joueur"), ("2", "2 joueurs"), ("4", "3 à 4 joueurs"), ("8", "Plus de 4 joueurs"), ("0", "Non renseigné") } },

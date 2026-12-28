@@ -52,6 +52,7 @@ public partial class MainWindow
                 if (want && !cursorHidden) HideCursorNow();
                 else if (!want && cursorHidden) ShowCursorBack();
                 if (!want && cursorHidden) ShowCursorBack();
+                try { EmuBackupTick(); } catch { }
                 var cwant = TimeSpan.FromMilliseconds(want || cursorHidden || AnyEmulatorRunning() ? 700 : 2500);          // aucun émulateur : on ne regarde que toutes les 2,5 s
                 if (cursorTimer.Interval != cwant) cursorTimer.Interval = cwant;
             }
@@ -131,6 +132,7 @@ public partial class MainWindow
     internal string LaunchEmu(Game g)
     {
         var entry = EmuEntryOf(g); if (entry == null) return "ROM introuvable.";
+        if (entry.Console == "arcade" && entry.Path.EndsWith(".zip", StringComparison.OrdinalIgnoreCase)) entry = new EmuEntry { Console = "neo", Title = entry.Title, Path = entry.Path, Game = entry.Game, Searched = entry.Searched };          // ROM d'arcade : RetroArch + cœur FBNeo
         StartSindenIfNeeded(g);
         var def = Emulators.Of(entry.Console);
         if (!File.Exists(entry.Path)) return "ROM introuvable : " + entry.Path;
@@ -471,7 +473,7 @@ public partial class MainWindow
                 if (!cfg.RomDirs.TryGetValue(k0, out var cur0) || !Directory.Exists(cur0))
                 { var d0 = cands0.FirstOrDefault(Directory.Exists); if (d0 != null) { cfg.RomDirs[k0] = d0; cfg.Save(); } }
             var root = Emulators.RomRoot(cfg.RomRoot);
-            if (root.Length == 0 && EmuExeFor("arcade") == null) return;          // pas de dossier de ROM : seul TeknoParrot peut encore donner des jeux
+            if (root.Length == 0 && EmuExeFor("arcade") == null && cfg.RomDirs.Count == 0) return;          // pas de dossier de ROM : seul TeknoParrot peut encore donner des jeux
             var ps3 = Rpcs3Library.IsoFolder(cfg.Rpcs3IsoPath);
             var found = (root.Length == 0 ? new List<EmuEntry>() : await Task.Run(() => Emulators.Scan(root, ps3))).Where(x => EmuEnabled.Contains(x.Console)).ToList();
             foreach (var kv in cfg.RomDirs.ToList())          // dossiers choisis console par console (ex. un dossier PS2)

@@ -831,7 +831,7 @@ public partial class MainWindow : Window
         else if (name == "ach") OpenAchPage();
         else if (name == "friends") OpenFriendsPage();
         else if (name == "ps3") OpenPs3Page();
-        else if (name == "par") { _ = XboxRefreshAsync(); EnsureEmuUpdateCard(); EnsurePadStyleCard(); EnsureGunCard(); }
+        else if (name == "par") { _ = XboxRefreshAsync(); EnsureEmuUpdateCard(); EnsurePadStyleCard(); EnsureGunCard(); EnsureEmuSaveCard(); }
         } finally { if (swPage.ElapsedMilliseconds >= 150) logs.Add("Page « " + name + " » : " + swPage.ElapsedMilliseconds + " ms"); }          // seules les pages lentes sont notées dans le Journal
         }
         if (!defer) { BuildPage(); return; }

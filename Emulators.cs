@@ -55,8 +55,8 @@ public static class Emulators
             new[] { ".nes", ".unf", ".unif" }, p => new[] { "-L", @"cores\nestopia_libretro.dll", "-f", p }),
         new("neo", "Neo Geo", "Neo Geo (RetroArch)", "80", new[] { "retroarch.exe" },
             new[] { ".zip" }, p => new[] { "-L", @"cores\fbneo_libretro.dll", "-f", p }),
-        new("arcade", "Arcade", "Arcade (TeknoParrot)", "52", new[] { "TeknoParrotUi.exe" },
-            new string[0], p => new[] { "--profile=" + System.IO.Path.GetFileName(p) }),          // pas de fichier de jeu : les jeux sont les profils configurés de TeknoParrot (dossier UserProfiles)
+        new("arcade", "Arcade", "Arcade (TeknoParrot + ROM)", "52", new[] { "TeknoParrotUi.exe" },
+            new[] { ".zip" }, p => new[] { "--profile=" + System.IO.Path.GetFileName(p) }),          // pas de fichier de jeu : les jeux sont les profils configurés de TeknoParrot (dossier UserProfiles)
         new("pce", "PC Engine", "PC Engine (RetroArch)", "86", new[] { "retroarch.exe" },
             new[] { ".pce", ".sgx", ".cue", ".chd" }, p => new[] { "-L", @"cores\mednafen_pce_fast_libretro.dll", "-f", p }),
     };
@@ -98,6 +98,7 @@ public static class Emulators
         if (H(@"(^|[\\ _\-\.])(snes|super ?nintendo|super ?famicom|super ?nes|sfc)([\\ _\-\.]|$)")) return "snes";
         if (H(@"(^|[\\ _\-\.])(nes|famicom|nintendo ?entertainment ?system)([\\ _\-\.]|$)")) return "nes";
         if (H(@"(^|[\\ _\-\.])(neo[ _\-]?geo)(?![ _\-\.]?(pocket|ngp|cd))([\\ _\-\.]|$)")) return "neo";
+        if (H(@"(^|[\\ _\-\.])(arcade|mame|fbneo|fba|finalburn|cps[123]?)([\\ _\-\.]|$)")) return "arcade";          // ROM d'arcade (MAME / FBNeo) : lues par RetroArch (cœur FBNeo)
         if (H(@"(^|[\\ _\-\.])(pc[ _\-]?engine|pce|turbo ?grafx( ?16)?|tg-?16|supergrafx)([\\ _\-\.]|$)")) return "pce";
         if (H(@"(^|[\\ _\-\.])(n64|nintendo ?64)([\\ _\-\.]|$)")) return "n64";
         if (H(@"(^|[\\ _\-\.])(wii|gamecube|game ?cube|gc|dolphin)([\\ _\-\.]|$)")) return "wii";
@@ -146,7 +147,19 @@ public static class Emulators
         ["mahretsu"] = "Mahjong Kyoretsuden", ["neomrdo"] = "Neo Mr. Do!", ["flipshot"] = "Battle Flip Shot", ["legendos"] = "Legend of Success Joe", ["eightman"] = "Eight Man", ["alpham2"] = "Alpha Mission II",
         ["janshin"] = "Janshin Densetsu", ["maglord"] = "Magician Lord", ["joyjoy"] = "Puzzled", ["quizkof"] = "Quiz King of Fighters", ["tophuntr"] = "Top Hunter", ["superspy"] = "The Super Spy", ["lbowling"] = "League Bowling",
     };
-    static string NeoName(string t) => NeoNames.TryGetValue((t ?? "").Trim(), out var n) ? n : t;
+    static readonly Dictionary<string, string> ArcadeNames = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["sf2"] = "Street Fighter II: The World Warrior", ["sf2ce"] = "Street Fighter II': Champion Edition", ["sf2hf"] = "Street Fighter II' Turbo: Hyper Fighting", ["ssf2"] = "Super Street Fighter II", ["ssf2t"] = "Super Street Fighter II Turbo",
+        ["sfa"] = "Street Fighter Alpha", ["sfa2"] = "Street Fighter Alpha 2", ["sfa3"] = "Street Fighter Alpha 3", ["sfiii"] = "Street Fighter III: New Generation", ["sfiii2"] = "Street Fighter III 2nd Impact", ["sfiii3"] = "Street Fighter III 3rd Strike",
+        ["ffight"] = "Final Fight", ["kod"] = "The King of Dragons", ["knights"] = "Knights of the Round", ["captcomm"] = "Captain Commando", ["dino"] = "Cadillacs and Dinosaurs", ["punisher"] = "The Punisher", ["wof"] = "Warriors of Fate",
+        ["1944"] = "1944: The Loop Master", ["19xx"] = "19XX: The War Against Destiny", ["1943"] = "1943: The Battle of Midway", ["1942"] = "1942", ["ghouls"] = "Ghouls'n Ghosts", ["ghostsn"] = "Ghosts'n Goblins", ["gng"] = "Ghosts'n Goblins", ["strider"] = "Strider",
+        ["mshvsf"] = "Marvel Super Heroes vs. Street Fighter", ["xmvsf"] = "X-Men vs. Street Fighter", ["xmcota"] = "X-Men: Children of the Atom", ["msh"] = "Marvel Super Heroes", ["mvsc"] = "Marvel vs. Capcom", ["vsav"] = "Vampire Savior", ["dstlk"] = "Darkstalkers", ["nwarr"] = "Night Warriors: Darkstalkers' Revenge",
+        ["megaman"] = "Mega Man: The Power Battle", ["pacman"] = "Pac-Man", ["mspacman"] = "Ms. Pac-Man", ["galaga"] = "Galaga", ["dkong"] = "Donkey Kong", ["dkongjr"] = "Donkey Kong Jr.", ["digdug"] = "Dig Dug", ["frogger"] = "Frogger", ["invaders"] = "Space Invaders", ["asteroid"] = "Asteroids",
+        ["defender"] = "Defender", ["joust"] = "Joust", ["robotron"] = "Robotron: 2084", ["bublbobl"] = "Bubble Bobble", ["rtype"] = "R-Type", ["rtype2"] = "R-Type II", ["gradius"] = "Gradius", ["tmnt"] = "Teenage Mutant Ninja Turtles", ["simpsons"] = "The Simpsons", ["xmen"] = "X-Men", ["ssriders"] = "Sunset Riders",
+        ["outrun"] = "Out Run", ["kov"] = "Knights of Valour", ["ddonpach"] = "DoDonPachi", ["donpachi"] = "DonPachi", ["mk"] = "Mortal Kombat", ["mk2"] = "Mortal Kombat II", ["umk3"] = "Ultimate Mortal Kombat 3", ["nbajam"] = "NBA Jam", ["smashtv"] = "Smash T.V.", ["gauntlet"] = "Gauntlet",
+    };
+    static readonly HashSet<string> ArcadeBios = new(StringComparer.OrdinalIgnoreCase) { "neogeo", "pgm", "decocass", "ym2608", "midssio", "nmk004", "skns", "isgsm", "qsound", "cchip", "namcoc69", "namcoc70", "namcoc75", "hng64", "aes", "coleco", "msx", "spectrum", "fdsbios", "ngp", "ngpc", "spec128", "tms5220", "stvbios", "cps3" };
+    static string NeoName(string t) => NeoNames.TryGetValue((t ?? "").Trim(), out var n) ? n : ArcadeNames.TryGetValue((t ?? "").Trim(), out var n2) ? n2 : t;
 
     public static string CleanName(string name)
     {
@@ -186,11 +199,12 @@ public static class Emulators
             var key = ConsoleOf(f); if (key == null) continue;
             var def = Of(key); var ext = System.IO.Path.GetExtension(f).ToLowerInvariant();
             if (!def.Exts.Contains(ext)) continue;
-            if (ext == ".zip" && key != "snes" && key != "neo") continue;
+            if (ext == ".zip" && key != "snes" && key != "neo" && key != "arcade") continue;
+            if (key == "arcade" && ArcadeBios.Contains(System.IO.Path.GetFileNameWithoutExtension(f))) continue;          // BIOS (neogeo.zip, pgm.zip…) : pas un jeu
             if (key == "neo" && System.IO.Path.GetFileNameWithoutExtension(f).Equals("neogeo", StringComparison.OrdinalIgnoreCase)) continue;          // neogeo.zip = le BIOS, pas un jeu
             if (ext == ".iso" && key == "wii" && !Regex.IsMatch(f, @"wii|game ?cube|(^|[\\ _\-\.])gc([\\ _\-\.]|$)|dolphin", RegexOptions.IgnoreCase)) continue;      // un .iso n'est pris que dans un dossier Wii / GameCube
             var title = CleanTitle(f);
-            if (key == "neo") title = NeoName(title);
+            if (key == "neo" || key == "arcade") title = NeoName(title);
             if (title.Length < 2 || MainWindow.IsJunkName(title)) continue;
             if (!seen.Add(key + "|" + MainWindow.NormName(title))) { PreferM3u(res, key, title, f); continue; }          // plusieurs disques / formats du même jeu : une seule entrée
             res.Add(new EmuEntry { Console = key, Title = title, Path = f });
@@ -217,7 +231,9 @@ public static class Emulators
         }
         foreach (var f in files.OrderBy(x => x, StringComparer.OrdinalIgnoreCase))
         {
+            if (key == "arcade" && ArcadeBios.Contains(System.IO.Path.GetFileNameWithoutExtension(f))) continue;
             var title = CleanTitle(f);
+            if (key == "arcade") title = NeoName(title);
             if (title.Length < 2 || MainWindow.IsJunkName(title)) continue;
             if (!seen.Add(MainWindow.NormName(title))) { PreferM3u(res, key, title, f); continue; }
             res.Add(new EmuEntry { Console = key, Title = title, Path = f });

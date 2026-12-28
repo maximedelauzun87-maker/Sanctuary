@@ -34,7 +34,7 @@ public partial class MainWindow
         return false;
     }
 
-    const string ExtrasKeyVer = "v20|";
+    const string ExtrasKeyVer = "v21|";
 
     /// <summary>Pastilles déjà connues d'un jeu (mémoire ou disque), sans aucune requête réseau. Renvoie false si le jeu n'a pas encore été analysé.</summary>
     internal bool ExtrasCache(Game g, out string text)
@@ -75,6 +75,7 @@ public partial class MainWindow
     {
         var parts = new List<string>(); var tips = new List<string>(); var links = new List<string>(); string frLang = null;
         if (IsGunGame(g.Name)) { parts.Add("🔫 Pistolet Sinden"); tips.Add("Pistolet : jeu de tir compatible avec le Sinden."); }
+        try { var sto = StoresOf(g); if (sto.Count >= 2) { parts.Add("🛒 Aussi sur " + string.Join(", ", sto)); tips.Add("Ce jeu est dans plusieurs de tes boutiques : " + string.Join(", ", sto) + "."); } } catch { }
         if (IsWheelGame(g.Name)) { parts.Add("🏎 Volant G923"); tips.Add("Volant : jeu de course compatible avec un volant (G923)."); }
         try
         {
@@ -196,7 +197,7 @@ public partial class MainWindow
             }
         }
         catch { }
-        string[] order = { "📡", "🇫🇷", "🌐", "🕹", "👤", "🌍", "👥", "⭐", "⏱", "🧩", "➕", "🔁", "🩹", "🛠", "🔫", "🏎", "☁", "👪" };
+        string[] order = { "📡", "🇫🇷", "🌐", "🕹", "👤", "🌍", "👥", "⭐", "⏱", "🧩", "➕", "🔁", "🩹", "🛠", "🔫", "🏎", "☁", "👪", "🛒" };
         int Rank(string p) { for (int i = 0; i < order.Length; i++) if (p.StartsWith(order[i])) return i; return order.Length; }
         parts = parts.Select((p, i) => (p, i)).OrderBy(x => Rank(x.p)).ThenBy(x => x.i).Select(x => x.p).ToList();
         var res = parts.Count == 0 ? ((string)null, (string)null, (string)null) : (string.Join("  ·  ", parts), string.Join("\n\n", tips), string.Join("\n", links));

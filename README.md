@@ -113,3 +113,11 @@ Tout jeu ajouté ou détecté par Sanctuary (boutiques, recompilation, émulatio
 
 ## Temps de jeu
 Le temps de jeu de chaque jeu s'affiche sous sa jaquette dans la bibliothèque (« 2005 · Action · ⏱ 12 h »), dans sa fiche et dans les Statistiques.
+
+## Sauvegardes d'émulateurs, boutiques multiples, bilan
+- **Paramètres > Données > Sauvegardes des émulateurs** : choisis un dossier ; à la fermeture d'un émulateur (RPCS3, Cemu, RetroArch, DuckStation, PCSX2, Dolphin, PPSSPP), Sanctuary y copie ses sauvegardes (un sous-dossier par jour, 7 jours gardés). Bouton « Sauvegarder maintenant ».
+- Pastille **🛒 Aussi sur …** et filtre « Dans plusieurs boutiques » pour les jeux présents sur au moins deux boutiques.
+- **Statistiques > Bilan de l'année** : jeux lancés, temps cumulé, plus joués, ajouts, genres préférés.
+
+## Arcade
+Les jeux d'arcade viennent de deux sources : les profils configurés de **TeknoParrot** et tes **ROM d'arcade (.zip MAME / FBNeo)**. Pour les ROM : Paramètres > Émulateurs > ligne Arcade > « Dossier des ROM… » (ou un dossier nommé arcade / mame / fbneo / cps sous ton dossier de ROM). Elles se lancent avec RetroArch et le cœur FBNeo (téléchargé automatiquement) ; les BIOS (neogeo.zip, pgm.zip…) sont ignorés. Les noms de fichiers courts (sf2, mslug…) sont traduits en vrais titres pour les jeux connus ; renomme les autres si besoin.
