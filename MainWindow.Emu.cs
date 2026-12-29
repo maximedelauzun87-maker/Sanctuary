@@ -86,7 +86,7 @@ public partial class MainWindow
     /// <summary>Seul RPCS3 gère de l'émulation dans Sanctuary : les ROM PS1 / PS2 / PSP / SNES / Wii ne sont plus lues.</summary>
     const bool OtherEmulators = true;
     /// <summary>Consoles dont l'émulateur est géré par Sanctuary (en plus de RPCS3).</summary>
-    internal static readonly HashSet<string> EmuEnabled = new() { "ps1", "ps2", "wii", "wiiu", "snes", "n64", "md", "sms", "saturn", "dc", "nes", "neo", "pce", "arcade" };      // Wii / GameCube : Dolphin ; Wii U : Cemu
+    internal static readonly HashSet<string> EmuEnabled = new() { "ps1", "ps2", "wii", "wiiu", "snes", "n64", "md", "sms", "saturn", "dc", "nes", "neo", "pce" };      // Wii / GameCube : Dolphin ; Wii U : Cemu
 
     readonly Dictionary<string, EmuEntry> emuOfCache = new(); int emuOfSig; long emuOfAt;
     /// <summary>Entrée d'émulateur d'un jeu. Les réponses sont gardées 5 s (et jusqu'au prochain changement de la liste) : cette recherche est appelée plusieurs fois par jeu quand on recalcule les boutons de toute la bibliothèque.</summary>
@@ -609,6 +609,20 @@ public partial class MainWindow
         try
         {
             bool backedUp = false;
+            try          // l'arcade n'est plus gérée par Sanctuary : on retire sa collection, ses jeux locaux et ses entrées
+            {
+                int nCol = colStore.Collections.RemoveAll(kc => (kc.Name ?? "").StartsWith("Arcade", StringComparison.OrdinalIgnoreCase));
+                int nLoc;
+                lock (lib.Lock)
+                {
+                    var delKeys = lib.Games.Where(kv => (kv.Value.Slug ?? "").StartsWith("loc-") && kv.Value.Platforms != null && kv.Value.Platforms.Any(pl => pl.Contains("Arcade", StringComparison.OrdinalIgnoreCase))).Select(kv => kv.Key).ToList();
+                    foreach (var dk in delKeys) lib.Games.Remove(dk);
+                    nLoc = delKeys.Count;
+                }
+                int nEnt = emuCache.Entries.RemoveAll(xe => xe.Console == "arcade");
+                if (nCol + nLoc + nEnt > 0) { BackupUserData(); backedUp = true; colStore.Save(); lib.Save(); emuCache.Save(); LogAdd("Arcade retirée de Sanctuary : " + nCol + " collection(s), " + nLoc + " jeu(x) local(aux), " + nEnt + " entrée(s)."); }
+            }
+            catch (Exception exA) { LogAdd("Retrait arcade : " + exA.Message); }
             var gcIds = emuCache.Entries.Where(x => x.Console == "wii" && IsGameCubeFile(x.Path)).Select(x => x.Game != null ? x.Game.Id : LocalId(x.Title + "|wii")).ToHashSet();          // jeux GameCube : leur propre collection, à part de Wii
             var emuPasses = new List<(EmuDef Def, string CKey, string CName, bool Gc)>();
             foreach (var d0 in Emulators.All.Where(d => EmuEnabled.Contains(d.Key)))
