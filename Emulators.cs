@@ -56,7 +56,7 @@ public static class Emulators
         new("neo", "Neo Geo", "Neo Geo (RetroArch)", "80", new[] { "retroarch.exe" },
             new[] { ".zip" }, p => new[] { "-L", @"cores\fbneo_libretro.dll", "-f", p }),
         new("arcade", "Arcade", "Arcade (MAME / FBNeo)", "52", new[] { "mame.exe" },
-            new[] { ".zip" }, p => new[] { "--profile=" + System.IO.Path.GetFileName(p) }),          // pas de fichier de jeu : les jeux sont les profils configurés de TeknoParrot (dossier UserProfiles)
+            new[] { ".zip", ".7z" }, p => new[] { "--profile=" + System.IO.Path.GetFileName(p) }),          // pas de fichier de jeu : les jeux sont les profils configurés de TeknoParrot (dossier UserProfiles)
         new("pce", "PC Engine", "PC Engine (RetroArch)", "86", new[] { "retroarch.exe" },
             new[] { ".pce", ".sgx", ".cue", ".chd" }, p => new[] { "-L", @"cores\mednafen_pce_fast_libretro.dll", "-f", p }),
     };
@@ -199,7 +199,7 @@ public static class Emulators
             var key = ConsoleOf(f); if (key == null) continue;
             var def = Of(key); var ext = System.IO.Path.GetExtension(f).ToLowerInvariant();
             if (!def.Exts.Contains(ext)) continue;
-            if (ext == ".zip" && key != "snes" && key != "neo" && key != "arcade") continue;
+            if ((ext == ".zip" || ext == ".7z") && key != "snes" && key != "neo" && key != "arcade") continue;
             if (key == "arcade" && ArcadeBios.Contains(System.IO.Path.GetFileNameWithoutExtension(f))) continue;          // BIOS (neogeo.zip, pgm.zip…) : pas un jeu
             if (key == "neo" && System.IO.Path.GetFileNameWithoutExtension(f).Equals("neogeo", StringComparison.OrdinalIgnoreCase)) continue;          // neogeo.zip = le BIOS, pas un jeu
             if (ext == ".iso" && key == "wii" && !Regex.IsMatch(f, @"wii|game ?cube|(^|[\\ _\-\.])gc([\\ _\-\.]|$)|dolphin", RegexOptions.IgnoreCase)) continue;      // un .iso n'est pris que dans un dossier Wii / GameCube

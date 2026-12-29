@@ -132,8 +132,8 @@ public partial class MainWindow
     internal string LaunchEmu(Game g)
     {
         var entry = EmuEntryOf(g); if (entry == null) return "ROM introuvable.";
-        if (entry.Console == "arcade" && entry.Path.EndsWith(".zip", StringComparison.OrdinalIgnoreCase) && ((cfg.EmuExes.TryGetValue("mame", out var mameExe) && File.Exists(mameExe)) || (mameExe = EmuExeFor("arcade")) != null)) return LaunchMame(g, mameExe, entry);          // MAME installé : il lit les ROM d'arcade
-        if (entry.Console == "arcade" && entry.Path.EndsWith(".zip", StringComparison.OrdinalIgnoreCase)) entry = new EmuEntry { Console = "neo", Title = entry.Title, Path = entry.Path, Game = entry.Game, Searched = entry.Searched };          // ROM d'arcade : RetroArch + cœur FBNeo
+        if (entry.Console == "arcade" && (entry.Path.EndsWith(".zip", StringComparison.OrdinalIgnoreCase) || entry.Path.EndsWith(".7z", StringComparison.OrdinalIgnoreCase)) && ((cfg.EmuExes.TryGetValue("mame", out var mameExe) && File.Exists(mameExe)) || (mameExe = EmuExeFor("arcade")) != null)) return LaunchMame(g, mameExe, entry);          // MAME installé : il lit les ROM d'arcade
+        if (entry.Console == "arcade" && (entry.Path.EndsWith(".zip", StringComparison.OrdinalIgnoreCase) || entry.Path.EndsWith(".7z", StringComparison.OrdinalIgnoreCase))) entry = new EmuEntry { Console = "neo", Title = entry.Title, Path = entry.Path, Game = entry.Game, Searched = entry.Searched };          // ROM d'arcade : RetroArch + cœur FBNeo
         StartSindenIfNeeded(g);
         var def = Emulators.Of(entry.Console);
         if (!File.Exists(entry.Path)) return "ROM introuvable : " + entry.Path;
