@@ -128,11 +128,45 @@ public partial class MainWindow
     }
 
 
+    static string ArcadeRaFlag => Path.Combine(Paths.Data, "arcade_retroarch_mame.txt");
+    static readonly HashSet<string> FlycastArcadeNames = new(StringComparer.OrdinalIgnoreCase) { "18wheelr", "18wheels", "hotd2", "hotd2o", "confmiss", "f355", "f355twin", "vf4evo", "derbyoc", "slashout", "zombrevo", "deathcox", "dybbnao", "ggxx", "ggxxrl", "mvsc2", "kofnw", "ngbc", "demofist", "fotns", "salmankt", "rumblef", "sprtjam", "samba", "kofxi", "trizeal" };
+    /// <summary>Jeu Naomi / Atomiswave : lancé avec le cœur Flycast. Noms connus + ceux que tu écris (un par ligne) dans arcade_flycast.txt des données de Sanctuary.</summary>
+    static bool IsFlycastArcade(string path)
+    {
+        try
+        {
+            var n = Path.GetFileNameWithoutExtension(path) ?? "";
+            if (FlycastArcadeNames.Contains(n)) return true;
+            var f = Path.Combine(Paths.Data, "arcade_flycast.txt");
+            return File.Exists(f) && File.ReadAllLines(f).Any(l => string.Equals(l.Trim(), n, StringComparison.OrdinalIgnoreCase));
+        }
+        catch { return false; }
+    }
+    /// <summary>Copie naomi.zip / awbios.zip (ton BIOS, rangé à côté du jeu) dans le dossier system\dc de RetroArch s'ils n'y sont pas.</summary>
+    static void CopyNaomiBios(string retroExe, string romPath)
+    {
+        try
+        {
+            var dst = Path.Combine(Path.GetDirectoryName(retroExe), "system", "dc"); Directory.CreateDirectory(dst);
+            foreach (var bios in new[] { "naomi.zip", "awbios.zip" })
+            {
+                var src = Path.Combine(Path.GetDirectoryName(romPath) ?? "", bios);
+                if (File.Exists(src) && !File.Exists(Path.Combine(dst, bios))) File.Copy(src, Path.Combine(dst, bios));
+            }
+        }
+        catch { }
+    }
+    static bool ArcadeRetroMame() { try { return File.Exists(ArcadeRaFlag); } catch { return false; } }
+
+    static bool ArcadeUseMame = false;          // false : les jeux d'arcade se lancent avec RetroArch (cœur FBNeo) ; true : MAME autonome s'il est installé
+
     /// <summary>Lance le jeu dans son émulateur. Renvoie un message d'erreur ou null.</summary>
     internal string LaunchEmu(Game g)
     {
         var entry = EmuEntryOf(g); if (entry == null) return "ROM introuvable.";
-        if (entry.Console == "arcade" && (entry.Path.EndsWith(".zip", StringComparison.OrdinalIgnoreCase) || entry.Path.EndsWith(".7z", StringComparison.OrdinalIgnoreCase)) && ((cfg.EmuExes.TryGetValue("mame", out var mameExe) && File.Exists(mameExe)) || (mameExe = EmuExeFor("arcade")) != null)) return LaunchMame(g, mameExe, entry);          // MAME installé : il lit les ROM d'arcade
+        bool arcFly = entry.Console == "arcade" && IsFlycastArcade(entry.Path);          // jeu Naomi / Atomiswave : cœur Flycast de RetroArch
+        bool arcRaMame = !arcFly && entry.Console == "arcade" && ArcadeRetroMame();
+        if (!arcRaMame && !arcFly && ArcadeUseMame && entry.Console == "arcade" && (entry.Path.EndsWith(".zip", StringComparison.OrdinalIgnoreCase) || entry.Path.EndsWith(".7z", StringComparison.OrdinalIgnoreCase)) && ((cfg.EmuExes.TryGetValue("mame", out var mameExe) && File.Exists(mameExe)) || (mameExe = EmuExeFor("arcade")) != null)) return LaunchMame(g, mameExe, entry);          // MAME installé : il lit les ROM d'arcade
         if (entry.Console == "arcade" && (entry.Path.EndsWith(".zip", StringComparison.OrdinalIgnoreCase) || entry.Path.EndsWith(".7z", StringComparison.OrdinalIgnoreCase))) entry = new EmuEntry { Console = "neo", Title = entry.Title, Path = entry.Path, Game = entry.Game, Searched = entry.Searched };          // ROM d'arcade : RetroArch + cœur FBNeo
         StartSindenIfNeeded(g);
         var def = Emulators.Of(entry.Console);
@@ -160,10 +194,10 @@ public partial class MainWindow
         }
         if (def.Exes.Length > 0 && def.Exes[0] == "retroarch.exe") { var exeTune = exe; try { Task.Run(() => RetroTuneAsync(exeTune)).Wait(); } catch { } RetroPads(exe); PrepareGunRetro(exe); PrepareGunRetroGame(exe, entry, g); }          // réglages graphiques / notifications, une fois par version (même si RetroArch est déjà installé)
         if (def.Exes.Length > 0 && def.Exes[0] == "retroarch.exe" && !AnyXPad()) SetStatus("🎮 Aucune manette détectée : allume-la avant de lancer le jeu (RetroArch ne reconnaît pas toujours une manette allumée en cours de partie).");
-        if (def.Exes.Length > 0 && def.Exes[0] == "retroarch.exe" && !File.Exists(Path.Combine(Path.GetDirectoryName(exe), "cores", RetroCoreOf(entry.Console) + "_libretro.dll")))
+        if (def.Exes.Length > 0 && def.Exes[0] == "retroarch.exe" && !File.Exists(Path.Combine(Path.GetDirectoryName(exe), "cores", RetroCoreOf(arcFly ? "dc" : arcRaMame ? "arcmame" : entry.Console) + "_libretro.dll")))
         {
             SetStatus("⬇ Cœur RetroArch : téléchargement avant le lancement…");          // RetroArch n'embarque aucun cœur : il est téléchargé une fois
-            var exeCore = exe; var consoleCore = entry.Console;
+            var exeCore = exe; var consoleCore = arcFly ? "dc" : arcRaMame ? "arcmame" : entry.Console;
             _ = Task.Run(async () =>
             {
                 var errCore = await EnsureRetroCoreAsync(exeCore, consoleCore);
@@ -177,7 +211,9 @@ public partial class MainWindow
             if (entry.Console == "wii") PrepareDolphinGfx(exe, IsGameCubeFile(entry.Path));
             PreparePadsFor(def, entry, exe, g);
             var psi = new ProcessStartInfo(exe) { UseShellExecute = false, WorkingDirectory = Path.GetDirectoryName(exe) };
-            foreach (var a in def.Args(entry.Path)) psi.ArgumentList.Add(a);
+            if (arcFly) { CopyNaomiBios(exe, entry.Path); psi.ArgumentList.Add("-L"); psi.ArgumentList.Add(@"cores\flycast_libretro.dll"); psi.ArgumentList.Add("-f"); psi.ArgumentList.Add(entry.Path); }
+            else if (arcRaMame) { psi.ArgumentList.Add("-L"); psi.ArgumentList.Add(@"cores\mame_libretro.dll"); psi.ArgumentList.Add("-f"); psi.ArgumentList.Add(entry.Path); }
+            else foreach (var a in def.Args(entry.Path)) psi.ArgumentList.Add(a);
             var proc = Process.Start(psi);
             if (proc == null) return "L'émulateur n'a pas démarré.";
             MarkPlayed(g);
@@ -396,6 +432,17 @@ public partial class MainWindow
                         BuildEmuPanel();
                     };
                     btns.Children.Add(gcBtn);
+                }
+                if (def.Key == "arcade")
+                {
+                    var coreBtn = new Button { Content = ArcadeRetroMame() ? "☑  MAME via RetroArch" : "☐  MAME via RetroArch", ToolTip = "Lancer l'arcade avec le cœur MAME de RetroArch au lieu de MAME autonome", Margin = new Thickness(6, 0, 0, 0), Padding = new Thickness(10, 4, 10, 4) };
+                    coreBtn.Click += (_, _) =>
+                    {
+                        try { var fl = ArcadeRaFlag; if (File.Exists(fl)) File.Delete(fl); else File.WriteAllText(fl, "1"); } catch { }
+                        EmuResult.Text = ArcadeRetroMame() ? "✔ Arcade : cœur MAME de RetroArch (téléchargé au premier jeu)." : "✔ Arcade : MAME autonome (ou FBNeo à défaut).";
+                        BuildEmuPanel();
+                    };
+                    btns.Children.Add(coreBtn);
                 }
                 btns.Children.Add(dirBtn); btns.Children.Add(inst); btns.Children.Add(pick);
                 row.Children.Add(btns);
