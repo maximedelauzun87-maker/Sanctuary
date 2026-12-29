@@ -152,7 +152,7 @@ public partial class MainWindow
         {
             if (emuSaveCard != null || BackupPanel == null) return;
             var box = new StackPanel { Margin = new Thickness(0, 14, 0, 0) };
-            box.Children.Add(new TextBlock { Text = "Sauvegardes des émulateurs", Style = (Style)FindResource("SubTitle"), Margin = new Thickness(0, 0, 0, 4) });
+            box.Children.Add(new TextBlock { Text = "Sauvegardes des émulateurs", FontSize = 14, FontWeight = FontWeights.SemiBold, Foreground = Res("TextBrush"), Margin = new Thickness(0, 0, 0, 4) });
             var hint = new TextBlock { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 8) }; try { hint.Style = (Style)FindResource("Hint"); } catch { }
             var src = EmuSaveSources();
             hint.Text = "Copie les sauvegardes de RPCS3, Cemu, RetroArch, DuckStation, PCSX2, Dolphin et PPSSPP dans un dossier (un sous-dossier par jour, les 7 derniers sont gardés), à la fermeture de l'émulateur. Trouvé sur ce PC : " + (src.Count == 0 ? "rien pour l'instant" : string.Join(", ", src.Select(s => s.Name).Distinct())) + ".";
