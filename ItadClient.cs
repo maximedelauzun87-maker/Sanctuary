@@ -57,5 +57,15 @@ static class ItadClient
         return (JsonNode.Parse(txt) as JsonArray)?.FirstOrDefault();
     }
 
+    /// <summary>Prix de plusieurs jeux en un seul appel (entrées avec leur « id », « historyLow » et « deals »), en euros (pays FR).</summary>
+    public static async Task<List<JsonNode>> PricesManyAsync(Config cfg, IEnumerable<string> ids)
+    {
+        var url = $"{Base}/games/prices/v3?key={Uri.EscapeDataString(cfg.ItadKey)}&country=FR&deals=true";
+        var arr = new JsonArray(); foreach (var i in ids) arr.Add((JsonNode)JsonValue.Create(i));
+        var body = arr.ToJsonString();
+        var txt = await SendAsync(() => http.PostAsync(url, new StringContent(body, Encoding.UTF8, "application/json")));
+        return (JsonNode.Parse(txt) as JsonArray)?.Where(x => x != null).ToList() ?? new List<JsonNode>();
+    }
+
     public static string Money(double amount, string cur) => amount <= 0 ? "Gratuit" : amount.ToString("0.00") + (string.IsNullOrEmpty(cur) || cur == "EUR" ? " €" : " " + cur);
 }

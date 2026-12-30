@@ -2143,7 +2143,7 @@ public partial class BigPictureWindow : Window
         }
         timePill = null; timeGame = g;
         var ptxt = main.PlayTimeText(g); if (ptxt != null) { timePill = Pill("⏱ " + ptxt); pills.Children.Add(timePill); }
-        try { var dl = main.DealFor(g); if (dl != null) { var db = Pill("💸 $" + dl.Value.Sale + "  −" + dl.Value.Savings + " %"); db.Tag = "deal"; pills.Children.Add(db); } } catch { }
+        try { var dl = main.DealFor(g); if (dl != null) { var db = Pill("💸 " + dl.Value.Sale + (dl.Value.Savings > 0 ? "  −" + dl.Value.Savings + " %" : "")); db.Tag = "deal"; pills.Children.Add(db); } } catch { }
         ApplyAchPill();
         _ = AddDurationPillAsync(g);          // durée pour finir le jeu (IGDB, puis HowLongToBeat), ajoutée quand elle est connue
         plats.Children.Clear();
