@@ -22,7 +22,8 @@ public partial class MainWindow
         {
             if (!OtherEmulators) return;
             RebuildEmuWatchers();
-            _ = Task.Run(async () => { try { await EmuScanAsync(); LogAdd("Surveillance ROM : scan au démarrage terminé"); } catch (Exception ex) { LogAdd("Surveillance ROM : " + ex.Message); } });          // scan complet dès le démarrage
+            if (emuCache.Entries.Count == 0 || StartupDue("emu", 6)) _ = Task.Run(async () => { try { await EmuScanAsync(); LogAdd("Surveillance ROM : scan au démarrage terminé"); } catch (Exception ex) { LogAdd("Surveillance ROM : " + ex.Message); } });          // scan complet au démarrage, au plus toutes les 6 h (le reste du temps : la liste déjà lue, et la surveillance des dossiers voit les ajouts)
+            else LogAdd("Surveillance ROM : scan au démarrage évité (lu il y a moins de 6 h ; « Scanner les ROM » le refait).");
             _ = EmuWatchLoopAsync();
         }
         catch (Exception ex) { LogAdd("Surveillance ROM : " + ex.Message); }

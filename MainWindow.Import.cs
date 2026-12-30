@@ -259,11 +259,15 @@ public partial class MainWindow
             if (inCols > 0) colStore.Save();
             if (junk.Count > 0 || inCols > 0) { cfg.Save(); await Dispatcher.InvokeAsync(() => { BuildColList(); RefreshLibrary(); }); }
             // au démarrage : seulement les launchers (Exophase / RetroAchievements arrivent avec la page Succès, en arrière-plan)
-            if (!skipLaunchers) await ImportFromLaunchers(true);
-            if (!string.IsNullOrWhiteSpace(cfg.SteamKey) && !string.IsNullOrWhiteSpace(cfg.SteamUser)) await ImportSteamLibrary();
-            await SyncEpicAsync(true);                 // Epic complet via Legendary (si installé et connecté)
-            await SyncGogAsync(true);                  // GOG complet via gogdl (si installé et connecté)
-            await SyncAmazonAsync(true);               // Amazon Games complet via Nile (si installé et connecté)
+            if (!skipLaunchers) await ImportFromLaunchers(true);          // lecture locale (jeux installés) : à chaque démarrage
+            if (StartupDue("boutiques", 3))          // comptes en ligne (Steam, Epic, GOG, Amazon) : au plus toutes les 3 h
+            {
+                if (!string.IsNullOrWhiteSpace(cfg.SteamKey) && !string.IsNullOrWhiteSpace(cfg.SteamUser)) await ImportSteamLibrary();
+                await SyncEpicAsync(true);                 // Epic complet via Legendary (si installé et connecté)
+                await SyncGogAsync(true);                  // GOG complet via gogdl (si installé et connecté)
+                await SyncAmazonAsync(true);               // Amazon Games complet via Nile (si installé et connecté)
+            }
+            else LogAdd("Démarrage : comptes Steam / Epic / GOG / Amazon déjà lus il y a moins de 3 h, non relus.");
             // retire les collections de boutique restées vides (ex. « Steam » sans jeu)
             var auto = new HashSet<string>(StoreCollections.Values.Append("Steam").Append("GOG"), StringComparer.OrdinalIgnoreCase);
             if (colStore.Collections.RemoveAll(c => auto.Contains(c.Name.Trim()) && c.Games.Count == 0) > 0)
