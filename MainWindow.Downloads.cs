@@ -137,7 +137,7 @@ public partial class MainWindow
                     finally { steamRescanBusy = false; }
                 });
             }
-            foreach (var k in InstallStates.Where(p => p.Value.Done && DateTime.Now - p.Value.End > TimeSpan.FromMinutes(10)).Select(p => p.Key).ToList()) InstallStates.Remove(k);
+            foreach (var k in InstallStates.Where(p => p.Value.Done && DateTime.Now - p.Value.End > (p.Value.Store == "STEAM" ? TimeSpan.FromSeconds(15) : TimeSpan.FromMinutes(10))).Select(p => p.Key).ToList()) InstallStates.Remove(k);
             foreach (var p in InstallStates)
             {
                 var st = p.Value;

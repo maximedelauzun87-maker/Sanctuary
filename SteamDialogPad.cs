@@ -27,6 +27,26 @@ static class SteamDialogPad
     [DllImport("user32.dll")] static extern bool SystemParametersInfo(uint action, uint p1, IntPtr p2, uint flags);
 
     static int running;
+    /// <summary>Branché sur le Journal de Sanctuary : dit si la boîte « Installer » de Steam a été trouvée (et sa taille), ou la liste des fenêtres Steam vues si elle ne l'est pas.</summary>
+    public static Action<string> Log;
+    static string Dump()
+    {
+        var sb = new System.Text.StringBuilder();
+        try
+        {
+            var ids = Process.GetProcessesByName("steamwebhelper").Concat(Process.GetProcessesByName("steam")).Select(p => (uint)p.Id).ToHashSet();
+            EnumWindows((h, _) =>
+            {
+                GetWindowThreadProcessId(h, out var pid); if (!ids.Contains(pid)) return true;
+                if (!GetWindowRect(h, out var r)) return true;
+                int w = r.R - r.L, hh = r.B - r.T; if (w < 50 || hh < 50) return true;
+                sb.Append($" [{w}x{hh}{(IsWindowVisible(h) ? "" : " invisible")}{(IsIconic(h) ? " réduite" : "")}]");
+                return true;
+            }, IntPtr.Zero);
+        }
+        catch { }
+        return sb.Length == 0 ? " aucune" : sb.ToString();
+    }
     /// <summary>Vrai tant que la manette pilote la boîte Steam : le Big Picture et la souris-manette de Sanctuary ne réagissent pas (B ne doit pas fermer le Big Picture).</summary>
     public static volatile bool Active;
     /// <summary>Vrai tant que la boîte « Installer » de Steam est affichée : la souris-manette de Sanctuary doit alors fonctionner dessus.</summary>
@@ -91,11 +111,11 @@ static class SteamDialogPad
                     var dlg = Scan();      // réduit la grande fenêtre Steam, renvoie la boîte d'installation
                     DialogOpen = dlg != IntPtr.Zero;
                     if (dlg != IntPtr.Zero) { seen = true; gone = 0; cursorShown = true; BigPictureCursor(false); } else gone++;      // la boîte Steam est là : le pointeur réapparaît pour choisir
-                    if (!seen && t > 260) break;
+                    if (!seen && t > 260) { try { Log?.Invoke("Steam (boîte Installer) : non trouvée après 13 s ; fenêtres Steam vues :" + Dump()); } catch { } break; }
                     if (seen && gone > 12) break;
                     if (dlg == IntPtr.Zero) { last = 0; dlgPrev = IntPtr.Zero; continue; }
                     GetWindowRect(dlg, out var r);
-                    if (dlg != dlgPrev) { dlgPrev = dlg; pos = 4; try { SetForegroundWindow(dlg); } catch { } Goto(r, pos); }
+                    if (dlg != dlgPrev) { dlgPrev = dlg; pos = 4; try { Log?.Invoke($"Steam (boîte Installer) : trouvée, {r.R - r.L}x{r.B - r.T}, curseur placé sur Installer."); } catch { } try { SetForegroundWindow(dlg); } catch { } Goto(r, pos); }
                     XS st = default; bool found = false;
                     try { for (uint u = 0; u < 4 && !found; u++) found = XGet(u, out st) == 0; } catch { return; }
                     if (!found) continue;

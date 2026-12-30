@@ -130,7 +130,7 @@ public partial class MainWindow
     {
         try
         {
-            XboxDialogPad.Start();          // la manette pilote la fenêtre d'installation de l'app Xbox
+            if (bigWin != null && bigWin.IsVisible) XboxDialogPad.Start();          // la manette pilote la fenêtre d'installation de l'app Xbox
             SetStatus("Xbox : ouverture de la page d'installation de « " + g.Name + " »…");
             var id = await XboxIdOfAsync(g);
             if (!string.IsNullOrEmpty(id)) { { var xs = BeginInstallState(g, "XBOX PC", null); xs.Info = "installation dans l'application Xbox"; xs.Open = () => OpenUrl("msxbox://"); } OpenUrl("msxbox://game/?productId=" + id); _ = Task.Run(() => XboxClickInstall(g.Name)); return; }          // page du jeu, puis « Installer » : s'ouvre alors la fenêtre « Choisir un disque » (on ne valide rien)
