@@ -232,7 +232,7 @@ public partial class MainWindow
     /// <summary>Lance l'actualisation automatique : au démarrage, à l'ouverture de la page Succès si les données ont plus de 15 min, puis toutes les 5 min.</summary>
     void StartAchAuto()
     {
-        _ = AutoRefreshAchAsync(false);
+        _ = AutoRefreshAchAsync(true);          // au démarrage : relu seulement si les données ont plus de 30 min (sinon on garde celles en mémoire)
         achTimer = new DispatcherTimer { Interval = TimeSpan.FromMinutes(5) };
         Activated += (_, _) =>
         {
@@ -240,13 +240,14 @@ public partial class MainWindow
             if (page == "home" && (DateTime.Now - homeRefreshedAt).TotalSeconds > 2) { homeRefreshedAt = DateTime.Now; try { OpenHomePage(); } catch { } }
             _ = AutoRefreshAchAsync(true);
         };      // retour sur Sanctuary : on actualise si les données ont plus de 3 min
-        achTimer.Tick += (_, _) => { if (IsVisible || livePlaying.Count > 0 || AnyEmulatorRunning()) _ = AutoRefreshAchAsync(false); };          // fenêtre cachée et aucun jeu lancé : pas de requêtes réseau (retour sur Sanctuary : actualisation immédiate)
+        achTimer.Tick += (_, _) => { if (IsVisible || livePlaying.Count > 0 || AnyEmulatorRunning()) _ = AutoRefreshAchAsync(!(livePlaying.Count > 0 || AnyEmulatorRunning())); };          // fenêtre cachée et aucun jeu lancé : pas de requêtes réseau (retour sur Sanctuary : actualisation immédiate)
         achTimer.Start();
     }
 
     /// <summary>Actualisation immédiate (bouton ⟳ de la fiche d'un jeu).</summary>
     internal Task RefreshAchNowAsync() => AutoRefreshAchAsync(false);
 
+    DateTime achRaAt = DateTime.MinValue;
     async Task AutoRefreshAchAsync(bool onlyIfStale)
     {
         if (achBusy) return;
@@ -267,7 +268,7 @@ public partial class MainWindow
                 catch (Exception ex) { LogAdd("RPCS3 : " + ex.Message); }
             }
             // Exophase : lecture en arrière-plan (fenêtre invisible)
-            if (exo.Configured && !(onlyIfStale && Fr.Now - achStore.ExoUpdated < 3 * 60))
+            if (exo.Configured && !(onlyIfStale && Fr.Now - achStore.ExoUpdated < 30 * 60))
             {
                 ExophaseWindow.Silent = true;
                 try
@@ -295,7 +296,7 @@ public partial class MainWindow
                 finally { ExophaseWindow.Silent = false; }
             }
             // RetroAchievements : jeux et progression lus directement via l'API (le filtre « Retro » en a besoin)
-            try { achStore.Ra = await Sources.RaGamesAsync(); achStore.Combine(); _ = SyncFromExophase(); }
+            try { if (!(onlyIfStale && achStore.Ra != null && achStore.Ra.Count > 0 && (DateTime.Now - achRaAt).TotalMinutes < 30)) { achStore.Ra = await Sources.RaGamesAsync(); achRaAt = DateTime.Now; achStore.Combine(); _ = SyncFromExophase(); } }
             catch (Exception rx) { LogAdd("RetroAchievements : " + rx.Message); }
             achStore.Save();
             try { AutoBeatFromAch(); } catch (Exception bx) { LogAdd("100 % complété : " + bx.Message); }

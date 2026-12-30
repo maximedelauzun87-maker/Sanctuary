@@ -144,7 +144,7 @@ public class ExophaseClient
             if (total == 0) total = Num(o, "total_awards", "total", "achievements_total");
             var platform = Str(meta, "platform", "platform_name", "service") ?? Str(o, "platform", "platform_name", "service")
                 ?? FirstOfArray(meta, "platforms") ?? FirstOfArray(o, "platforms");
-            double last = Num(o, "lastplayed", "last_played", "lastplayed_unix", "last_update");
+            double last = FindLast(o, 0);
             var links = new Dictionary<string, string>();
             CollectLinks(o, "", links, 0);
             double playMin = FindPlayMinutes(o, 0);
@@ -154,6 +154,7 @@ public class ExophaseClient
                 Detail = platform ?? "", Last = last > 1e11 ? last / 1000 : last, Links = links.Count > 0 ? links : null, Minutes = playMin,
             });
         }
+        log?.Invoke($"Exophase : {list.Count(x => x.Last > 0)} jeu(x) sur {list.Count} avec une date de dernière partie.");
         if (list.Count == 0) throw new Exception("jeux reçus mais aucun titre reconnu — voir le journal");
         return list;
     }
@@ -410,6 +411,32 @@ public class ExophaseClient
         foreach (var k in keys)
             if (o[k] is System.Text.Json.Nodes.JsonValue v && v.TryGetValue<string>(out var s) && !string.IsNullOrWhiteSpace(s)) return s;
         return null;
+    }
+
+    /// <summary>Date de dernière partie d'un jeu (secondes Unix) : cherche un champ « lastplayed / last_played… » (nombre en secondes ou en millisecondes, ou date écrite), même dans un sous-objet.</summary>
+    static double FindLast(System.Text.Json.Nodes.JsonNode n, int depth)
+    {
+        if (depth > 3 || n is not System.Text.Json.Nodes.JsonObject o) return 0;
+        double best = 0;
+        foreach (var kv in o)
+        {
+            var k = kv.Key.ToLowerInvariant().Replace("_", "");
+            if (k.Contains("lastplayed") || k == "lastplay" || k.Contains("lastplaytime"))
+            {
+                double v = 0;
+                var d = IgdbClient.D(kv.Value);
+                if (d != null) v = d.Value;
+                else if (kv.Value is System.Text.Json.Nodes.JsonValue jv && jv.TryGetValue<string>(out var str) && !string.IsNullOrWhiteSpace(str))
+                {
+                    if (double.TryParse(str, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var dn)) v = dn;
+                    else if (DateTimeOffset.TryParse(str, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.AssumeUniversal, out var dt)) v = dt.ToUnixTimeSeconds();
+                }
+                if (v > 1e11) v /= 1000;
+                if (v > best) best = v;
+            }
+            else if (kv.Value is System.Text.Json.Nodes.JsonObject) { var r = FindLast(kv.Value, depth + 1); if (r > best) best = r; }
+        }
+        return best;
     }
 
     static int Num(System.Text.Json.Nodes.JsonObject o, params string[] keys)
