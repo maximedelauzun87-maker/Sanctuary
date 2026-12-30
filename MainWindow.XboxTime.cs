@@ -16,23 +16,42 @@ public partial class MainWindow
             xboxPlay ??= Json.Read<Dictionary<string, double>>(XboxPlayFile) ?? new Dictionary<string, double>();
             var k = NormName(g.Name);
             if (xboxPlay.TryGetValue(k, out var m)) return m;
-            if (xboxPlayBusy || !xboxPlayTried.Add(k)) return 0;          // une seule vérification par jeu et par session
+            if (!xboxPlayTried.Add(k)) return 0;          // une seule vérification par jeu et par session
             bool isXbox = InXboxPc(g) || StoresOf(g).Any(s => s.Contains("xbox", StringComparison.OrdinalIgnoreCase));
-            if (isXbox) _ = XboxPlayFetchAsync(g, k);
+            if (isXbox) { lock (xboxPlayQueue) xboxPlayQueue.Enqueue((g.Name, k)); if (!xboxPlayBusy) _ = XboxPlayRunAsync(); }
             return 0;
         }
         catch { return 0; }
     }
 
-    async Task XboxPlayFetchAsync(Game g, string key)
+    readonly Queue<(string Name, string Key)> xboxPlayQueue = new(); bool xboxPlayDirty;
+
+    /// <summary>Lit les temps Xbox un par un, en arrière-plan, avec une pause entre deux jeux ; la bibliothèque n'est redessinée qu'une fois, à la fin (avant : un redessin complet par jeu, ce qui gelait l'interface).</summary>
+    async Task XboxPlayRunAsync()
     {
+        if (xboxPlayBusy) return;
         xboxPlayBusy = true;
         try
         {
-            var mins = await Sources.XboxMinutesAsync(g.Name);
-            if (mins > 0) { xboxPlay[key] = mins; Json.Write(XboxPlayFile, xboxPlay); _ = Dispatcher.BeginInvoke(new Action(() => { try { RefreshLibrary(); } catch { } })); }
+            await Task.Delay(8000);          // laisse d'abord la page s'afficher
+            while (true)
+            {
+                (string Name, string Key) it;
+                lock (xboxPlayQueue) { if (xboxPlayQueue.Count == 0) break; it = xboxPlayQueue.Dequeue(); }
+                try
+                {
+                    var mins = await Task.Run(() => Sources.XboxMinutesAsync(it.Name));
+                    if (mins > 0) { xboxPlay[it.Key] = mins; xboxPlayDirty = true; }
+                }
+                catch (Exception ex) { LogAdd("Xbox (temps de jeu) : " + ex.Message); }
+                await Task.Delay(1500);
+            }
+            if (xboxPlayDirty)
+            {
+                xboxPlayDirty = false; Json.Write(XboxPlayFile, xboxPlay);
+                _ = Dispatcher.BeginInvoke(new Action(() => { try { if (page == "bib") RefreshLibrary(); } catch { } }), System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+            }
         }
-        catch (Exception ex) { LogAdd("Xbox (temps de jeu) : " + ex.Message); }
-        finally { xboxPlayBusy = false; }
+        finally { xboxPlayBusy = false; bool more; lock (xboxPlayQueue) more = xboxPlayQueue.Count > 0; if (more) _ = XboxPlayRunAsync(); }
     }
 }
