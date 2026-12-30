@@ -81,15 +81,21 @@ public partial class MainWindow
     }
 
 
+    bool homeExoWarned;
     internal void OpenHomePage()
     {
         _ = CheckPriceAlertsAsync();
         UpdateHomeClock();
         ApplyHomeWallpaper(true);
         List<Game> all; lock (lib.Lock) all = lib.Games.Values.Where(g => g.Status != "toplay" && !g.Hidden).ToList();
-        var last = new Dictionary<string, double>();
+        var last = new Dictionary<string, double>(); int exoDated = 0;
         foreach (var a in achStore.AllGames)
-            if (a.Last > 0) { var k = NormName(a.Name); if (!last.TryGetValue(k, out var v) || a.Last > v) last[k] = a.Last; }
+            if (a.Last > 0)
+            {
+                var k = NormName(a.Name); if (!last.TryGetValue(k, out var v) || a.Last > v) last[k] = a.Last;
+                var k2 = "~" + AchLoose(a.Name); if (!last.TryGetValue(k2, out var v2) || a.Last > v2) last[k2] = a.Last;          // même jeu écrit un peu autrement (™, édition, sous-titre)
+                if (a.Source == "exo") exoDated++;
+            }
         // jeux RPCS3 (PS3) qui ne sont que dans la collection ou la liste RPCS3 : ils comptent aussi dans « Joués récemment »
         var haveIds = all.Select(g => g.Id).ToHashSet(); var emuPool = new List<Game>();
         try
@@ -100,8 +106,9 @@ public partial class MainWindow
             foreach (var pe in ps3Cache.Entries.Where(x => x.Game == null)) { var lg = Ps3GameOfEntry(pe); if (lg != null && haveIds.Add(lg.Id)) emuPool.Add(lg); }
         }
         catch { }
+        if (exoDated == 0 && !homeExoWarned) { homeExoWarned = true; LogAdd("Accueil : aucun jeu Exophase n'a de date de dernière partie (Exophase ne la fournit pas, ou la liste n'est pas encore lue)."); }
         var lastRun = cfg.LastPlayed ?? new();
-        double LastOf(Game g) { double a = last.TryGetValue(NormName(g.Name), out var v) ? v : 0.0; double b = lastRun.TryGetValue(g.Id.ToString(), out var w) ? w : 0.0; return Math.Max(a, b); }
+        double LastOf(Game g) { double a = last.TryGetValue(NormName(g.Name), out var v) ? v : (last.TryGetValue("~" + AchLoose(g.Name), out var v3) ? v3 : 0.0); double b = lastRun.TryGetValue(g.Id.ToString(), out var w) ? w : 0.0; return Math.Max(a, b); }
         double HomeStamp(Game g) { double t0 = LastOf(g); if (t0 > 0) return t0; try { return g.Status == "playing" && !IsPc(g) && EmuEntryOf(g) == null ? 1.0 : 0.0; } catch { return 0.0; } }          // console réelle « En cours » sans date : après les jeux datés
         var played = all.Concat(emuPool).Where(g => !Ps3Ignored(g.Name)).Select(g => (G: g, T: HomeStamp(g))).Where(x => x.T > 0).OrderByDescending(x => x.T).ToList();
         var libIds = all.Select(x => x.Id).ToHashSet();

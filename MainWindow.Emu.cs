@@ -371,7 +371,7 @@ public partial class MainWindow
     {
         cfg.RomRoot = RomBox.Text.Trim(); cfg.Save();
         EmuResult.Text = "Recherche des jeux dans " + (Emulators.RomRoot(cfg.RomRoot).Length > 0 ? Emulators.RomRoot(cfg.RomRoot) : "(dossier introuvable)") + "…";
-        await EmuScanAsync();
+        await EmuScanAsync(true);
         var parts = Emulators.All.Select(d => (d, n: emuCache.Entries.Count(x => x.Console == d.Key))).Where(x => x.n > 0).Select(x => $"{x.d.Collection} : {x.n}");
         EmuResult.Text = emuCache.Entries.Count == 0 ? "Aucun jeu trouvé : vérifie le dossier et que chaque console a son dossier (PS2, PSX, PSP, SNES, Wii…)." : "✔ " + string.Join("  ·  ", parts);
         BuildEmuPanel();
@@ -414,7 +414,7 @@ public partial class MainWindow
                     if (dlg.ShowDialog(this) != true) return;
                     cfg.RomDirs[key] = dlg.FolderName; cfg.Save();
                     EmuResult.Text = "Recherche des jeux dans " + dlg.FolderName + "…";
-                    await EmuScanAsync();
+                    await EmuScanAsync(true);
                     EmuResult.Text = $"✔ {def.Collection} : {emuCache.Entries.Count(x => x.Console == key)} jeu(x) détecté(s).";
                     BuildEmuPanel();
                 };
@@ -427,7 +427,7 @@ public partial class MainWindow
                         if (dlg.ShowDialog(this) != true) return;
                         cfg.RomDirs["gc"] = dlg.FolderName; cfg.Save();
                         EmuResult.Text = "Recherche des jeux dans " + dlg.FolderName + "…";
-                        await EmuScanAsync();
+                        await EmuScanAsync(true);
                         EmuResult.Text = "✔ GameCube : " + emuCache.Entries.Count(x => x.Console == "wii" && IsGameCubeFile(x.Path)) + " jeu(x) détecté(s).";
                         BuildEmuPanel();
                     };
@@ -513,7 +513,8 @@ public partial class MainWindow
         catch { return ("", ""); }
     }
 
-    internal async Task EmuScanAsync()
+    string emuSyncSig = "";          // empreinte du dernier résultat de scan : si rien n'a changé, les collections et la bibliothèque ne sont pas reconstruites
+    internal async Task EmuScanAsync(bool force = false)
     {
         if (!OtherEmulators || emuBusy) return; emuBusy = true;
         try
@@ -577,6 +578,9 @@ public partial class MainWindow
                 finally { gate.Release(); }
             }));
             emuCache.Save();
+            string sigNow; try { int tomb; lock (lib.Lock) tomb = lib.Tombstones.Count; sigNow = string.Join("|", found.OrderBy(x => x.Path, StringComparer.OrdinalIgnoreCase).Select(x => x.Console + ":" + x.Path + ":" + (x.Game?.Id ?? 0))) + "#" + tomb; } catch { sigNow = Guid.NewGuid().ToString(); }
+            if (!force && sigNow == emuSyncSig) { LogAdd($"Émulation : {found.Count} jeu(x), rien de changé (collections non reconstruites)."); await EmuInstallMissingAsync(); return; }
+            emuSyncSig = sigNow;
             await Dispatcher.InvokeAsync(SyncEmuCollections);
             LogAdd($"Émulation : {found.Count} jeu(x) trouvé(s) dans {root}");
             foreach (var fe in found) LogAdd($"Émulation : {fe.Console.ToUpperInvariant()} « {System.IO.Path.GetFileName(fe.Path)} » → " + (fe.Game != null ? $"fiche « {fe.Game.Name} » (n° {fe.Game.Id})" : "aucune fiche IGDB (jeu local)") + (fe.Console == "wii" ? (IsGameCubeFile(fe.Path) ? " [GameCube]" : " [Wii]") : ""));
@@ -685,7 +689,7 @@ public partial class MainWindow
                 }
                 catch (Exception ex) { LogAdd("Émulation (Pas joué) : " + ex.Message); }
             }
-            RefreshLibrary();
+            if (page == "bib") RefreshLibrary();          // les autres pages se reconstruisent à l'ouverture : inutile de bloquer l'interface pour une page cachée
         }
         catch (Exception ex) { LogAdd("Collections émulation : " + ex.Message); }
     }
