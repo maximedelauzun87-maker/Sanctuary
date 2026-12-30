@@ -126,8 +126,21 @@ public class ExophaseClient
     public async Task<List<AchGame>> GamesAsync()
     {
         var url = $"https://www.exophase.com/user/{Uri.EscapeDataString(UserName())}/";
-        var json = await await System.Windows.Application.Current.Dispatcher.InvokeAsync(
-            () => ExophaseWindow.GetGamesJsonAsync(url, System.Windows.Application.Current.MainWindow, log));
+        string json = null; Exception lastEx = null;
+        for (int attempt = 0; attempt < 2 && json == null; attempt++)          // « Failed to fetch » arrive parfois : on réessaie une fois avant de renoncer (sinon succès, dates et temps restent vides)
+        {
+            try
+            {
+                json = await await System.Windows.Application.Current.Dispatcher.InvokeAsync(
+                    () => ExophaseWindow.GetGamesJsonAsync(url, System.Windows.Application.Current.MainWindow, log));
+            }
+            catch (Exception ex0)
+            {
+                lastEx = ex0; log?.Invoke($"Exophase : lecture des jeux, essai {attempt + 1} sur 2 échoué ({ex0.Message})");
+                if (attempt == 0) await Task.Delay(6000);
+            }
+        }
+        if (json == null) throw lastEx ?? new Exception("lecture des jeux impossible");
         var arr = System.Text.Json.Nodes.JsonNode.Parse(json)?["games"] as System.Text.Json.Nodes.JsonArray;
         if (arr == null || arr.Count == 0) throw new Exception("liste de jeux vide");
         log?.Invoke($"Exophase : {arr.Count} jeux reçus. Exemple : " + Cut(arr[0]?.ToJsonString(), 900));
