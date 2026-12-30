@@ -1614,6 +1614,11 @@ public partial class MainWindow : Window
             lib.Tombstones.Remove(g.Id);
         }
         g.Status = status;
+        try          // jeu de console réelle : sans lancement par Sanctuary, la date du changement de statut sert de « dernière fois joué » (accueil)
+        {
+            if ((status == "playing" || status == "played" || status == "dropped" || status == "beat") && !IsPc(g) && EmuEntryOf(g) == null) { cfg.LastPlayed ??= new(); cfg.LastPlayed[g.Id.ToString()] = Fr.Now; cfg.Save(); }
+        }
+        catch { }
         foreach (var o in decGames.Concat(colGames).Concat(calGames).Where(x => x.Id == g.Id)) o.Status = status;
         lib.Save();
         SetStatus($"« {g.Name} » → {Statuts.Label(status)}");

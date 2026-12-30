@@ -102,7 +102,8 @@ public partial class MainWindow
         catch { }
         var lastRun = cfg.LastPlayed ?? new();
         double LastOf(Game g) { double a = last.TryGetValue(NormName(g.Name), out var v) ? v : 0.0; double b = lastRun.TryGetValue(g.Id.ToString(), out var w) ? w : 0.0; return Math.Max(a, b); }
-        var played = all.Concat(emuPool).Where(g => !Ps3Ignored(g.Name)).Select(g => (G: g, T: LastOf(g))).Where(x => x.T > 0).OrderByDescending(x => x.T).ToList();
+        double HomeStamp(Game g) { double t0 = LastOf(g); if (t0 > 0) return t0; try { return g.Status == "playing" && !IsPc(g) && EmuEntryOf(g) == null ? 1.0 : 0.0; } catch { return 0.0; } }          // console réelle « En cours » sans date : après les jeux datés
+        var played = all.Concat(emuPool).Where(g => !Ps3Ignored(g.Name)).Select(g => (G: g, T: HomeStamp(g))).Where(x => x.T > 0).OrderByDescending(x => x.T).ToList();
         var libIds = all.Select(x => x.Id).ToHashSet();
         string DupKey(Game dg) { string cs = null; try { cs = EmuConsoleOf(dg); } catch { } return NormName(Emulators.CleanName(dg.Name)) + "|" + (cs == null ? "" : "e"); }          // même ROM = même jeu, même s'il existe deux fiches
         played = played.Take(80).GroupBy(x => DupKey(x.G)).Select(gp => { var libOne = gp.FirstOrDefault(x => libIds.Contains(x.G.Id)); return (G: libOne.G ?? gp.First().G, T: gp.Max(x => x.T)); }).OrderByDescending(x => x.T).Take(10).ToList();          // un seul exemplaire par jeu dans « Joués récemment »
