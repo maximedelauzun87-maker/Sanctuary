@@ -9,14 +9,26 @@ public partial class MainWindow
     {
         if (g.SteamApp > 0) return g.SteamApp;
         try { if (g.Id > 0) { var a = await igdb.SteamAppIdAsync(g.Id); if (a is > 0) { g.SteamApp = a.Value; return a.Value; } } } catch { }
-        try
+        var n = NormName(g.Name);
+        var terms = new List<string> { g.Name };
+        var cut = System.Text.RegularExpressions.Regex.Split(g.Name ?? "", @"\s*(?::| - | – )\s*")[0].Trim();          // titre principal, sans sous-titre ni édition
+        if (cut.Length >= 3 && cut != g.Name) terms.Add(cut);
+        foreach (var term in terms)
         {
-            var js = System.Text.Json.Nodes.JsonNode.Parse(await igdb.Http.GetStringAsync("https://store.steampowered.com/api/storesearch/?cc=fr&l=french&term=" + Uri.EscapeDataString(g.Name)));
-            var n = NormName(g.Name);
-            foreach (var it in js?["items"] as System.Text.Json.Nodes.JsonArray ?? new())
-                if (NormName(it?["name"]?.ToString()) == n && int.TryParse(it?["id"]?.ToString(), out var id) && id > 0) { g.SteamApp = id; return id; }
+            try
+            {
+                var js = System.Text.Json.Nodes.JsonNode.Parse(await igdb.Http.GetStringAsync("https://store.steampowered.com/api/storesearch/?cc=fr&l=french&term=" + Uri.EscapeDataString(term)));
+                var items = js?["items"] as System.Text.Json.Nodes.JsonArray ?? new();
+                foreach (var it in items)
+                    if (NormName(it?["name"]?.ToString()) == n && int.TryParse(it?["id"]?.ToString(), out var id) && id > 0) { g.SteamApp = id; return id; }
+                foreach (var it in items)          // à défaut : un nom qui commence pareil (™, édition, sous-titre différents)
+                {
+                    var nn = NormName(it?["name"]?.ToString());
+                    if (nn.Length >= 4 && n.Length >= 4 && (nn.StartsWith(n) || n.StartsWith(nn)) && int.TryParse(it?["id"]?.ToString(), out var id2) && id2 > 0) { g.SteamApp = id2; return id2; }
+                }
+            }
+            catch { }
         }
-        catch { }
         return 0;
     }
 
@@ -25,7 +37,7 @@ public partial class MainWindow
     {
         var app = await ResolveSteamAppAsync(g);
         if (app > 0) { SteamUnfreeze(); await EnsureSteamSilentAsync(); SteamDialogPad.Start(); OpenUrl("steam://install/" + app); SetStatus($"Steam : fenêtre d'installation de « {g.Name} »…"); }          // la manette pilote la boîte « Installer » de Steam
-        else { OpenUrl("steam://open/games"); SetStatus($"Steam : « {g.Name} » introuvable automatiquement, ouvre-le dans ta bibliothèque Steam."); }
+        else { OpenUrl("https://store.steampowered.com/search/?term=" + Uri.EscapeDataString(g.Name ?? "")); LogAdd($"Steam : numéro de « {g.Name} » introuvable automatiquement (IGDB et recherche du magasin)."); SetStatus($"Steam : « {g.Name} » introuvable automatiquement : la recherche du magasin Steam est ouverte."); }
     }
 
     /// <summary>Démarre Steam en arrière-plan (-silent : réduit dans la zone de notification, sans fenêtre) s'il n'est pas déjà lancé.</summary>
