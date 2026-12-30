@@ -36,7 +36,7 @@ public partial class MainWindow
     internal async void InstallInSteam(Game g, Window owner = null)
     {
         var app = await ResolveSteamAppAsync(g);
-        if (app > 0) { SteamUnfreeze(); await EnsureSteamSilentAsync(); SteamDialogPad.Start(); OpenUrl("steam://install/" + app); SetStatus($"Steam : fenêtre d'installation de « {g.Name} »…"); }          // la manette pilote la boîte « Installer » de Steam
+        if (app > 0) { SteamUnfreeze(); await EnsureSteamSilentAsync(); SteamDialogPad.Start(); OpenUrl("steam://install/" + app); SteamWatchUntil = DateTime.Now.AddHours(6); SetStatus($"Steam : fenêtre d'installation de « {g.Name} »…"); }          // la manette pilote la boîte « Installer » de Steam
         else { OpenUrl("https://store.steampowered.com/search/?term=" + Uri.EscapeDataString(g.Name ?? "")); LogAdd($"Steam : numéro de « {g.Name} » introuvable automatiquement (IGDB et recherche du magasin)."); SetStatus($"Steam : « {g.Name} » introuvable automatiquement : la recherche du magasin Steam est ouverte."); }
     }
 

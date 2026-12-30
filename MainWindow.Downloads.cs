@@ -9,6 +9,7 @@ public partial class MainWindow
     DispatcherTimer dlTimer;
     List<(int AppId, string Name, long Done, long Total, bool Running)> steamDl = new();
     DateTime steamDlAt = DateTime.MinValue; bool steamDlBusy;
+    internal static DateTime SteamWatchUntil = DateTime.MinValue; bool steamRescanBusy;          // après « Installer » dans Steam : suivi de l'installation même si la fiche est fermée
     readonly Dictionary<int, (long Done, DateTime At)> steamDlLast = new();
     readonly Dictionary<int, (double Pct, long Total)> steamDlMax = new();
     readonly Dictionary<int, double> steamDlSpeed = new();
@@ -60,7 +61,7 @@ public partial class MainWindow
     {
         // Steam : lu seulement quand une fiche de jeu est ouverte, toutes les 5 s, hors du fil d'affichage
         bool sheetOpen = false; try { sheetOpen = Application.Current.Windows.OfType<DetailWindow>().Any(w => w.IsVisible); } catch { }
-        if (sheetOpen && !steamDlBusy && (DateTime.Now - steamDlAt).TotalSeconds >= 5)
+        if ((sheetOpen || DateTime.Now < SteamWatchUntil) && !steamDlBusy && (DateTime.Now - steamDlAt).TotalSeconds >= 5)
         {
             steamDlBusy = true; steamDlAt = DateTime.Now;
             _ = Task.Run(() => { try { steamDl = SteamLocal.Downloading(); } catch { } finally { steamDlBusy = false; } });
@@ -124,7 +125,18 @@ public partial class MainWindow
         lock (InstallStates)
         {
             if (steamDl.Count == 0) { steamDlMax.Clear(); steamDlSpeed.Clear(); steamDlBase.Clear(); steamDlExtra.Clear(); }
-            foreach (var p in InstallStates.Where(p => p.Value.Store == "STEAM" && !p.Value.Done && !seen.Contains(p.Key)).ToList()) { p.Value.Done = true; p.Value.Ok = true; p.Value.Pct = 100; p.Value.End = DateTime.Now; }
+            int steamFinished = 0;
+            foreach (var p in InstallStates.Where(p => p.Value.Store == "STEAM" && !p.Value.Done && !seen.Contains(p.Key)).ToList()) { p.Value.Done = true; p.Value.Ok = true; p.Value.Pct = 100; p.Value.End = DateTime.Now; steamFinished++; }
+            if (steamFinished > 0 && !steamRescanBusy)          // installation Steam terminée : on relit les jeux installés pour que « Jouer » apparaisse
+            {
+                steamRescanBusy = true;
+                _ = Task.Run(async () =>
+                {
+                    try { await Task.Delay(3000); await ScanLaunchers(true); await Dispatcher.InvokeAsync(() => { RefreshInstalled(); RefreshLibrary(); }); LogAdd("Steam : installation terminée, jeux installés relus."); }
+                    catch (Exception exS) { LogAdd("Steam : relecture après installation : " + exS.Message); }
+                    finally { steamRescanBusy = false; }
+                });
+            }
             foreach (var k in InstallStates.Where(p => p.Value.Done && DateTime.Now - p.Value.End > TimeSpan.FromMinutes(10)).Select(p => p.Key).ToList()) InstallStates.Remove(k);
             foreach (var p in InstallStates)
             {
