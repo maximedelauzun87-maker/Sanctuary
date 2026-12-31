@@ -96,6 +96,8 @@ public partial class MainWindow
                 var k2 = "~" + AchLoose(a.Name); if (!last.TryGetValue(k2, out var v2) || a.Last > v2) last[k2] = a.Last;          // même jeu écrit un peu autrement (™, édition, sous-titre)
                 if (a.Source == "exo") exoDated++;
             }
+        try { foreach (var xk in XboxLastDates()) { var kx = NormName(xk.Key); if (!last.TryGetValue(kx, out var xv) || xk.Value > xv) last[kx] = xk.Value; var kx2 = "~" + AchLoose(xk.Key); if (!last.TryGetValue(kx2, out var xv2) || xk.Value > xv2) last[kx2] = xk.Value; } } catch { }          // dernières parties lues chez Xbox (consoles Xbox réelles)
+        _ = RefreshXboxLastAsync();
         // jeux RPCS3 (PS3) qui ne sont que dans la collection ou la liste RPCS3 : ils comptent aussi dans « Joués récemment »
         var haveIds = all.Select(g => g.Id).ToHashSet(); var emuPool = new List<Game>();
         try

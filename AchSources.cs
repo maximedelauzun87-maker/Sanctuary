@@ -231,6 +231,45 @@ public class AchSources
         catch (Exception ex) { log?.Invoke("Xbox (temps de jeu) : " + ex.Message); return 0; }
     }
 
+    /// <summary>Date de dernière partie de chaque jeu de ton historique Xbox (OpenXBL, même requête que les succès, gardée 10 min) : nom du jeu -> secondes Unix.</summary>
+    public async Task<Dictionary<string, double>> XboxLastPlayedAsync()
+    {
+        var res = new Dictionary<string, double>();
+        if (string.IsNullOrWhiteSpace(cfg.XblKey)) return res;
+        var list = await XblAsync("achievements");
+        var root = list?["content"] ?? list;
+        int n = 0; string sample = null;
+        foreach (var t in (root?["titles"] as JsonArray) ?? new JsonArray())
+        {
+            var name = Str(t?["name"]); if (string.IsNullOrEmpty(name)) continue; n++;
+            double ts = FindXboxLast(t, 0);
+            if (sample == null) { var js = t.ToJsonString(); sample = name + " : " + (js.Length > 300 ? js.Substring(0, 300) : js); }
+            if (ts > 0 && (!res.TryGetValue(name, out var old) || ts > old)) res[name] = ts;
+        }
+        log?.Invoke("Xbox (dernières parties) : " + n + " jeu(x) lus, " + res.Count + " avec une date. Exemple : " + sample);
+        return res;
+    }
+
+    static double FindXboxLast(JsonNode node, int depth)
+    {
+        if (node == null || depth > 4) return 0;
+        if (node is JsonObject o)
+        {
+            foreach (var kv in o)
+            {
+                var k = kv.Key.ToLowerInvariant();
+                if (k.Contains("lasttimeplayed") || k.Contains("lastplayed"))
+                {
+                    var txt = Str(kv.Value);
+                    if (txt != null && DateTimeOffset.TryParse(txt, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.AssumeUniversal, out var dt) && dt.Year > 2000) return dt.ToUnixTimeSeconds();
+                }
+                var r = FindXboxLast(kv.Value, depth + 1); if (r > 0) return r;
+            }
+        }
+        else if (node is JsonArray a) foreach (var x in a) { var r = FindXboxLast(x, depth + 1); if (r > 0) return r; }
+        return 0;
+    }
+
     /// <summary>Succès Xbox lus chez Xbox (OpenXBL, clé gratuite) : état débloqué/verrouillé, date, rareté, icône.</summary>
     async Task<List<AchItem>> XboxAsync(AchGame g)
     {

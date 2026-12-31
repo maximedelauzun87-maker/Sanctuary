@@ -40,6 +40,12 @@ public partial class MainWindow
                 string dur = yr > 0 ? yr + (yr > 1 ? " ans" : " an") + (mo > 0 ? " " + mo + " mois" : "") : mo > 0 ? mo + " mois" : span.TotalDays >= 1 ? (int)span.TotalDays + (span.TotalDays >= 2 ? " jours" : " jour") : "aujourd'hui";
                 parts.Add("Dans ma bibliothèque depuis : " + dur + "  (" + since.ToString("dd/MM/yyyy") + ")");
             }
+            try
+            {
+                if (cfg.LastPlayed != null && cfg.LastPlayed.TryGetValue(key, out var lp0) && lp0 > 1e9)
+                    parts.Add("Dernière partie : " + DateTimeOffset.FromUnixTimeSeconds((long)Math.Min(lp0, Fr.Now)).LocalDateTime.ToString("dd/MM/yyyy"));
+            }
+            catch { }
             var src = new List<string>();
             int sm = SteamMinutes(g); if (sm > 0) src.Add("Steam " + PlayFmt(sm));
             double gg = GogMinutes(g); if (gg > 0) src.Add("GOG " + PlayFmt(gg));
@@ -55,6 +61,17 @@ public partial class MainWindow
             return (total >= 1 ? PlayFmt(total) : "—", string.Join("\n", parts));
         }
         catch { return ("—", ""); }
+    }
+
+    /// <summary>Note à la main la date de dernière partie d'un jeu (consoles dont aucune source ne donne la date) : « Joués récemment » et « Reprendre » en tiennent compte.</summary>
+    internal void MarkPlayedAt(Game g, int daysAgo)
+    {
+        try
+        {
+            cfg.LastPlayed ??= new(); cfg.LastPlayed[g.Id.ToString()] = Fr.Now - daysAgo * 86400.0; cfg.Save();
+            if (page == "home") OpenHomePage();
+        }
+        catch { }
     }
 
     Dictionary<string, HashSet<string>> aliasMap = new(); int aliasSig = -1;

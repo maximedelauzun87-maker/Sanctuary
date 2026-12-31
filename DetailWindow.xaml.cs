@@ -103,6 +103,16 @@ public partial class DetailWindow : Window
         var ptBox = new StackPanel { Margin = new Thickness(0, 0, 0, 12) };
         ptBox.Children.Add(new TextBlock { Text = "⏱  TEMPS DE JEU", FontSize = 11, FontWeight = FontWeights.Bold, Foreground = (Brush)FindResource("MutedBrush") });
         ptBox.Children.Add(ptBig); ptBox.Children.Add(ptSub);
+        var lpRow = new WrapPanel { Margin = new Thickness(0, 6, 0, 0) };
+        lpRow.Children.Add(new TextBlock { Text = "J'y ai joué :  ", FontSize = 12, Foreground = (Brush)FindResource("MutedBrush") });
+        foreach (var (lpText, lpDays) in new[] { ("aujourd'hui", 0), ("hier", 1), ("il y a une semaine", 7) })
+        {
+            var lpDaysCopy = lpDays;
+            var lpLink = new TextBlock { Text = lpText, FontSize = 12, Cursor = Cursors.Hand, Foreground = (Brush)FindResource("AccentBrush"), Margin = new Thickness(0, 0, 12, 0), ToolTip = "Note la date de dernière partie (Accueil : Joués récemment)" };
+            lpLink.MouseLeftButtonUp += (_, _) => { main.MarkPlayedAt(game, lpDaysCopy); RefreshPlay(); };
+            lpRow.Children.Add(lpLink);
+        }
+        ptBox.Children.Add(lpRow);
         void RefreshPlay() { var pi = main.PlayTimeInfo(game); ptBig.Text = pi.Total; ptSub.Text = pi.Detail; ptSub.Visibility = string.IsNullOrEmpty(pi.Detail) ? Visibility.Collapsed : Visibility.Visible; }
         RefreshPlay();
         var playTimer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(20) };
