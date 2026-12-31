@@ -44,6 +44,21 @@ public static class DlCompareClient
                 bestScore = score; best = new Found(price, "https://www.dlcompare.fr" + href, cut, old);
             }
         }
-        return bestScore >= 50 ? best : null;     // pas de correspondance sûre : on n'affiche pas un autre jeu
+        if (bestScore < 50) return null;          // pas de correspondance sûre : on n'affiche pas un autre jeu
+        // page du jeu : chaque offre montre « ancien prix barré puis prix » (ex. 1.15€ 0.87€) ; on cherche l'offre au prix retenu pour en tirer la remise
+        try
+        {
+            var page = await http.GetStringAsync(best.Url);
+            var txt = System.Net.WebUtility.HtmlDecode(Regex.Replace(Regex.Replace(page, "<(script|style)[^>]*>.*?</\\1>", " ", RegexOptions.Singleline | RegexOptions.IgnoreCase), "<[^>]+>", " "));
+            foreach (Match pm2 in Regex.Matches(txt, @"(\d+(?:[.,]\d{1,2})?)\s*€\s+(\d+(?:[.,]\d{1,2})?)\s*€"))
+            {
+                if (!double.TryParse(pm2.Groups[1].Value.Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out var o1) ||
+                    !double.TryParse(pm2.Groups[2].Value.Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out var p1)) continue;
+                if (Math.Abs(p1 - best.Price) < 0.006 && o1 > p1)
+                    return new Found(best.Price, best.Url, (int)Math.Round((1 - p1 / o1) * 100), o1);
+            }
+        }
+        catch { }
+        return best;
     }
 }
