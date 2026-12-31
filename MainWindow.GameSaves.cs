@@ -64,7 +64,8 @@ public partial class MainWindow
             if (dest.Length == 0) { msg = "Choisis d'abord le dossier de sauvegarde (aucun dossier OneDrive trouvé sur ce PC)."; return msg; }
             Directory.CreateDirectory(dest);
             int shots = BackupScreenshots(dest);
-            string shotMsg = shots > 0 ? " · " + shots + " capture(s) d'écran copiée(s)" : "";
+            string emuMsg = ""; try { var em = RunEmuBackup(false); if (em != null && em.StartsWith("💾")) emuMsg = " · sauvegardes des émulateurs et de Recompilation copiées"; } catch { }
+            string shotMsg = (shots > 0 ? " · " + shots + " capture(s) d'écran copiée(s)" : "") + emuMsg;
             var exe = FindLudusavi();
             if (exe.Length == 0) { msg = "Captures d'écran sauvegardées" + (shots > 0 ? " (" + shots + " nouvelle(s))" : " (rien de nouveau)") + ". Ludusavi est introuvable : installe-le (bouton « Installer Ludusavi ») ou choisis son ludusavi.exe pour sauvegarder aussi les jeux."; return msg; }
             var psi = new ProcessStartInfo(exe) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true };
@@ -152,7 +153,7 @@ public partial class MainWindow
     {
         try
         {
-            if (File.Exists(GameBackOffFile) || GameBackDir.Length == 0 || FindLudusavi().Length == 0) return;
+            if (File.Exists(GameBackOffFile) || GameBackDir.Length == 0) return;
             _ = Task.Run(async () =>
             {
                 await Task.Delay(120000);          // laisse d'abord Sanctuary finir de démarrer

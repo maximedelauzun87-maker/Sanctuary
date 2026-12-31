@@ -58,7 +58,7 @@ public partial class MainWindow
     // ------------------------------------------------------------ sauvegarde des sauvegardes d'émulateurs
     static string EmuBackDirFile => Path.Combine(Paths.Data, "sauvegarde_emus_dossier.txt");
     static string EmuBackOffFile => Path.Combine(Paths.Data, "sauvegarde_emus_off.txt");
-    static string EmuBackDir { get { try { return File.Exists(EmuBackDirFile) ? File.ReadAllText(EmuBackDirFile).Trim() : ""; } catch { return ""; } } }
+    static string EmuBackDir { get { try { var d = File.Exists(EmuBackDirFile) ? File.ReadAllText(EmuBackDirFile).Trim() : ""; return d.Length > 0 ? d : GameBackDir; } catch { return ""; } } }
     bool emuBackWasRunning, emuBackBusy; DateTime emuBackLast = DateTime.MinValue;
     StackPanel emuSaveCard;
 
@@ -86,6 +86,17 @@ public partial class MainWindow
         Add("PCSX2 (cartes)", Path.Combine(docs, "PCSX2", "memcards")); Add("PCSX2 (états)", Path.Combine(docs, "PCSX2", "sstates"));
         Add("Dolphin", Path.Combine(app, "Dolphin Emulator", "GC")); Add("Dolphin (Wii)", Path.Combine(app, "Dolphin Emulator", "Wii"));
         Add("PPSSPP", Path.Combine(docs, "PPSSPP", "PSP", "SAVEDATA"));
+        // jeux recompilés : dossier de sauvegarde de chaque jeu (Save, Saves…) + Zelda64Recomp (AppData local)
+        try
+        {
+            string loc = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+            Add("Recompilation - Zelda64Recomp", Path.Combine(loc, "Zelda64Recompiled", "saves"));
+            foreach (var root in RecompRoots())
+                foreach (var gd in Directory.GetDirectories(root))
+                    foreach (var sub in new[] { "Save", "Saves", "save", "saves", "SaveData", "savedata" })
+                        Add("Recompilation - " + Path.GetFileName(gd), Path.Combine(gd, sub));
+        }
+        catch { }
         return res;
     }
 
@@ -155,9 +166,9 @@ public partial class MainWindow
             box.Children.Add(new TextBlock { Text = "Sauvegardes des émulateurs", FontSize = 14, FontWeight = FontWeights.SemiBold, Foreground = Res("TextBrush"), Margin = new Thickness(0, 0, 0, 4) });
             var hint = new TextBlock { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 8) }; try { hint.Style = (Style)FindResource("Hint"); } catch { }
             var src = EmuSaveSources();
-            hint.Text = "Copie les sauvegardes de RPCS3, Cemu, RetroArch, DuckStation, PCSX2, Dolphin et PPSSPP dans un dossier (un sous-dossier par jour, les 7 derniers sont gardés), à la fermeture de l'émulateur. Trouvé sur ce PC : " + (src.Count == 0 ? "rien pour l'instant" : string.Join(", ", src.Select(s => s.Name).Distinct())) + ".";
+            hint.Text = "Copie les sauvegardes de RPCS3, Cemu, RetroArch, DuckStation, PCSX2, Dolphin, PPSSPP et des jeux de Recompilation dans un dossier (par défaut OneDrive, à côté des sauvegardes des jeux PC) (un sous-dossier par jour, les 7 derniers sont gardés), à la fermeture de l'émulateur. Trouvé sur ce PC : " + (src.Count == 0 ? "rien pour l'instant" : string.Join(", ", src.Select(s => s.Name).Distinct())) + ".";
             box.Children.Add(hint);
-            var dirTxt = new TextBlock { Foreground = Res("MutedBrush"), FontSize = 12, Margin = new Thickness(0, 0, 0, 6), TextWrapping = TextWrapping.Wrap, Text = string.IsNullOrEmpty(EmuBackDir) ? "Dossier : pas encore choisi" : "Dossier : " + EmuBackDir };
+            var dirTxt = new TextBlock { Foreground = Res("MutedBrush"), FontSize = 12, Margin = new Thickness(0, 0, 0, 6), TextWrapping = TextWrapping.Wrap, Text = string.IsNullOrEmpty(EmuBackDir) ? "Dossier : pas encore choisi (aucun OneDrive trouvé)" : "Dossier : " + EmuBackDir };
             box.Children.Add(dirTxt);
             var auto = new CheckBox { Content = "Sauvegarder automatiquement quand je ferme un émulateur", IsChecked = !File.Exists(EmuBackOffFile), Margin = new Thickness(0, 0, 0, 8) };
             auto.Click += (_, _) => { try { if (auto.IsChecked == true) File.Delete(EmuBackOffFile); else File.WriteAllText(EmuBackOffFile, "1"); } catch { } };
