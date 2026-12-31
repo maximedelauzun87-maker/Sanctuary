@@ -1390,6 +1390,7 @@ public partial class MainWindow : Window
         {
             libHouseSig = houseSig; libHouseAt = DateTime.Now;
             try { EnsureQuestList(); } catch { }
+            try { WishlistOwnedSweep(); } catch { }          // jeu de la liste de souhaits devenu possédé : « Pas joué »
             try { DedupXboxConsole(); } catch { }
             try { TagGamePassConsole(); } catch { }
             try { EnsureXboxPinned(); SyncXboxColToLib(); } catch { }          // les jeux de la collection « Xbox PC » sont toujours dans la bibliothèque
