@@ -79,8 +79,18 @@ public partial class MainWindow
 
     void AchHide_Click(object sender, RoutedEventArgs e) => ApplyAchView();
 
-    internal static string NormName(string s) =>
-        Regex.Replace((s ?? "").ToLowerInvariant().Replace("™", "").Replace("®", ""), @"[^\p{L}\p{N}]+", "");
+    static readonly System.Collections.Concurrent.ConcurrentDictionary<string, string> normCache = new();
+    static readonly Regex normRx = new(@"[^\p{L}\p{N}]+", RegexOptions.Compiled);
+
+    /// <summary>Nom réduit à ses lettres et chiffres (pour comparer deux titres). Résultat gardé en mémoire : cette fonction est appelée des dizaines de milliers de fois à chaque affichage de la bibliothèque.</summary>
+    internal static string NormName(string s)
+    {
+        if (string.IsNullOrEmpty(s)) return "";
+        if (normCache.TryGetValue(s, out var hit)) return hit;
+        var r = normRx.Replace(s.ToLowerInvariant().Replace("™", "").Replace("®", ""), "");
+        if (normCache.Count > 60000) normCache.Clear();
+        normCache[s] = r; return r;
+    }
 
     /// <summary>Bandeau de statistiques façon gaming au-dessus de la liste (selon les filtres affichés).</summary>
     static string AchFamily(string d)

@@ -1377,13 +1377,25 @@ public partial class MainWindow : Window
         return i < 0 ? 99 : i;
     }
 
+    int libHouseSig = -1; DateTime libHouseAt = DateTime.MinValue;
+
     void RefreshLibrary()
     {
         if (!ready) return;
-        try { EnsureQuestList(); } catch { }
-        try { DedupXboxConsole(); } catch { }
-        try { TagGamePassConsole(); } catch { }
-        try { EnsureXboxPinned(); SyncXboxColToLib(); } catch { }          // les jeux de la collection « Xbox PC » sont toujours dans la bibliothèque
+        var swLib = System.Diagnostics.Stopwatch.StartNew(); var marks = new List<string>();
+        void Mark(string what) { marks.Add(what + " " + swLib.ElapsedMilliseconds); }
+        // remises en ordre (doublons Xbox, Game Pass, Quest…) : seulement quand le contenu a changé ou au plus toutes les 2 minutes, pas à chaque affichage
+        int houseSig; lock (lib.Lock) houseSig = lib.Games.Count * 31 + colStore.Collections.Sum(c => c.Games.Count);
+        if (houseSig != libHouseSig || (DateTime.Now - libHouseAt).TotalSeconds > 120)
+        {
+            libHouseSig = houseSig; libHouseAt = DateTime.Now;
+            try { EnsureQuestList(); } catch { }
+            try { DedupXboxConsole(); } catch { }
+            try { TagGamePassConsole(); } catch { }
+            try { EnsureXboxPinned(); SyncXboxColToLib(); } catch { }          // les jeux de la collection « Xbox PC » sont toujours dans la bibliothèque
+            lock (lib.Lock) libHouseSig = lib.Games.Count * 31 + colStore.Collections.Sum(c => c.Games.Count);
+        }
+        Mark("remises en ordre");
         List<Game> all, hiddenAll;
         lock (lib.Lock) { hiddenAll = lib.Games.Values.Where(g => g.Hidden).ToList(); all = lib.Games.Values.Where(g => !g.Hidden).ToList(); }
         if (libFilter == "hidden") all = hiddenAll;
@@ -1420,12 +1432,16 @@ public partial class MainWindow : Window
         }
         var detected = EmuDetectedGames();          // émulation = uniquement les jeux détectés (RPCS3 + ROM PS1 / PS2 / PSP / SNES / Wii)
         foreach (var dg in detected) inEmu.Add(dg.Id);
-        bool IsPcG(Game g) => !inRec.Contains(g.Id) && (inPc.Contains(g.Id) || (!inCon.Contains(g.Id) && !inEmu.Contains(g.Id) && !emuColl.Contains(g.Id) && IsPc(g)));
-        bool IsConG(Game g) => !inRec.Contains(g.Id) && (inCon.Contains(g.Id) || (!inPc.Contains(g.Id) && !inEmu.Contains(g.Id) && !emuColl.Contains(g.Id) && !IsPc(g)));
+        bool IsPcG0(Game g) => !inRec.Contains(g.Id) && (inPc.Contains(g.Id) || (!inCon.Contains(g.Id) && !inEmu.Contains(g.Id) && !emuColl.Contains(g.Id) && IsPc(g)));
+        bool IsConG0(Game g) => !inRec.Contains(g.Id) && (inCon.Contains(g.Id) || (!inPc.Contains(g.Id) && !inEmu.Contains(g.Id) && !emuColl.Contains(g.Id) && !IsPc(g)));
         var emuPlat = new Dictionary<string, HashSet<string>>();
         foreach (var x in detected) { var k0 = NormName(x.Name); if (!emuPlat.TryGetValue(k0, out var hs)) emuPlat[k0] = hs = new HashSet<string>(); foreach (var p0 in x.Platforms ?? new List<string>()) hs.Add(p0); }
         // même nom ET même plateforme (sinon « Shadow of the Colossus » PS4 / PS2 / PS3 se mélangeaient et la jaquette apparaissait en double)
-        bool IsEmuG(Game g) => inEmu.Contains(g.Id) || (!IsPc(g) && emuPlat.TryGetValue(NormName(g.Name), out var ps0) && (ps0.Count == 0 || (g.Platforms ?? new List<string>()).Count == 0 || (g.Platforms ?? new List<string>()).Any(ps0.Contains)));
+        bool IsEmuG0(Game g) => inEmu.Contains(g.Id) || (!IsPc(g) && emuPlat.TryGetValue(NormName(g.Name), out var ps0) && (ps0.Count == 0 || (g.Platforms ?? new List<string>()).Count == 0 || (g.Platforms ?? new List<string>()).Any(ps0.Contains)));
+        var cPc = new Dictionary<int, bool>(); var cCon = new Dictionary<int, bool>(); var cEmu = new Dictionary<int, bool>();          // classement de chaque jeu calculé une seule fois par affichage
+        bool IsPcG(Game g) { if (!cPc.TryGetValue(g.Id, out var v)) cPc[g.Id] = v = IsPcG0(g); return v; }
+        bool IsConG(Game g) { if (!cCon.TryGetValue(g.Id, out var v)) cCon[g.Id] = v = IsConG0(g); return v; }
+        bool IsEmuG(Game g) { if (!cEmu.TryGetValue(g.Id, out var v)) cEmu[g.Id] = v = IsEmuG0(g); return v; }
         // jeux d'émulation qui ne sont que dans la collection (ou la liste RPCS3), pas dans la bibliothèque : on les affiche quand même
         var emuExtra = new List<Game>();
         if (libFilter != "hidden" && libFilter != "toplay")
@@ -1440,6 +1456,7 @@ public partial class MainWindow : Window
             foreach (var sc in colStore.Collections.Where(k => FamilyOf(k.Name) == "Abonnement"))
                 foreach (var sg in sc.Games) if (haveSub.Add(sg.Id)) { ApplyLibStatus(sg); subExtra.Add(sg); }
         }
+        Mark("classement");
         var counted = libFilter == "toplay" ? all : all.Where(g => g.Status != "toplay").ToList();
         var emuFilt = CurrentFilter();          // le nombre affiché suit exactement la liste affichée (mêmes filtres)
         var pcN = counted.Count(IsPcG);
@@ -1509,7 +1526,9 @@ public partial class MainWindow : Window
             foreach (var ch in famChips.Values.SelectMany(x => x).ToList()) { if (ch.Parent is Panel pp) pp.Children.Remove(ch); wp.Children.Add(ch); }
             LibGroupCols.Children.Add(wp);
         }
+        Mark("pastilles");
         BuildFamUI();
+        Mark("familles");
         var filter = CurrentFilter();
         IEnumerable<Game> games = libFilter == "ps3" ? Ps3Games() : all.Where(filter.Matches);
         if (libFilter == "ps3") { }   // les jeux PS3 (RPCS3) s'affichent toujours
@@ -1555,6 +1574,7 @@ public partial class MainWindow : Window
             games = ranked;
         }
         var list = games.ToList();
+        Mark("filtre et tri (" + list.Count + " jeux)");
         if (filter.RankBy > 0) sort = filter.RankBy == 1 ? 2 : 3;      // numéros #1, #2… affichés
 
         // numéro de classement affiché sur la jaquette pour les deux classements
@@ -1576,6 +1596,8 @@ public partial class MainWindow : Window
             ? "Votre bibliothèque est vide.\nAjoutez des jeux depuis « Découvrir »\nou importez-les depuis tes launchers."
             : "Aucun jeu ne correspond.";
         BibEmpty.Visibility = list.Count == 0 && bibGames.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        Mark("cartes");
+        if (swLib.ElapsedMilliseconds >= 400) LogAdd("Bibliothèque : " + swLib.ElapsedMilliseconds + " ms (temps cumulé après chaque étape : " + string.Join(", ", marks) + ")");
     }
 
     // ------------------------------------------------------------------ modifications d'un jeu
