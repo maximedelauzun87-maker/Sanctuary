@@ -31,14 +31,17 @@ public partial class MainWindow
         PageHome.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
 
         var ck = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 60, 0, 0) };
-        homeClock.FontSize = 120; homeClock.FontWeight = FontWeights.Light; homeClock.HorizontalAlignment = HorizontalAlignment.Center; homeClock.Foreground = Brushes.White;
-        homeClock.Effect = new DropShadowEffect { BlurRadius = 24, ShadowDepth = 0, Opacity = 0.35 };
-        homeDate.FontSize = 18; homeDate.Foreground = Brushes.White; homeDate.HorizontalAlignment = HorizontalAlignment.Center; homeDate.Margin = new Thickness(0, -6, 0, 0);
+        // style « gaming » : police technique (Bahnschrift), heure en dégradé blanc → violet avec halo néon, date en capitales
+        var gameFont = new FontFamily("Bahnschrift, Segoe UI");
+        homeClock.FontFamily = gameFont; homeClock.FontSize = 124; homeClock.FontWeight = FontWeights.SemiBold; homeClock.HorizontalAlignment = HorizontalAlignment.Center;
+        homeClock.Foreground = new LinearGradientBrush(new GradientStopCollection { new(Color.FromRgb(90, 225, 255), 0), new(Color.FromRgb(170, 140, 255), 0.5), new(Color.FromRgb(255, 120, 200), 1) }, 0);          // néon : cyan → violet → rose
+        homeClock.Effect = new DropShadowEffect { Color = Color.FromRgb(110, 150, 255), BlurRadius = 34, ShadowDepth = 0, Opacity = 0.7 };
+        homeDate.FontFamily = gameFont; homeDate.FontSize = 17; homeDate.FontWeight = FontWeights.SemiBold; homeDate.Foreground = new SolidColorBrush(Color.FromRgb(150, 230, 255)); homeDate.HorizontalAlignment = HorizontalAlignment.Center; homeDate.Margin = new Thickness(0, -8, 0, 0);
         ck.Children.Add(homeClock); ck.Children.Add(homeDate);
-        homeResumeTxt.FontSize = 16; homeResumeTxt.FontWeight = FontWeights.SemiBold; homeResumeTxt.Foreground = Brushes.White; homeResumeTxt.TextTrimming = TextTrimming.CharacterEllipsis; homeResumeTxt.MaxWidth = 520;
+        homeResumeTxt.FontFamily = gameFont; homeResumeTxt.FontSize = 17; homeResumeTxt.FontWeight = FontWeights.SemiBold; homeResumeTxt.Foreground = Brushes.White; homeResumeTxt.TextTrimming = TextTrimming.CharacterEllipsis; homeResumeTxt.MaxWidth = 520;
         homeResume = new Border { Visibility = Visibility.Collapsed, CornerRadius = new CornerRadius(24), Padding = new Thickness(26, 10, 26, 11), Margin = new Thickness(0, 24, 0, 0), HorizontalAlignment = HorizontalAlignment.Center, Cursor = Cursors.Hand,
-            Background = new LinearGradientBrush(Color.FromRgb(124, 92, 255), Color.FromRgb(86, 60, 200), 0), BorderBrush = new SolidColorBrush(Color.FromArgb(0x66, 255, 255, 255)), BorderThickness = new Thickness(1),
-            Effect = new DropShadowEffect { Color = Color.FromRgb(124, 92, 255), BlurRadius = 22, ShadowDepth = 0, Opacity = 0.5 }, Child = homeResumeTxt };
+            Background = new LinearGradientBrush(Color.FromRgb(36, 150, 220), Color.FromRgb(124, 92, 255), 0), BorderBrush = new SolidColorBrush(Color.FromRgb(120, 225, 255)), BorderThickness = new Thickness(1.5),
+            Effect = new DropShadowEffect { Color = Color.FromRgb(70, 170, 255), BlurRadius = 30, ShadowDepth = 0, Opacity = 0.8 }, Child = homeResumeTxt };
         homeResume.MouseLeftButtonUp += (_, _) => { var g = homeResumeGame; if (g == null) return; try { if (!LaunchGame(g)) OpenDetail(g); } catch { OpenDetail(g); } };
         ck.Children.Add(homeResume);
         // deux onglets côte à côte : « Joués récemment » et « Ajouts récents » (une seule rangée de jaquettes, défilement horizontal)
@@ -47,7 +50,7 @@ public partial class MainWindow
         void PaintTabs()
         {
             for (int ti = 0; ti < tabBorders.Count; ti++)
-                tabBorders[ti].Background = ti == homeTab ? new SolidColorBrush(Color.FromArgb(0xE0, 124, 92, 255)) : new SolidColorBrush(Color.FromArgb(0x55, 0, 0, 0));
+                { tabBorders[ti].Background = ti == homeTab ? new LinearGradientBrush(Color.FromRgb(36, 150, 220), Color.FromRgb(124, 92, 255), 0) : new SolidColorBrush(Color.FromArgb(0x55, 0, 0, 0)); tabBorders[ti].Effect = ti == homeTab ? new DropShadowEffect { Color = Color.FromRgb(70, 170, 255), BlurRadius = 16, ShadowDepth = 0, Opacity = 0.7 } : null; }
             if (homePlayedSec != null) homePlayedSec.Visibility = homeTab == 0 ? Visibility.Visible : Visibility.Collapsed;
             if (homeRecentSec != null) homeRecentSec.Visibility = homeTab == 1 ? Visibility.Visible : Visibility.Collapsed;
         }
@@ -56,7 +59,7 @@ public partial class MainWindow
             var tabNo = tabIdx;
             var tb = new Border { CornerRadius = new CornerRadius(16), Padding = new Thickness(18, 7, 18, 8), Margin = new Thickness(6, 0, 6, 0), Cursor = Cursors.Hand,
                 BorderBrush = new SolidColorBrush(Color.FromArgb(0x55, 255, 255, 255)), BorderThickness = new Thickness(1),
-                Child = new TextBlock { Text = tabLabel, FontSize = 13, FontWeight = FontWeights.SemiBold, Foreground = Brushes.White } };
+                Child = new TextBlock { Text = tabLabel.ToUpperInvariant(), FontFamily = gameFont, FontSize = 13, FontWeight = FontWeights.SemiBold, Foreground = Brushes.White } };
             tb.MouseLeftButtonUp += (_, _) => { homeTab = tabNo; PaintTabs(); };
             tabBorders.Add(tb); tabsRow.Children.Add(tb);
         }
@@ -101,7 +104,7 @@ public partial class MainWindow
     void UpdateHomeClock()
     {
         homeClock.Text = DateTime.Now.ToString("HH:mm");
-        homeDate.Text = DateTime.Now.ToString("dddd d MMMM yyyy", new System.Globalization.CultureInfo("fr-FR"));
+        homeDate.Text = DateTime.Now.ToString("dddd d MMMM yyyy", new System.Globalization.CultureInfo("fr-FR")).ToUpperInvariant();
     }
 
 
