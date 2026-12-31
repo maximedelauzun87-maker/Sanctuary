@@ -106,9 +106,17 @@ public partial class MainWindow
 
 
     bool homeExoWarned;
+    System.Windows.Threading.DispatcherTimer priceTimer;
     internal void OpenHomePage()
     {
         _ = CheckPriceAlertsAsync();
+        if (priceTimer == null)
+        {
+            // Sanctuary reste ouvert (zone de notification) : on revérifie les prix bas de la liste de souhaits toutes les 3 h (la vérification elle-même n'a lieu que toutes les 12 h)
+            priceTimer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromHours(3) };
+            priceTimer.Tick += (s1, e1) => { var t = CheckPriceAlertsAsync(); };
+            priceTimer.Start();
+        }
         UpdateHomeClock();
         ApplyHomeWallpaper(true);
         List<Game> all; lock (lib.Lock) all = lib.Games.Values.Where(g => g.Status != "toplay" && !g.Hidden).ToList();

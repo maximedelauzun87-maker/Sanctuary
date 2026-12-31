@@ -1700,10 +1700,11 @@ public partial class DetailWindow : Window
         var q = Uri.EscapeDataString(game.Name);
         bool wish = game.Status == "toplay";
         // comparateurs de prix (jeu numérique)
-        var t1 = StoreChip("DLCompare", "https://www.dlcompare.fr/search?q=" + q, "💰", out var dlTxt, () => dlUrl);
-        dlText = dlTxt; dlUrl = "https://www.dlcompare.fr/search?q=" + q;
-        CmpPanel.Children.Add(t1);
-        CmpPanel.Children.Add(StoreChip("AllKeyShop", "https://www.allkeyshop.com/blog/catalogue/search-" + Uri.EscapeDataString(game.Name).Replace("%20", "+") + "/", "🔑", out _));
+        foreach (var (cn, ch) in new[] { ("GG.deals", "gg.deals") })
+        {
+            var chHost = ch;
+            CmpPanel.Children.Add(StoreChip(cn, "https://www.google.com/search?q=" + Uri.EscapeDataString(game.Name + " prix site:" + chHost), "🔑", out _));
+        }
         CmpHdr.Visibility = Visibility.Visible;
         // occasion : Vinted et Leboncoin (pas d'API publique : la recherche s'ouvre dans le navigateur)
         var consoleLbl = ConsoleLabel();
@@ -1714,14 +1715,13 @@ public partial class DetailWindow : Window
         if (!HideStores()) { StoresCard.Visibility = Visibility.Visible; StoresBox.Visibility = Visibility.Visible; }
         if (!wish) return;
         PriceBox.Visibility = Visibility.Visible;
-        _ = LoadDlPriceAsync();
         if (game.Status == "toplay") { _ = LoadBestPriceAsync(); _ = LoadItadAsync(); }      // offres en ligne (API) seulement pour ma liste de souhaits
     }
 
     // ------------------------------------------------------------------ meilleur prix, tous comparateurs réunis
     StackPanel bestBox;
 
-    /// <summary>Réunit les prix lus par IsThereAnyDeal, GG.deals (officiel et clés) et DLCompare, du moins cher au plus cher. AllKeyShop, Instant Gaming, G2A, Eneba et Kinguin n'ont pas d'API : liens de recherche seulement.</summary>
+    /// <summary>Réunit les prix lus par IsThereAnyDeal, GG.deals (officiel et clés), du moins cher au plus cher.</summary>
     async Task LoadBestPriceAsync()
     {
         try
@@ -1748,15 +1748,10 @@ public partial class DetailWindow : Window
                 if (!map.TryGetValue(game.SteamApp, out var p)) return;
                 var gu = string.IsNullOrEmpty(p.Url) ? "https://gg.deals/steam/app/" + game.SteamApp + "/" : p.Url;
                 if (p.Retail is double r1 && r1 > 0) lock (found) found.Add(("GG.deals · boutiques officielles", r1, GgDealsClient.Money(r1, p.Currency), gu));
-                if (p.Keyshops is double k1 && k1 > 0) lock (found) found.Add(("GG.deals · boutiques de clés (G2A, Eneba, Kinguin, Instant Gaming…)", k1, GgDealsClient.Money(k1, p.Currency), gu));
-            }
-            async Task DlPart()
-            {
-                var r = await DlCompareClient.FindAsync(game.Name);
-                if (r != null && r.Price > 0) lock (found) found.Add(("DLCompare (dès)", (double)r.Price, ((double)r.Price).ToString("0.00", System.Globalization.CultureInfo.GetCultureInfo("fr-FR")) + " €", r.Url));
+                if (p.Keyshops is double k1 && k1 > 0) lock (found) found.Add(("GG.deals · boutiques de clés", k1, GgDealsClient.Money(k1, p.Currency), gu));
             }
             async Task Safe(Func<Task> f, string n) { try { await f(); } catch (Exception ex) { main.LogAdd("Prix " + n + " (" + game.Name + ") : " + ex.Message); } }
-            await Task.WhenAll(Safe(ItadPart, "IsThereAnyDeal"), Safe(GgPart, "GG.deals"), Safe(DlPart, "DLCompare"));
+            await Task.WhenAll(Safe(ItadPart, "IsThereAnyDeal"), Safe(GgPart, "GG.deals"));
             if (!IsLoaded) return;
             bestBox.Children.Remove(status);
             if (found.Count == 0) bestBox.Children.Add(new TextBlock { Text = "Aucun prix trouvé" + (string.IsNullOrWhiteSpace(cfg.ItadKey) && string.IsNullOrWhiteSpace(cfg.GgKey) ? " : ajoute tes clés IsThereAnyDeal et GG.deals dans Paramètres pour comparer toutes les boutiques." : "."), Foreground = muted, FontSize = 12, TextWrapping = TextWrapping.Wrap });
@@ -1770,16 +1765,6 @@ public partial class DetailWindow : Window
                 var u = f.Url; line.MouseLeftButtonUp += (s1, e1) => { if (!string.IsNullOrEmpty(u)) MainWindow.OpenUrl(u); };
                 bestBox.Children.Add(line);
             }
-            var q = Uri.EscapeDataString(game.Name);
-            var links = new WrapPanel { Margin = new Thickness(0, 6, 0, 0) };
-            links.Children.Add(new TextBlock { Text = "Voir aussi :  ", Foreground = muted, FontSize = 12 });
-            foreach (var (n, u0) in new[] { ("AllKeyShop", "https://www.allkeyshop.com/blog/catalogue/search-" + q.Replace("%20", "+") + "/"), ("Instant Gaming", "https://www.google.com/search?q=" + Uri.EscapeDataString(game.Name + " prix site:instant-gaming.com")), ("G2A", "https://www.google.com/search?q=" + Uri.EscapeDataString(game.Name + " prix site:g2a.com")), ("Eneba", "https://www.google.com/search?q=" + Uri.EscapeDataString(game.Name + " prix site:eneba.com")), ("Kinguin", "https://www.google.com/search?q=" + Uri.EscapeDataString(game.Name + " prix site:kinguin.net")) })
-            {
-                var lk = new TextBlock { Text = n, Foreground = (Brush)FindResource("AccentBrush"), FontSize = 12, Cursor = Cursors.Hand, Margin = new Thickness(0, 0, 12, 0) };
-                var u1 = u0; lk.MouseLeftButtonUp += (s1, e1) => MainWindow.OpenUrl(u1);
-                links.Children.Add(lk);
-            }
-            bestBox.Children.Add(links);
         }
         catch (Exception ex) { main.LogAdd("Prix (tous comparateurs) : " + ex.Message); }
     }
@@ -1795,18 +1780,8 @@ public partial class DetailWindow : Window
             var text = (Brush)FindResource("TextBrush"); var muted = (Brush)FindResource("MutedBrush");
             if (itadBox == null) { itadBox = new StackPanel { Margin = new Thickness(0, 10, 0, 0) }; PriceBox.Children.Add(itadBox); }
             itadBox.Children.Clear();
-            itadBox.Children.Add(new TextBlock { Text = "Meilleures offres (IsThereAnyDeal)", FontWeight = FontWeights.SemiBold, Foreground = text, Margin = new Thickness(0, 0, 0, 6) });
-            // comparateurs : recherche du jeu sur AllKeyShop, DLCompare et GG.deals (ouverte dans le navigateur, rien n'est lu en arrière-plan)
-            var cmpRow = new WrapPanel { Margin = new Thickness(0, 0, 0, 6) };
-            cmpRow.Children.Add(new TextBlock { Text = "Comparer :  ", Foreground = muted, FontSize = 12 });
-            foreach (var (siteName, siteHost) in new[] { ("AllKeyShop", "allkeyshop.com"), ("DLCompare", "dlcompare.fr"), ("GG.deals", "gg.deals"), ("Instant Gaming", "instant-gaming.com"), ("G2A", "g2a.com"), ("Eneba", "eneba.com"), ("Kinguin", "kinguin.net") })
-            {
-                var host = siteHost;
-                var cmpLink = new TextBlock { Text = siteName, Foreground = (Brush)FindResource("AccentBrush"), FontSize = 12, Cursor = Cursors.Hand, Margin = new Thickness(0, 0, 12, 0), ToolTip = "Chercher « " + game.Name + " » sur " + siteName };
-                cmpLink.MouseLeftButtonUp += (_, _) => MainWindow.OpenUrl("https://www.google.com/search?q=" + Uri.EscapeDataString(game.Name + " prix site:" + host));
-                cmpRow.Children.Add(cmpLink);
-            }
-            itadBox.Children.Add(cmpRow);
+            var itadHdr = new TextBlock { Text = "IsThereAnyDeal · plus bas historique", FontWeight = FontWeights.SemiBold, Foreground = text, Margin = new Thickness(0, 0, 0, 6) };
+            itadBox.Children.Add(itadHdr);
             if (string.IsNullOrWhiteSpace(cfg.GgKey))
             {
                 var ggRow = new WrapPanel { Margin = new Thickness(0, 0, 0, 6) };
@@ -1841,24 +1816,6 @@ public partial class DetailWindow : Window
             itadBox.Children.Remove(status);
             double low = entry?["historyLow"]?["all"]?["amount"]?.GetValue<double>() ?? 0;
             if (low > 0) itadBox.Children.Add(new TextBlock { Text = "Prix le plus bas jamais vu : " + ItadClient.Money(low, entry["historyLow"]["all"]["currency"]?.ToString()), FontSize = 12, FontWeight = FontWeights.SemiBold, Foreground = text, Margin = new Thickness(0, 0, 0, 4) });
-            var deals = (entry?["deals"] as System.Text.Json.Nodes.JsonArray ?? new()).Where(d => d?["price"]?["amount"] != null).OrderBy(d => d["price"]["amount"].GetValue<double>()).Take(6).ToList();
-            if (deals.Count == 0) { itadBox.Children.Add(new TextBlock { Text = "Aucune offre en ce moment.", Foreground = muted, FontSize = 12 }); return; }
-            foreach (var d in deals)
-            {
-                var url = d["url"]?.ToString();
-                int cut = d["cut"]?.GetValue<int>() ?? 0;
-                var line = new DockPanel { Margin = new Thickness(0, 3, 0, 0), Cursor = Cursors.Hand, ToolTip = "Ouvrir l'offre" };
-                var price = new TextBlock { Text = ItadClient.Money(d["price"]["amount"].GetValue<double>(), d["price"]["currency"]?.ToString()), FontWeight = FontWeights.Bold, Foreground = text, Width = 80, TextAlignment = TextAlignment.Right };
-                DockPanel.SetDock(price, Dock.Right); line.Children.Add(price);
-                if (cut > 0)
-                {
-                    var badge = new Border { CornerRadius = new CornerRadius(4), Padding = new Thickness(5, 0, 5, 0), Margin = new Thickness(0, 0, 8, 0), Background = new SolidColorBrush(Color.FromRgb(124, 92, 255)), Child = new TextBlock { Text = "-" + cut + " %", Foreground = Brushes.White, FontWeight = FontWeights.Bold, FontSize = 11 } };
-                    DockPanel.SetDock(badge, Dock.Right); line.Children.Add(badge);
-                }
-                line.Children.Add(new TextBlock { Text = (d["shop"]?["name"]?.ToString() ?? "?"), Foreground = text, FontSize = 13 });
-                line.MouseLeftButtonUp += (_, _) => { if (!string.IsNullOrEmpty(url)) MainWindow.OpenUrl(url); };
-                itadBox.Children.Add(line);
-            }
         }
         catch (Exception ex)
         {
@@ -1877,23 +1834,6 @@ public partial class DetailWindow : Window
         // pas de console reconnue : si le jeu n'est pas PC, on cherche quand même sans nom de console
         bool pc = (game.PlatKeys ?? new()).Any(k => { var x = PlatformIcons.KeyOf(k ?? ""); return x == "windows" || x == "steam" || x == "epic" || x == "gog" || x == "ubisoft" || x == "ea" || x == "amazon" || x == "rockstar" || x == "xboxpc" || x == "abandon"; });
         return pc ? null : "";
-    }
-
-    TextBlock dlText;
-    string dlUrl;
-
-    /// <summary>Prix « à partir de » lu sur la page de recherche DLCompare (le tableau détaillé des offres est chargé par JavaScript, donc illisible ici).</summary>
-    async Task LoadDlPriceAsync()
-    {
-        try
-        {
-            var r = await DlCompareClient.FindAsync(game.Name);
-            if (r == null || !IsLoaded) return;
-            dlText.Text = $"💰  DLCompare · dès {r.Price:0.00} €";
-            dlText.ToolTip = "Prix le plus bas affiché par DLCompare, toutes plateformes confondues (cliquez pour voir les offres détaillées).";
-            dlUrl = r.Url;
-        }
-        catch (Exception ex) { main.LogAdd($"DLCompare {game.Name} : {ex.Message}"); }
     }
 
     async Task LoadStoresAsync()

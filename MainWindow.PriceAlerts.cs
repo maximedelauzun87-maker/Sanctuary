@@ -84,14 +84,6 @@ public partial class MainWindow
             var st = new StackPanel();
             st.Children.Add(new TextBlock { Text = d.Name, FontWeight = FontWeights.SemiBold, Foreground = Res("TextBrush"), TextTrimming = TextTrimming.CharacterEllipsis });
             st.Children.Add(new TextBlock { Text = (d.Low ? "🏆 " : "") + d.Sale + (d.Normal.Length > 0 ? "  (au lieu de " + d.Normal + ")" : "") + (d.Savings > 0 ? "  ·  −" + d.Savings + " %" : "") + (d.Store.Length > 0 ? "  ·  " + d.Store : "") + (d.Low ? "  ·  plus bas jamais vu" : ""), FontSize = 12, Foreground = Res("MutedBrush") });
-            var cmp = new WrapPanel { Margin = new Thickness(0, 2, 0, 0) };
-            foreach (var (cn, cu) in new[] { ("DLCompare", "https://www.dlcompare.fr/search?q=" + Uri.EscapeDataString(d.Name)), ("AllKeyShop", "https://www.allkeyshop.com/blog/catalogue/search-" + Uri.EscapeDataString(d.Name).Replace("%20", "+") + "/") })
-            {
-                var cl = new TextBlock { Text = cn, FontSize = 11, Foreground = Res("AccentBrush"), Cursor = Cursors.Hand, Margin = new Thickness(0, 0, 10, 0), ToolTip = "Comparer « " + d.Name + " » sur " + cn };
-                var cuu = cu; cl.MouseLeftButtonUp += (s2, e2) => { e2.Handled = true; dealsPopup.IsOpen = false; OpenInBrowser(cuu); };
-                cmp.Children.Add(cl);
-            }
-            st.Children.Add(cmp);
             row.Child = st;
             row.MouseEnter += (_, _) => row.Background = new SolidColorBrush(Color.FromArgb(0x30, 255, 255, 255));
             row.MouseLeave += (_, _) => row.Background = Brushes.Transparent;
@@ -99,7 +91,7 @@ public partial class MainWindow
             list.Children.Add(row);
         }
         list.Children.Add(new TextBlock { Text = string.IsNullOrWhiteSpace(cfg.ItadKey)
-                ? "Prix en euros, converti depuis CheapShark (une vingtaine de boutiques PC). Pour comparer beaucoup plus de boutiques et voir le plus bas historique, mets ta clé IsThereAnyDeal (gratuite) sur la fiche d'un jeu de ta liste de souhaits."
+                ? "Pour voir les prix bas, saisis ta clé IsThereAnyDeal et/ou GG.deals (gratuites) dans Paramètres, section « Prix bas »."
                 : "Prix en euros · IsThereAnyDeal (toutes les boutiques)" + (string.IsNullOrWhiteSpace(cfg.GgKey) ? "" : " + GG.deals (boutiques officielles et clés)") + " · 🏆 = au plus bas jamais vu · un clic ouvre l'offre.", TextWrapping = TextWrapping.Wrap, FontSize = 11, Foreground = Res("MutedBrush"), Margin = new Thickness(0, 8, 0, 0) });
         var refresh = new TextBlock { Text = "↻ Vérifier maintenant", FontSize = 12, Cursor = Cursors.Hand, Foreground = Res("AccentBrush"), Margin = new Thickness(0, 6, 0, 0) };
         refresh.MouseLeftButtonUp += (_, _) => { dealsPopup.IsOpen = false; var chk = CheckPriceAlertsAsync(true); };
@@ -109,24 +101,9 @@ public partial class MainWindow
         dealsPopup.PlacementTarget = sender as UIElement; dealsPopup.IsOpen = true;
     }
 
-    /// <summary>Taux dollar → euro (Banque centrale européenne via Frankfurter), gardé 12 h ; 0 si indisponible.</summary>
-    static double usdEur; static DateTime usdEurAt = DateTime.MinValue;
-    static async Task<double> UsdEurAsync(HttpClient http)
-    {
-        if (usdEur > 0 && (DateTime.Now - usdEurAt).TotalHours < 12) return usdEur;
-        try
-        {
-            var js = JsonNode.Parse(await http.GetStringAsync("https://api.frankfurter.app/latest?from=USD&to=EUR"));
-            var r = js?["rates"]?["EUR"]?.GetValue<double>() ?? 0;
-            if (r > 0) { usdEur = r; usdEurAt = DateTime.Now; }
-        }
-        catch { }
-        return usdEur;
-    }
-
     static string EurText(double amount) => amount <= 0 ? "Gratuit" : amount.ToString("0.00", System.Globalization.CultureInfo.GetCultureInfo("fr-FR")) + " €";
 
-    /// <summary>Vérifie les prix des jeux de la liste de souhaits, en euros : IsThereAnyDeal (toutes les boutiques, plus bas historique) si une clé est saisie, sinon CheapShark converti. Au plus toutes les 12 h, à l'ouverture de l'accueil.</summary>
+    /// <summary>Vérifie les prix des jeux de la liste de souhaits, en euros : IsThereAnyDeal (toutes les boutiques, plus bas historique) et GG.deals si une clé est saisie. Au plus toutes les 12 h, à l'ouverture de l'accueil.</summary>
     async Task CheckPriceAlertsAsync(bool force = false)
     {
         ShowCachedDeals();
@@ -145,9 +122,8 @@ public partial class MainWindow
             if (itad)
             {
                 try { found = await CheckWithItadAsync(wish, min); }
-                catch (Exception ex) { LogAdd("Prix : IsThereAnyDeal indisponible (" + ex.Message + "), repli sur CheapShark."); itad = false; }
+                catch (Exception ex) { LogAdd("Prix : IsThereAnyDeal indisponible (" + ex.Message + "), GG.deals seulement."); itad = false; }
             }
-            if (!itad) found = await CheckWithCheapSharkAsync(wish, min);
             if (!string.IsNullOrWhiteSpace(cfg.GgKey))
             {
                 try { found = await MergeGgDealsAsync(wish, found, min); }
@@ -163,7 +139,7 @@ public partial class MainWindow
             o["notified"] = na;
             File.WriteAllText(PriceFile, o.ToJsonString());
             ShowCachedDeals();
-            LogAdd("Prix : " + wish.Count + " jeu(x) de la liste de souhaits vérifié(s) (" + (itad ? "IsThereAnyDeal" : "CheapShark") + "), " + found.Count + " prix bas, " + fresh.Count + " nouveau(x).");
+            LogAdd("Prix : " + wish.Count + " jeu(x) de la liste de souhaits vérifié(s) (" + (itad ? "IsThereAnyDeal" : "GG.deals") + "), " + found.Count + " prix bas, " + fresh.Count + " nouveau(x).");
             if (fresh.Count > 0)
             {
                 var b = fresh.OrderByDescending(f => f.Low).ThenByDescending(f => f.Savings).First();
@@ -237,41 +213,5 @@ public partial class MainWindow
             }
         }
         return res;
-    }
-
-    /// <summary>Repli sans clé : CheapShark (boutiques PC), prix convertis en euros au taux du jour. Si le taux est indisponible, les prix restent en dollars et sont marqués comme tels.</summary>
-    async Task<List<PriceDeal>> CheckWithCheapSharkAsync(List<Game> wish, int min)
-    {
-        using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(15) };
-        http.DefaultRequestHeaders.UserAgent.ParseAdd("Sanctuary/1.0");
-        double rate = await UsdEurAsync(http);
-        string Money(string usd)
-        {
-            if (!double.TryParse(usd, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var v)) return "?";
-            return rate > 0 ? EurText(v * rate) : v.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) + " $";
-        }
-        var stores = new Dictionary<string, string>();
-        try { foreach (var s in JsonNode.Parse(await http.GetStringAsync("https://www.cheapshark.com/api/1.0/stores"))?.AsArray() ?? new JsonArray()) stores[s?["storeID"]?.GetValue<string>() ?? ""] = s?["storeName"]?.GetValue<string>() ?? ""; } catch { }
-        var found = new List<PriceDeal>();
-        foreach (var g in wish)
-        {
-            try
-            {
-                var url = g.SteamApp > 0
-                    ? "https://www.cheapshark.com/api/1.0/deals?onSale=1&pageSize=1&sortBy=Price&steamAppID=" + g.SteamApp
-                    : "https://www.cheapshark.com/api/1.0/deals?onSale=1&pageSize=1&sortBy=Price&exact=1&title=" + Uri.EscapeDataString(g.Name);
-                var arr = JsonNode.Parse(await http.GetStringAsync(url))?.AsArray();
-                var d = arr != null && arr.Count > 0 ? arr[0] : null;
-                if (d == null) continue;
-                if (g.SteamApp <= 0 && NormName(d["title"]?.GetValue<string>() ?? "") != NormName(g.Name)) continue;
-                int sav = (int)Math.Round(double.Parse(d["savings"]?.GetValue<string>() ?? "0", System.Globalization.CultureInfo.InvariantCulture));
-                if (sav < min) continue;
-                stores.TryGetValue(d["storeID"]?.GetValue<string>() ?? "", out var sn);
-                found.Add(new PriceDeal(g.Name, Money(d["salePrice"]?.GetValue<string>()), Money(d["normalPrice"]?.GetValue<string>()), sav, sn ?? "", "https://www.cheapshark.com/redirect?dealID=" + (d["dealID"]?.GetValue<string>() ?? ""), false));
-            }
-            catch { }
-            await Task.Delay(250);
-        }
-        return found;
     }
 }
