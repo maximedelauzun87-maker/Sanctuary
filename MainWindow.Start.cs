@@ -191,6 +191,16 @@ public partial class MainWindow
         finally { homeRelBusy = false; }
     }
 
+    /// <summary>Pastille d'un jeu de « Ajouts récents » : « aujourd'hui », « hier » ou la date d'ajout.</summary>
+    static string AddedBadge(double added)
+    {
+        var d = DateTimeOffset.FromUnixTimeSeconds((long)Math.Min(added, Fr.Now)).LocalDateTime.Date;
+        int days = (DateTime.Today - d).Days;
+        if (days <= 0) return "aujourd'hui";
+        if (days == 1) return "hier";
+        return d.ToString(d.Year == DateTime.Today.Year ? "d MMM" : "d MMM yyyy", new System.Globalization.CultureInfo("fr-FR"));
+    }
+
     void FillHomeRow(int r, IEnumerable<(Game G, double T)> items, List<Game> list)
     {
         homeRows[r].Children.Clear();
@@ -258,10 +268,10 @@ public partial class MainWindow
                     Background = new LinearGradientBrush(Color.FromArgb(0, 0, 0, 0), Color.FromArgb(0xF0, 0, 0, 0), 90), Child = hinfo };
                 gr.Children.Add(hoverBox);
             }
-            if (r == 1 && DateTime.TryParse(g.Released, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var relDate))
+            if (r == 1 && g.Added > 1e9)
                 gr.Children.Add(new Border { HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 7, 7, 0), CornerRadius = new CornerRadius(10), Padding = new Thickness(8, 2, 8, 3),
                     Background = new SolidColorBrush(Color.FromArgb(0xDD, 0x6d, 0x4a, 0xff)), IsHitTestVisible = false,
-                    Child = new TextBlock { Text = relDate.ToString("ddd d MMM", new System.Globalization.CultureInfo("fr-FR")), FontSize = 11, FontWeight = FontWeights.Bold, Foreground = Brushes.White } });      // date de sortie
+                    Child = new TextBlock { Text = AddedBadge(g.Added), FontSize = 11, FontWeight = FontWeights.Bold, Foreground = Brushes.White } });      // date de sortie
             gr.SizeChanged += (_, e) => gr.Clip = new RectangleGeometry(new Rect(0, 0, e.NewSize.Width, e.NewSize.Height), 11, 11);   // coins arrondis qui découpent l'image
             frame.Child = gr;
             if (hoverBox != null) { var hb = hoverBox; frame.MouseEnter += (_, _) => hb.Visibility = Visibility.Visible; frame.MouseLeave += (_, _) => hb.Visibility = Visibility.Collapsed; }
