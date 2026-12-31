@@ -11,7 +11,7 @@ namespace RAWGame;
 public partial class MainWindow
 {
     readonly TextBlock homeClock = new(), homeDate = new(), homeResumeTxt = new();
-    Border homeResume; Game homeResumeGame;
+    Border homeResume; Game homeResumeGame; StackPanel homeRecentSec, homePlayedSec; int homeTab;
     readonly StackPanel homeAch = new() { Width = 400, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 24, 40, 0) };
     readonly List<ScrollViewer> homeSvs = new();
     readonly StackPanel[] homeRows = { new() { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Left }, new() { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Left } };
@@ -41,19 +41,42 @@ public partial class MainWindow
             Effect = new DropShadowEffect { Color = Color.FromRgb(124, 92, 255), BlurRadius = 22, ShadowDepth = 0, Opacity = 0.5 }, Child = homeResumeTxt };
         homeResume.MouseLeftButtonUp += (_, _) => { var g = homeResumeGame; if (g == null) return; try { if (!LaunchGame(g)) OpenDetail(g); } catch { OpenDetail(g); } };
         ck.Children.Add(homeResume);
+        // deux onglets côte à côte : « Joués récemment » et « Ajouts récents » (une seule rangée de jaquettes, défilement horizontal)
+        var tabsRow = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 12, 0, 0) };
+        var tabBorders = new List<Border>();
+        void PaintTabs()
+        {
+            for (int ti = 0; ti < tabBorders.Count; ti++)
+                tabBorders[ti].Background = ti == homeTab ? new SolidColorBrush(Color.FromArgb(0xE0, 124, 92, 255)) : new SolidColorBrush(Color.FromArgb(0x55, 0, 0, 0));
+            if (homePlayedSec != null) homePlayedSec.Visibility = homeTab == 0 ? Visibility.Visible : Visibility.Collapsed;
+            if (homeRecentSec != null) homeRecentSec.Visibility = homeTab == 1 ? Visibility.Visible : Visibility.Collapsed;
+        }
+        foreach (var (tabIdx, tabLabel) in new[] { (0, "🎮  Joués récemment"), (1, "🆕  Ajouts récents") })
+        {
+            var tabNo = tabIdx;
+            var tb = new Border { CornerRadius = new CornerRadius(16), Padding = new Thickness(18, 7, 18, 8), Margin = new Thickness(6, 0, 6, 0), Cursor = Cursors.Hand,
+                BorderBrush = new SolidColorBrush(Color.FromArgb(0x55, 255, 255, 255)), BorderThickness = new Thickness(1),
+                Child = new TextBlock { Text = tabLabel, FontSize = 13, FontWeight = FontWeights.SemiBold, Foreground = Brushes.White } };
+            tb.MouseLeftButtonUp += (_, _) => { homeTab = tabNo; PaintTabs(); };
+            tabBorders.Add(tb); tabsRow.Children.Add(tb);
+        }
+        ck.Children.Add(tabsRow);
         PageHome.Children.Add(ck);
         ApplyHomeWallpaper(true);
 
 
         var rows = new StackPanel { VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(24, 0, 24, 30) };
         Grid.SetRow(rows, 1); PageHome.Children.Add(rows);
-        string[] labels = { "Joués récemment" };          // l'accueil ne montre plus que les jeux joués récemment
-        for (int r = 0; r < 1; r++)
+        string[] labels = { "Joués récemment", "Ajoutés récemment" };          // deux rangées : ce que je joue, et ce que j'ai ajouté en dernier
+        for (int r = 0; r < 2; r++)
         {
             // une section = le titre à la verticale sur le côté gauche, puis la rangée de jaquettes
             var sec = new StackPanel { Margin = new Thickness(0, 0, 0, 6), HorizontalAlignment = HorizontalAlignment.Center };          // titre au-dessus de la rangée, l'ensemble centré
             var ttl = new TextBlock { Text = labels[r].ToUpperInvariant(), FontSize = 16, FontWeight = FontWeights.Bold, Foreground = HomeMuted, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(10, 0, 0, 2), Effect = new DropShadowEffect { BlurRadius = 6, ShadowDepth = 0, Opacity = 0.8, Color = Colors.Black } };
             sec.Children.Add(ttl);
+            if (r == 0) homePlayedSec = sec; else homeRecentSec = sec;
+            sec.Visibility = r == homeTab ? Visibility.Visible : Visibility.Collapsed;          // un seul onglet visible à la fois
+            ttl.Visibility = Visibility.Collapsed;          // le titre est déjà sur l'onglet
             var sv = new ScrollViewer { HorizontalScrollBarVisibility = ScrollBarVisibility.Hidden, VerticalScrollBarVisibility = ScrollBarVisibility.Disabled, Content = homeRows[r], Padding = new Thickness(0, 6, 0, 6), HorizontalAlignment = HorizontalAlignment.Left };
             homeSvs.Add(sv);
             sv.PreviewMouseWheel += (_, e) => { sv.ScrollToHorizontalOffset(sv.HorizontalOffset - e.Delta); e.Handled = true; };
@@ -61,6 +84,7 @@ public partial class MainWindow
             sec.Children.Add(sv);
             rows.Children.Add(sec);
         }
+        PaintTabs();
         PageHome.SizeChanged += (_, _) => { ApplyHomeSize(); foreach (var v in homeSvs) v.MaxWidth = Math.Max(200, PageHome.ActualWidth - 56); };
         homeTimer.Tick += (_, _) => UpdateHomeClock();
         homeTimer.Start();
@@ -70,7 +94,7 @@ public partial class MainWindow
     /// <summary>Adapte la taille des jaquettes à la hauteur disponible pour qu'elles ne soient jamais coupées en bas.</summary>
     void ApplyHomeSize()
     {
-        double h = Math.Clamp(PageHome.ActualHeight - 430, 100, 270);
+        double h = Math.Clamp(PageHome.ActualHeight - 470, 100, 270);
         foreach (var f in homeFrames) { f.Height = h; f.Width = h * 2 / 3; }
     }
 
@@ -119,6 +143,13 @@ public partial class MainWindow
         if (played.Count == 0) played = all.Where(g => g.Status == "playing").Take(10).Select(g => (g, g.Added)).ToList();
         foreach (var pg0 in played) { try { ApplyLibStatus(pg0.G); } catch { } }          // seulement les 10 jeux affichés (avant : les 2 400 jeux de la bibliothèque, plusieurs secondes de blocage)
         FillHomeRow(0, played, played.Select(x => x.G).ToList());
+        try
+        {
+            var recent = all.Where(g => g.Added > 1e9 && !Ps3Ignored(g.Name)).OrderByDescending(g => g.Added).GroupBy(g => NormName(g.Name)).Select(gp => gp.First()).Take(10).ToList();
+            foreach (var rg in recent) { try { ApplyLibStatus(rg); } catch { } }
+            FillHomeRow(1, recent.Select(g => (g, g.Added)).ToList(), recent);
+        }
+        catch { }
         ApplyHomeSize();
         try
         {
@@ -185,7 +216,7 @@ public partial class MainWindow
             gg.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(Game.Cover)) Dispatcher.BeginInvoke(() => FitCover(gg.Cover)); };
             var cap = new Border { VerticalAlignment = VerticalAlignment.Bottom, Padding = new Thickness(4, 14, 4, 4),
                 Background = new LinearGradientBrush(Color.FromArgb(0, 0, 0, 0), Color.FromArgb(0xE0, 0, 0, 0), 90),
-                Child = new TextBlock { Text = g.Name + (r == 1 && DateTime.TryParse(g.Released, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var rd) ? "\n" + rd.ToString("ddd d MMM", new System.Globalization.CultureInfo("fr-FR")) : ""), FontSize = 11, FontWeight = FontWeights.SemiBold, Foreground = Brushes.White, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center, MaxHeight = 46, TextTrimming = TextTrimming.CharacterEllipsis } };
+                Child = new TextBlock { Text = g.Name + (r == 1 && g.Added > 1e9 ? "\nAjouté le " + DateTimeOffset.FromUnixTimeSeconds((long)Math.Min(g.Added, Fr.Now)).LocalDateTime.ToString("d MMM yyyy", new System.Globalization.CultureInfo("fr-FR")) : ""), FontSize = 11, FontWeight = FontWeights.SemiBold, Foreground = Brushes.White, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center, MaxHeight = 46, TextTrimming = TextTrimming.CharacterEllipsis } };
             var frame = new Border { Width = 180, Height = 270, CornerRadius = new CornerRadius(12), BorderThickness = new Thickness(1), BorderBrush = new SolidColorBrush(Color.FromRgb(52, 58, 74)),
                 Background = new SolidColorBrush(Color.FromRgb(30, 34, 46)), ClipToBounds = true, RenderTransformOrigin = new Point(0.5, 0.5), Cursor = Cursors.Hand,
                 Effect = new DropShadowEffect { Color = Colors.Black, BlurRadius = 10, ShadowDepth = 2, Opacity = 0.45 } };
