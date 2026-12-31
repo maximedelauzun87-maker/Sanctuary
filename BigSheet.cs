@@ -600,7 +600,7 @@ public class BigSheet : Grid
                 var gg = g;
                 gg.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(Game.Cover)) Dispatcher.BeginInvoke(() => im.Source = gg.Cover); };
                 var b = new Border { Width = 64, Height = 96, CornerRadius = new CornerRadius(8), ClipToBounds = true, Margin = new Thickness(0, 0, 8, 8), Cursor = Cursors.Hand, Child = im,
-                    Background = new SolidColorBrush(Color.FromRgb(40, 44, 56)), ToolTip = g.Name, BorderThickness = new Thickness(2),
+                    Background = new SolidColorBrush(Color.FromRgb(40, 44, 56)), BorderThickness = new Thickness(2),
                     BorderBrush = g.Id == game.Id ? Brushes.White : Brushes.Transparent };
                 b.MouseLeftButtonUp += (_, _) => goTo(gg);
                 return b;

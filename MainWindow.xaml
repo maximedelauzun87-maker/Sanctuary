@@ -68,7 +68,7 @@
     <local:PlatKeyConverter x:Key="PlatKey"/>
     <DataTemplate x:Key="GameCard">
       <StackPanel Width="180" Margin="8,8,8,12" Cursor="Hand" Background="Transparent"
-                  MouseLeftButtonUp="Card_Click" ContextMenuOpening="Card_ContextMenuOpening" ToolTip="{Binding Name}">
+                  MouseLeftButtonUp="Card_Click" ContextMenuOpening="Card_ContextMenuOpening">
         <StackPanel.ContextMenu>
           <ContextMenu>
             <MenuItem Header="Ouvrir la fiche" Click="CardMenu_Open"/>
@@ -87,7 +87,7 @@
               </DataTemplate>
             </ItemsControl.ItemTemplate>
           </ItemsControl>
-          <Button x:Name="PlayBtn" Click="CardPlay_Click" Visibility="{Binding LaunchVisibility}" ToolTip="Lancer le jeu"
+          <Button x:Name="PlayBtn" Click="CardPlay_Click" Visibility="{Binding LaunchVisibility}"
                   HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,10,12" Opacity="0" IsHitTestVisible="False"
                   Width="44" Height="44" Cursor="Hand">
             <Button.Template>

@@ -1028,7 +1028,7 @@ public partial class MainWindow
                     stack.Children.Add(new TextBlock
                     {
                         Text = (GetStatus(g.Id) != null ? "★ " : "• ") + g.Name, FontSize = 12, Margin = new Thickness(0, 3, 0, 0),
-                        TextTrimming = TextTrimming.CharacterEllipsis, Foreground = Res("TextBrush"), ToolTip = g.Name,
+                        TextTrimming = TextTrimming.CharacterEllipsis, Foreground = Res("TextBrush"),
                     });
                 }
                 if (data.Count > 6)
@@ -1101,7 +1101,7 @@ public partial class MainWindow
             {
                 Text = (mine ? "★ " : "") + g.Name, FontSize = 11, Margin = new Thickness(0, 1, 0, 0),
                 TextTrimming = TextTrimming.CharacterEllipsis,
-                Foreground = mine ? FromHex("#facc15") : Res("TextBrush"), ToolTip = g.Name,
+                Foreground = mine ? FromHex("#facc15") : Res("TextBrush"),
             });
         }
         if (list.Count > 2)

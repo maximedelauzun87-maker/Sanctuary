@@ -28,7 +28,7 @@
       </Setter>
     </Style>
     <DataTemplate x:Key="MiniCard">
-      <StackPanel Width="112" Margin="0,0,10,0" Cursor="Hand" Background="Transparent" ToolTip="{Binding Name}"
+      <StackPanel Width="112" Margin="0,0,10,0" Cursor="Hand" Background="Transparent"
                   MouseLeftButtonUp="Mini_Click">
         <Viewbox Width="112" Height="168">
           <ContentControl Content="{Binding}" ContentTemplate="{StaticResource CoverTemplate}"/>
