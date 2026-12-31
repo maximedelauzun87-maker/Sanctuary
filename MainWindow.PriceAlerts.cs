@@ -47,7 +47,7 @@ public partial class MainWindow
         {
             dealList.Clear();
             var js = File.Exists(PriceFile) ? JsonNode.Parse(File.ReadAllText(PriceFile)) : null;
-            bool v2 = (js?["v"]?.GetValue<int>() ?? 0) >= 3;          // anciennes données (dollars) ignorées : elles sont refaites en euros
+            bool v2 = (js?["v"]?.GetValue<int>() ?? 0) >= 4;          // anciennes données (dollars) ignorées : elles sont refaites en euros
             if (v2)
                 foreach (var d in js?["deals"]?.AsArray() ?? new JsonArray())
                     dealList.Add(new PriceDeal(d?["name"]?.GetValue<string>() ?? "", d?["sale"]?.GetValue<string>() ?? "?", d?["normal"]?.GetValue<string>() ?? "", d?["savings"]?.GetValue<int>() ?? 0,
@@ -129,7 +129,7 @@ public partial class MainWindow
         try
         {
             JsonNode old = null; try { if (File.Exists(PriceFile)) old = JsonNode.Parse(File.ReadAllText(PriceFile)); } catch { }
-            bool v2 = (old?["v"]?.GetValue<int>() ?? 0) >= 3;
+            bool v2 = (old?["v"]?.GetValue<int>() ?? 0) >= 4;
             if (!force && v2 && old?["last"] != null && DateTime.TryParse(old["last"].GetValue<string>(), out var last) && (DateTime.Now - last).TotalHours < 12) return;
             List<Game> wish; lock (lib.Lock) wish = lib.Games.Values.Where(g => g.Status == "toplay" && !g.Hidden).Take(80).ToList();
             if (wish.Count == 0) return;
@@ -151,7 +151,7 @@ public partial class MainWindow
 
             var oldIds = new HashSet<string>((old?["notified"]?.AsArray() ?? new JsonArray()).Select(x => x?.GetValue<string>() ?? ""));
             var fresh = found.Where(f => !oldIds.Contains(f.Name + "|" + f.Sale)).ToList();
-            var o = new JsonObject { ["v"] = 3, ["last"] = DateTime.Now.ToString("s") };
+            var o = new JsonObject { ["v"] = 4, ["last"] = DateTime.Now.ToString("s") };
             var da = new JsonArray(); foreach (var f in found) da.Add(new JsonObject { ["name"] = f.Name, ["sale"] = f.Sale, ["normal"] = f.Normal, ["savings"] = f.Savings, ["store"] = f.Store, ["url"] = f.Url, ["low"] = f.Low });
             o["deals"] = da;
             var na = new JsonArray(); foreach (var id in oldIds.Where(x => x.Length > 0)) na.Add(id); foreach (var f in fresh) na.Add(f.Name + "|" + f.Sale);
