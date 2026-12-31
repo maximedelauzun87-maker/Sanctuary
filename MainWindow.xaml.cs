@@ -224,6 +224,7 @@ public partial class MainWindow : Window
         Closing += (_, _) => { lib.Save(); cfg.Save(); };
         Loaded += MainWindow_Loaded;
         ready = true;
+        GameSaveAutoStart();
         // plein écran sans petite fenêtre : la fenêtre naît à la taille de l'écran mais HORS de l'écran ; elle ne vient à l'écran, d'un seul coup, qu'une fois l'accueil dessiné
         try
         {
@@ -831,7 +832,7 @@ public partial class MainWindow : Window
         else if (name == "ach") OpenAchPage();
         else if (name == "friends") OpenFriendsPage();
         else if (name == "ps3") OpenPs3Page();
-        else if (name == "par") { _ = XboxRefreshAsync(); EnsureEmuUpdateCard(); EnsurePadStyleCard(); EnsureGunCard(); EnsureEmuSaveCard(); }
+        else if (name == "par") { _ = XboxRefreshAsync(); EnsureEmuUpdateCard(); EnsurePadStyleCard(); EnsureGunCard(); EnsureEmuSaveCard(); EnsureGameSaveCard(); }
         } finally { if (swPage.ElapsedMilliseconds >= 150) logs.Add("Page « " + name + " » : " + swPage.ElapsedMilliseconds + " ms"); }          // seules les pages lentes sont notées dans le Journal
         }
         if (!defer) { BuildPage(); return; }
