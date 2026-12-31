@@ -344,7 +344,7 @@ public partial class MainWindow
     void BuildBackupPage()
     {
         BackupPanel.Children.Clear();
-        emuSaveCard = null; accesCard = null;
-        EnsureEmuSaveCard(); EnsureAccesCard();
+        emuSaveCard = null; accesCard = null; priceKeysCard = null;
+        EnsurePriceKeysCard(); EnsureEmuSaveCard(); EnsureAccesCard();
     }
 }

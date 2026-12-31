@@ -84,6 +84,14 @@ public partial class MainWindow
             var st = new StackPanel();
             st.Children.Add(new TextBlock { Text = d.Name, FontWeight = FontWeights.SemiBold, Foreground = Res("TextBrush"), TextTrimming = TextTrimming.CharacterEllipsis });
             st.Children.Add(new TextBlock { Text = (d.Low ? "🏆 " : "") + d.Sale + (d.Normal.Length > 0 ? "  (au lieu de " + d.Normal + ")" : "") + (d.Savings > 0 ? "  ·  −" + d.Savings + " %" : "") + (d.Store.Length > 0 ? "  ·  " + d.Store : "") + (d.Low ? "  ·  plus bas jamais vu" : ""), FontSize = 12, Foreground = Res("MutedBrush") });
+            var cmp = new WrapPanel { Margin = new Thickness(0, 2, 0, 0) };
+            foreach (var (cn, cu) in new[] { ("DLCompare", "https://www.dlcompare.fr/search?q=" + Uri.EscapeDataString(d.Name)), ("AllKeyShop", "https://www.allkeyshop.com/blog/catalogue/search-" + Uri.EscapeDataString(d.Name).Replace("%20", "+") + "/") })
+            {
+                var cl = new TextBlock { Text = cn, FontSize = 11, Foreground = Res("AccentBrush"), Cursor = Cursors.Hand, Margin = new Thickness(0, 0, 10, 0), ToolTip = "Comparer « " + d.Name + " » sur " + cn };
+                var cuu = cu; cl.MouseLeftButtonUp += (s2, e2) => { e2.Handled = true; dealsPopup.IsOpen = false; OpenInBrowser(cuu); };
+                cmp.Children.Add(cl);
+            }
+            st.Children.Add(cmp);
             row.Child = st;
             row.MouseEnter += (_, _) => row.Background = new SolidColorBrush(Color.FromArgb(0x30, 255, 255, 255));
             row.MouseLeave += (_, _) => row.Background = Brushes.Transparent;

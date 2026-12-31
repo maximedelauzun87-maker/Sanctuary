@@ -931,7 +931,7 @@
             </Border>
             <Border x:Name="ParC8" Style="{StaticResource Card}" Visibility="Collapsed">
               <StackPanel>
-                <TextBlock Text="💾  Sauvegardes de jeux" Style="{StaticResource CardTitle}"/>
+                <TextBlock Text="💾  Sauvegardes de jeux, captures et prix bas" Style="{StaticResource CardTitle}"/>
                 <TextBlock Style="{StaticResource Hint}" Margin="0,4,0,8" Text="Accès rapide à tes sauvegardes de jeux et à tes captures d'écran, et copie des sauvegardes d'émulateurs."/>
                 <StackPanel x:Name="BackupPanel"/>
               </StackPanel>

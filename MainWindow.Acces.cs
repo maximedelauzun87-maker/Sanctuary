@@ -214,6 +214,41 @@ public partial class MainWindow
         return map.Select(kv => new SaveFolder(kv.Key.Substring(kv.Key.IndexOf('|') + 1), kv.Value.Dir, kv.Value.Kind, kv.Value.Last, kv.Value.N)).OrderByDescending(r => r.Last).ToList();
     }
 
+    StackPanel priceKeysCard;
+
+    /// <summary>Paramètres : clés gratuites IsThereAnyDeal et GG.deals pour les prix bas et les notifications (la clé reste sur ce PC, dans la configuration de Sanctuary).</summary>
+    void EnsurePriceKeysCard()
+    {
+        try
+        {
+            if (priceKeysCard != null || BackupPanel == null) return;
+            var box = new StackPanel { Margin = new Thickness(0, 14, 0, 0) };
+            box.Children.Add(new TextBlock { Text = "Prix bas : IsThereAnyDeal et GG.deals", FontSize = 14, FontWeight = FontWeights.SemiBold, Foreground = Res("TextBrush"), Margin = new Thickness(0, 0, 0, 4) });
+            var hint = new TextBlock { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 8), Text = "Colle ici tes clés API gratuites : IsThereAnyDeal compare les boutiques officielles, GG.deals ajoute les boutiques de clés (prix le plus bas pour ta liste de souhaits et les notifications). Les clés restent sur ce PC." }; try { hint.Style = (Style)FindResource("Hint"); } catch { }
+            box.Children.Add(hint);
+            void KeyRow(string label, string url, Func<string> get, Action<string> set)
+            {
+                var row = new WrapPanel { Margin = new Thickness(0, 0, 0, 6) };
+                row.Children.Add(new TextBlock { Text = label, Foreground = Res("TextBrush"), Width = 130, VerticalAlignment = VerticalAlignment.Center });
+                var tb = new PasswordBox { Width = 260, Margin = new Thickness(0, 0, 8, 0), Password = get() ?? "" };
+                var save = new Button { Content = "Enregistrer", Padding = new Thickness(10, 4, 10, 4), Margin = new Thickness(0, 0, 8, 0) };
+                var info = new TextBlock { Foreground = Res("MutedBrush"), FontSize = 12, VerticalAlignment = VerticalAlignment.Center, Text = string.IsNullOrWhiteSpace(get()) ? "pas de clé" : "clé enregistrée" };
+                save.Click += (s1, e1) => { set(tb.Password.Trim()); try { cfg.Save(); } catch { } info.Text = tb.Password.Trim().Length == 0 ? "pas de clé" : "clé enregistrée"; };
+                var get2 = new Button { Content = "Obtenir une clé", Padding = new Thickness(10, 4, 10, 4), Margin = new Thickness(0, 0, 8, 0) };
+                get2.Click += (s1, e1) => OpenUrl(url);
+                row.Children.Add(tb); row.Children.Add(save); row.Children.Add(get2); row.Children.Add(info);
+                box.Children.Add(row);
+            }
+            KeyRow("IsThereAnyDeal", "https://isthereanydeal.com/apps/", () => cfg.ItadKey, v => cfg.ItadKey = v);
+            KeyRow("GG.deals", "https://gg.deals/api/", () => cfg.GgKey, v => cfg.GgKey = v);
+            var chk = new Button { Content = "↻ Vérifier les prix maintenant", Padding = new Thickness(12, 6, 12, 6), HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 4, 0, 0) };
+            chk.Click += (s1, e1) => { var t = CheckPriceAlertsAsync(true); };
+            box.Children.Add(chk);
+            priceKeysCard = box; BackupPanel.Children.Add(box);
+        }
+        catch { }
+    }
+
     void EnsureAccesCard()
     {
         try
