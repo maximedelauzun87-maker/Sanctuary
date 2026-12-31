@@ -1700,10 +1700,9 @@ public partial class DetailWindow : Window
         var q = Uri.EscapeDataString(game.Name);
         bool wish = game.Status == "toplay";
         // comparateurs de prix (jeu numérique)
-        foreach (var (cn, ch) in new[] { ("GG.deals", "gg.deals") })
+        foreach (var (cn, ch) in new[] { ("DLCompare", "https://www.dlcompare.fr/search?q=" + q), ("GG.deals", "https://www.google.com/search?q=" + Uri.EscapeDataString(game.Name + " prix site:gg.deals")) })
         {
-            var chHost = ch;
-            CmpPanel.Children.Add(StoreChip(cn, "https://www.google.com/search?q=" + Uri.EscapeDataString(game.Name + " prix site:" + chHost), "🔑", out _));
+            CmpPanel.Children.Add(StoreChip(cn, ch, "💰", out _));
         }
         CmpHdr.Visibility = Visibility.Visible;
         // occasion : Vinted et Leboncoin (pas d'API publique : la recherche s'ouvre dans le navigateur)
@@ -1715,7 +1714,7 @@ public partial class DetailWindow : Window
         if (!HideStores()) { StoresCard.Visibility = Visibility.Visible; StoresBox.Visibility = Visibility.Visible; }
         if (!wish) return;
         PriceBox.Visibility = Visibility.Visible;
-        if (game.Status == "toplay") { _ = LoadBestPriceAsync(); _ = LoadItadAsync(); }      // offres en ligne (API) seulement pour ma liste de souhaits
+        if (game.Status == "toplay") { _ = LoadBestPriceAsync(); }      // offres en ligne (API) seulement pour ma liste de souhaits
     }
 
     // ------------------------------------------------------------------ meilleur prix, tous comparateurs réunis
@@ -1733,13 +1732,10 @@ public partial class DetailWindow : Window
             bestBox.Children.Add(new TextBlock { Text = "Prix les plus bas (tous les comparateurs)", FontWeight = FontWeights.SemiBold, Foreground = text, Margin = new Thickness(0, 0, 0, 6) });
             var status = new TextBlock { Text = "Recherche des prix…", Foreground = muted, FontSize = 12 }; bestBox.Children.Add(status);
             var found = new List<(string Src, double Val, string Show, string Url)>();
-            async Task ItadPart()
+            async Task DlPart()
             {
-                if (string.IsNullOrWhiteSpace(cfg.ItadKey)) return;
-                var id = await ItadClient.IdAsync(cfg, game); if (id == null) return;
-                var entry = await ItadClient.PricesAsync(cfg, id);
-                var best = (entry?["deals"] as System.Text.Json.Nodes.JsonArray ?? new()).Where(d => d?["price"]?["amount"] != null).OrderBy(d => d["price"]["amount"].GetValue<double>()).FirstOrDefault();
-                if (best != null) { double v = best["price"]["amount"].GetValue<double>(); lock (found) found.Add(("IsThereAnyDeal · " + (best["shop"]?["name"]?.ToString() ?? "?"), v, ItadClient.Money(v, best["price"]["currency"]?.ToString()), best["url"]?.ToString())); }
+                var r = await DlCompareClient.FindAsync(game.Name);
+                if (r != null && r.Price > 0) lock (found) found.Add(("DLCompare (dès)", r.Price, r.Price.ToString("0.00", System.Globalization.CultureInfo.GetCultureInfo("fr-FR")) + " €", r.Url));
             }
             async Task GgPart()
             {
@@ -1751,10 +1747,11 @@ public partial class DetailWindow : Window
                 if (p.Keyshops is double k1 && k1 > 0) lock (found) found.Add(("GG.deals · boutiques de clés", k1, GgDealsClient.Money(k1, p.Currency), gu));
             }
             async Task Safe(Func<Task> f, string n) { try { await f(); } catch (Exception ex) { main.LogAdd("Prix " + n + " (" + game.Name + ") : " + ex.Message); } }
-            await Task.WhenAll(Safe(ItadPart, "IsThereAnyDeal"), Safe(GgPart, "GG.deals"));
+            await Task.WhenAll(Safe(DlPart, "DLCompare"), Safe(GgPart, "GG.deals"));
             if (!IsLoaded) return;
             bestBox.Children.Remove(status);
-            if (found.Count == 0) bestBox.Children.Add(new TextBlock { Text = "Aucun prix trouvé" + (string.IsNullOrWhiteSpace(cfg.ItadKey) && string.IsNullOrWhiteSpace(cfg.GgKey) ? " : ajoute tes clés IsThereAnyDeal et GG.deals dans Paramètres pour comparer toutes les boutiques." : "."), Foreground = muted, FontSize = 12, TextWrapping = TextWrapping.Wrap });
+            if (found.Count == 0) bestBox.Children.Add(new TextBlock { Text = "Aucun prix trouvé" + (string.IsNullOrWhiteSpace(cfg.GgKey) ? " : ajoute ta clé GG.deals dans Paramètres (carte « Prix bas »)." : "."), Foreground = muted, FontSize = 12, TextWrapping = TextWrapping.Wrap });
+            else if (string.IsNullOrWhiteSpace(cfg.GgKey)) bestBox.Children.Add(new TextBlock { Text = "Ajoute ta clé GG.deals dans Paramètres pour voir aussi les boutiques officielles et de clés.", Foreground = muted, FontSize = 11, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 0) });
             int rank = 0;
             foreach (var f in found.OrderBy(x => x.Val))
             {
@@ -1767,60 +1764,6 @@ public partial class DetailWindow : Window
             }
         }
         catch (Exception ex) { main.LogAdd("Prix (tous comparateurs) : " + ex.Message); }
-    }
-
-    // ------------------------------------------------------------------ offres IsThereAnyDeal (API)
-    StackPanel itadBox;
-
-    async Task LoadItadAsync()
-    {
-        try
-        {
-            var cfg = main.Cfg;
-            var text = (Brush)FindResource("TextBrush"); var muted = (Brush)FindResource("MutedBrush");
-            if (itadBox == null) { itadBox = new StackPanel { Margin = new Thickness(0, 10, 0, 0) }; PriceBox.Children.Add(itadBox); }
-            itadBox.Children.Clear();
-            var itadHdr = new TextBlock { Text = "IsThereAnyDeal · plus bas historique", FontWeight = FontWeights.SemiBold, Foreground = text, Margin = new Thickness(0, 0, 0, 6) };
-            itadBox.Children.Add(itadHdr);
-            if (string.IsNullOrWhiteSpace(cfg.GgKey))
-            {
-                var ggRow = new WrapPanel { Margin = new Thickness(0, 0, 0, 6) };
-                var ggBox = new TextBox { Width = 200, Margin = new Thickness(0, 0, 6, 4), Padding = new Thickness(5, 4, 5, 4), ToolTip = "Clé API gratuite GG.deals (facultative) : ajoute les prix des boutiques de clés" };
-                var ggSave = new Button { Content = "Clé GG.deals", Padding = new Thickness(10, 3, 10, 3), Margin = new Thickness(0, 0, 6, 4) };
-                ggSave.Click += (_, _) => { cfg.GgKey = ggBox.Text.Trim(); cfg.Save(); _ = LoadItadAsync(); };
-                var ggGet = new Button { Content = "🔑", Padding = new Thickness(8, 3, 8, 3), Margin = new Thickness(0, 0, 6, 4), ToolTip = "Page de l'API GG.deals (clé gratuite dans tes réglages GG.deals)" };
-                ggGet.Click += (_, _) => MainWindow.OpenUrl("https://gg.deals/api/prices/");
-                ggRow.Children.Add(ggBox); ggRow.Children.Add(ggSave); ggRow.Children.Add(ggGet);
-                itadBox.Children.Add(ggRow);
-            }
-            if (string.IsNullOrWhiteSpace(cfg.ItadKey))
-            {
-                itadBox.Children.Add(new TextBlock { Text = "Colle ta clé API gratuite IsThereAnyDeal pour voir les prix en euros de toutes les boutiques.", Foreground = muted, FontSize = 12, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 6) });
-                var row = new WrapPanel();
-                var box = new TextBox { Width = 260, Margin = new Thickness(0, 0, 6, 4), Padding = new Thickness(5, 4, 5, 4) };
-                var save = new Button { Content = "Enregistrer", Padding = new Thickness(12, 4, 12, 4), Margin = new Thickness(0, 0, 6, 4) };
-                save.Click += (_, _) => { cfg.ItadKey = box.Text.Trim(); cfg.Save(); _ = LoadItadAsync(); };
-                var get = new Button { Content = "🔑 Obtenir une clé", Padding = new Thickness(12, 4, 12, 4), Margin = new Thickness(0, 0, 6, 4) };
-                get.Click += (_, _) => MainWindow.OpenUrl("https://isthereanydeal.com/apps/my/");
-                row.Children.Add(box); row.Children.Add(save); row.Children.Add(get);
-                itadBox.Children.Add(row);
-                return;
-            }
-            var status = new TextBlock { Text = "Recherche des offres…", Foreground = muted, FontSize = 12 };
-            itadBox.Children.Add(status);
-            var id = await ItadClient.IdAsync(cfg, game);
-            if (!IsLoaded) return;
-            if (id == null) { status.Text = "Jeu introuvable sur IsThereAnyDeal."; return; }
-            var entry = await ItadClient.PricesAsync(cfg, id);
-            if (!IsLoaded) return;
-            itadBox.Children.Remove(status);
-            double low = entry?["historyLow"]?["all"]?["amount"]?.GetValue<double>() ?? 0;
-            if (low > 0) itadBox.Children.Add(new TextBlock { Text = "Prix le plus bas jamais vu : " + ItadClient.Money(low, entry["historyLow"]["all"]["currency"]?.ToString()), FontSize = 12, FontWeight = FontWeights.SemiBold, Foreground = text, Margin = new Thickness(0, 0, 0, 4) });
-        }
-        catch (Exception ex)
-        {
-            try { if (itadBox != null && IsLoaded) { itadBox.Children.Clear(); itadBox.Children.Add(new TextBlock { Text = "Offres indisponibles : " + ex.Message + (ex.Message.Contains("40") ? " (vérifie ta clé API)" : ""), Foreground = (Brush)FindResource("MutedBrush"), FontSize = 12, TextWrapping = TextWrapping.Wrap }); } } catch { }
-        }
     }
 
     /// <summary>Nom court de la console du jeu (« Switch », « PS5 »…), ou null pour un jeu PC / sans console.</summary>

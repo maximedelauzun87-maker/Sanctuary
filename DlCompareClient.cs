@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using System.Net.Http;
 using System.Text.RegularExpressions;
 
@@ -7,7 +7,7 @@ namespace RAWGame;
 /// <summary>Lit le prix le plus bas affiché par DLCompare pour un jeu (page de recherche, texte statique).</summary>
 public static class DlCompareClient
 {
-    public record Found(double Price, string Url);
+    public record Found(double Price, string Url, int Cut = 0, double Old = 0);
 
     static readonly HttpClient http = Make();
 
@@ -34,7 +34,15 @@ public static class DlCompareClient
             if (!double.TryParse(pm.Groups[1].Value.Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out var price) || price <= 0) continue;
             var slug = MainWindow.NormName(Regex.Replace(href, @"^/jeux/\d+/acheter-", "").Replace("-steam-key", "").Replace("-key", ""));
             int score = slug == n ? 100 : MainWindow.NormName(text).StartsWith(n) ? 50 : -1;
-            if (score > bestScore) { bestScore = score; best = new Found(price, "https://www.dlcompare.fr" + href); }
+            if (score > bestScore)
+            {
+                // réduction éventuellement affichée sur la carte : « -45 % » et/ou ancien prix barré (le plus grand montant lu)
+                int cut = 0; var cm = Regex.Match(text, @"-\s*(\d{1,2})\s*%"); if (cm.Success) int.TryParse(cm.Groups[1].Value, out cut);
+                double old = 0;
+                foreach (Match am in Regex.Matches(text, @"(\d+(?:[.,]\d{1,2})?)\s*€"))
+                    if (double.TryParse(am.Groups[1].Value.Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out var a2) && a2 > price && a2 > old) old = a2;
+                bestScore = score; best = new Found(price, "https://www.dlcompare.fr" + href, cut, old);
+            }
         }
         return bestScore >= 50 ? best : null;     // pas de correspondance sûre : on n'affiche pas un autre jeu
     }
