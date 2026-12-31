@@ -299,6 +299,7 @@ public class Config
     [JsonPropertyName("backup_auto")] public bool BackupAuto { get; set; } = true;
     [JsonPropertyName("backup_last")] public double BackupLast { get; set; }
     [JsonPropertyName("itad_key")] public string ItadKey { get; set; } = "";          // clé API IsThereAnyDeal (gratuite) pour les prix de la page de jeu
+    [JsonPropertyName("price_max")] public Dictionary<string, double> PriceMax { get; set; } = new();          // prix maximum voulu par jeu (identifiant du jeu -> euros) : l'alerte ne se déclenche qu'en dessous
     [JsonPropertyName("gg_key")] public string GgKey { get; set; } = "";          // clé API GG.deals (gratuite) : prix en boutiques officielles et de clés, plus bas historique
     [JsonPropertyName("itad_ids")] public Dictionary<string, string> ItadIds { get; set; } = new();       // identifiant du jeu -> identifiant IsThereAnyDeal
     [JsonPropertyName("free_claimed")] public List<string> FreeClaimed { get; set; } = new();        // jeux gratuits déjà récupérés (clé = nom normalisé)

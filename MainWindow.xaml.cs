@@ -1577,6 +1577,11 @@ public partial class MainWindow : Window
             games = ranked;
         }
         var list = games.ToList();
+        if (libFilter == "playing" && q.Length == 0 && libLetter.Length == 0 && filter.RankBy == 0)          // « En cours » : du jeu joué le plus récemment au plus ancien
+        {
+            var playLp5 = cfg.LastPlayed ?? new();
+            list = list.OrderByDescending(g => playLp5.TryGetValue(g.Id.ToString(), out var playTt5) ? playTt5 : 0.0).ThenByDescending(g => g.Added).ToList();
+        }
         Mark("filtre et tri (" + list.Count + " jeux)");
         if (filter.RankBy > 0) sort = filter.RankBy == 1 ? 2 : 3;      // numéros #1, #2… affichés
 

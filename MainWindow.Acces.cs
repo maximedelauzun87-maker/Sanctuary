@@ -223,8 +223,8 @@ public partial class MainWindow
         {
             if (priceKeysCard != null || BackupPanel == null) return;
             var box = new StackPanel { Margin = new Thickness(0, 14, 0, 0) };
-            box.Children.Add(new TextBlock { Text = "Prix bas : GG.deals", FontSize = 14, FontWeight = FontWeights.SemiBold, Foreground = Res("TextBrush"), Margin = new Thickness(0, 0, 0, 4) });
-            var hint = new TextBlock { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 8), Text = "Colle ici ta clé API gratuite GG.deals : elle donne les prix les plus bas (boutiques officielles et de clés) pour ta liste de souhaits et les notifications. La clé reste sur ce PC." }; try { hint.Style = (Style)FindResource("Hint"); } catch { }
+            box.Children.Add(new TextBlock { Text = "Prix bas : IsThereAnyDeal et GG.deals", FontSize = 14, FontWeight = FontWeights.SemiBold, Foreground = Res("TextBrush"), Margin = new Thickness(0, 0, 0, 4) });
+            var hint = new TextBlock { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 8), Text = "Colle ici tes clés API gratuites. IsThereAnyDeal et GG.deals donnent les prix et le plus bas historique (boutiques officielles et de clés), DLCompare complète sans clé. Sanctuary te prévient quand un jeu de ta liste de souhaits est sous ton prix maximum (réglable sur sa fiche), à son plus bas historique ou à −50 % ou plus. Les clés restent sur ce PC." }; try { hint.Style = (Style)FindResource("Hint"); } catch { }
             box.Children.Add(hint);
             void KeyRow(string label, string url, Func<string> get, Action<string> set)
             {
@@ -239,6 +239,7 @@ public partial class MainWindow
                 row.Children.Add(tb); row.Children.Add(save); row.Children.Add(get2); row.Children.Add(info);
                 box.Children.Add(row);
             }
+            KeyRow("IsThereAnyDeal", "https://isthereanydeal.com/apps/", () => cfg.ItadKey, v => cfg.ItadKey = v);
             KeyRow("GG.deals", "https://gg.deals/api/", () => cfg.GgKey, v => cfg.GgKey = v);
             var chk = new Button { Content = "↻ Vérifier les prix maintenant", Padding = new Thickness(12, 6, 12, 6), HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 4, 0, 0) };
             chk.Click += (s1, e1) => { var t = CheckPriceAlertsAsync(true); };
