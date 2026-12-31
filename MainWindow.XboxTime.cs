@@ -44,7 +44,7 @@ public partial class MainWindow
                     if (mins > 0) { xboxPlay[it.Key] = mins; xboxPlayDirty = true; }
                 }
                 catch (Exception ex) { LogAdd("Xbox (temps de jeu) : " + ex.Message); }
-                await Task.Delay(1500);
+                await Task.Delay(8000);          // OpenXBL : 60 requêtes par 5 minutes pour tout Sanctuary
             }
             if (xboxPlayDirty)
             {

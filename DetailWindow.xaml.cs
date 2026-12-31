@@ -1730,6 +1730,28 @@ public partial class DetailWindow : Window
             if (itadBox == null) { itadBox = new StackPanel { Margin = new Thickness(0, 10, 0, 0) }; PriceBox.Children.Add(itadBox); }
             itadBox.Children.Clear();
             itadBox.Children.Add(new TextBlock { Text = "Meilleures offres (IsThereAnyDeal)", FontWeight = FontWeights.SemiBold, Foreground = text, Margin = new Thickness(0, 0, 0, 6) });
+            // comparateurs : recherche du jeu sur AllKeyShop, DLCompare et GG.deals (ouverte dans le navigateur, rien n'est lu en arrière-plan)
+            var cmpRow = new WrapPanel { Margin = new Thickness(0, 0, 0, 6) };
+            cmpRow.Children.Add(new TextBlock { Text = "Comparer :  ", Foreground = muted, FontSize = 12 });
+            foreach (var (siteName, siteHost) in new[] { ("AllKeyShop", "allkeyshop.com"), ("DLCompare", "dlcompare.fr"), ("GG.deals", "gg.deals") })
+            {
+                var host = siteHost;
+                var cmpLink = new TextBlock { Text = siteName, Foreground = (Brush)FindResource("AccentBrush"), FontSize = 12, Cursor = Cursors.Hand, Margin = new Thickness(0, 0, 12, 0), ToolTip = "Chercher « " + game.Name + " » sur " + siteName };
+                cmpLink.MouseLeftButtonUp += (_, _) => MainWindow.OpenUrl("https://www.google.com/search?q=" + Uri.EscapeDataString(game.Name + " prix site:" + host));
+                cmpRow.Children.Add(cmpLink);
+            }
+            itadBox.Children.Add(cmpRow);
+            if (string.IsNullOrWhiteSpace(cfg.GgKey))
+            {
+                var ggRow = new WrapPanel { Margin = new Thickness(0, 0, 0, 6) };
+                var ggBox = new TextBox { Width = 200, Margin = new Thickness(0, 0, 6, 4), Padding = new Thickness(5, 4, 5, 4), ToolTip = "Clé API gratuite GG.deals (facultative) : ajoute les prix des boutiques de clés" };
+                var ggSave = new Button { Content = "Clé GG.deals", Padding = new Thickness(10, 3, 10, 3), Margin = new Thickness(0, 0, 6, 4) };
+                ggSave.Click += (_, _) => { cfg.GgKey = ggBox.Text.Trim(); cfg.Save(); _ = LoadItadAsync(); };
+                var ggGet = new Button { Content = "🔑", Padding = new Thickness(8, 3, 8, 3), Margin = new Thickness(0, 0, 6, 4), ToolTip = "Page de l'API GG.deals (clé gratuite dans tes réglages GG.deals)" };
+                ggGet.Click += (_, _) => MainWindow.OpenUrl("https://gg.deals/api/prices/");
+                ggRow.Children.Add(ggBox); ggRow.Children.Add(ggSave); ggRow.Children.Add(ggGet);
+                itadBox.Children.Add(ggRow);
+            }
             if (string.IsNullOrWhiteSpace(cfg.ItadKey))
             {
                 itadBox.Children.Add(new TextBlock { Text = "Colle ta clé API gratuite IsThereAnyDeal pour voir les prix en euros de toutes les boutiques.", Foreground = muted, FontSize = 12, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 6) });
@@ -1764,7 +1786,7 @@ public partial class DetailWindow : Window
                 DockPanel.SetDock(price, Dock.Right); line.Children.Add(price);
                 if (cut > 0)
                 {
-                    var badge = new Border { CornerRadius = new CornerRadius(4), Padding = new Thickness(5, 0, 5, 0), Margin = new Thickness(0, 0, 8, 0), Background = new SolidColorBrush(Color.FromRgb(0x16, 0xa3, 0x4a)), Child = new TextBlock { Text = "-" + cut + " %", Foreground = Brushes.White, FontWeight = FontWeights.Bold, FontSize = 11 } };
+                    var badge = new Border { CornerRadius = new CornerRadius(4), Padding = new Thickness(5, 0, 5, 0), Margin = new Thickness(0, 0, 8, 0), Background = new SolidColorBrush(Color.FromRgb(124, 92, 255)), Child = new TextBlock { Text = "-" + cut + " %", Foreground = Brushes.White, FontWeight = FontWeights.Bold, FontSize = 11 } };
                     DockPanel.SetDock(badge, Dock.Right); line.Children.Add(badge);
                 }
                 line.Children.Add(new TextBlock { Text = (d["shop"]?["name"]?.ToString() ?? "?"), Foreground = text, FontSize = 13 });

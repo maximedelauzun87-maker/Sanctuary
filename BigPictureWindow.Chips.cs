@@ -35,7 +35,7 @@ public partial class BigPictureWindow
 
     void RefreshDealChip()
     {
-        try { main.ShowCachedDeals(); int n = main.DealCount; chipDealsTxt.Text = n > 0 ? "🔔 " + n : "🔔"; chipDealsTxt.Foreground = n > 0 ? new SolidColorBrush(Color.FromRgb(0x5B, 0xE3, 0x9A)) : Brushes.White; } catch { }
+        try { main.ShowCachedDeals(); int n = main.DealCount; chipDealsTxt.Text = n > 0 ? "🔔 " + n : "🔔"; chipDealsTxt.Foreground = Brushes.White; } catch { }
     }
 
     void OpenChipContacts() { try { ToggleContactsPanel(); } catch { } }

@@ -184,6 +184,11 @@ public class AchSources
         if ((int)r.StatusCode == 429) { xblBlockUntil = DateTime.Now.AddMinutes(5); throw new Exception("OpenXBL : limite de requêtes atteinte (réessaie dans quelques minutes)"); }
         if (!r.IsSuccessStatusCode) throw new Exception($"OpenXBL HTTP {(int)r.StatusCode}");
         var parsed = Parse(text);
+        if (parsed?["code"]?.ToString() == "429" || parsed?["content"]?["limitType"] != null)          // OpenXBL répond parfois « trop de requêtes » avec un code HTTP 200 : ne pas le garder en mémoire comme une vraie réponse
+        {
+            xblBlockUntil = DateTime.Now.AddMinutes(5);
+            throw new Exception("OpenXBL : limite de requêtes atteinte (réessaie dans quelques minutes)");
+        }
         if (parsed != null) lock (xblCache) xblCache[path] = (DateTime.Now, parsed);
         return parsed;
     }

@@ -150,8 +150,8 @@ return JSON.stringify(rows);})()";
         }
         log?.Invoke("Exophase : identifiant joueur " + id);
 
-        var js = "window.__exo=null;(async()=>{try{let all=[];for(let p=1;p<=80;p++){const r=await fetch('https://api.exophase.com/public/player/" + id
-            + "/games?page='+p,{credentials:'include'});if(!r.ok){if(p==1){window.__exo=JSON.stringify({err:'HTTP '+r.status});return;}break;}"
+        var js = "window.__exo=null;(async()=>{try{let all=[];const F=async(u)=>{try{return await fetch(u);}catch(e1){return await fetch(u,{credentials:'include'});}};for(let p=1;p<=80;p++){const r=await F('https://api.exophase.com/public/player/" + id
+            + "/games?page='+p);if(!r.ok){if(p==1){window.__exo=JSON.stringify({err:'HTTP '+r.status});return;}break;}"
             + "const j=await r.json();const g=j.games||j.list||j.data||[];if(!g.length)break;all.push(...g);if(j.page&&j.pages&&p>=j.pages)break;}"
             + "window.__exo=JSON.stringify({games:all});}catch(e){window.__exo=JSON.stringify({err:String(e)});}})()";
         await wv.CoreWebView2.ExecuteScriptAsync(js);
