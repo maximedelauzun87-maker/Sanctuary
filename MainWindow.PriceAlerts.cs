@@ -19,7 +19,7 @@ public partial class MainWindow
     static int PriceMinSavings()
     {
         try { var f = Path.Combine(Paths.Data, "price_alert_min.txt"); if (File.Exists(f) && int.TryParse(File.ReadAllText(f).Trim(), out var n) && n is >= 5 and <= 95) return n; } catch { }
-        return 50;          // alerte à partir de -50 % (modifiable : un nombre dans price_alert_min.txt)
+        return 1;          // alerte dès qu'un jeu est en réduction (modifiable : un nombre de % dans price_alert_min.txt)
     }
 
     List<PriceDeal> dealList = new();
@@ -47,7 +47,7 @@ public partial class MainWindow
         {
             dealList.Clear();
             var js = File.Exists(PriceFile) ? JsonNode.Parse(File.ReadAllText(PriceFile)) : null;
-            bool v2 = (js?["v"]?.GetValue<int>() ?? 0) >= 2;          // anciennes données (dollars) ignorées : elles sont refaites en euros
+            bool v2 = (js?["v"]?.GetValue<int>() ?? 0) >= 3;          // anciennes données (dollars) ignorées : elles sont refaites en euros
             if (v2)
                 foreach (var d in js?["deals"]?.AsArray() ?? new JsonArray())
                     dealList.Add(new PriceDeal(d?["name"]?.GetValue<string>() ?? "", d?["sale"]?.GetValue<string>() ?? "?", d?["normal"]?.GetValue<string>() ?? "", d?["savings"]?.GetValue<int>() ?? 0,
@@ -100,7 +100,7 @@ public partial class MainWindow
         }
         list.Children.Add(new TextBlock { Text = string.IsNullOrWhiteSpace(cfg.GgKey) && string.IsNullOrWhiteSpace(cfg.ItadKey)
                 ? "Pour voir les prix bas, saisis ta clé IsThereAnyDeal et/ou GG.deals (gratuites) dans Paramètres, section « Prix bas »."
-                : "Prix en euros · IsThereAnyDeal, GG.deals, DLCompare · 🏆 = au plus bas jamais vu · seuls les prix sous ton prix maximum (s'il est fixé), au plus bas ou à −50 % ou plus sont listés.", TextWrapping = TextWrapping.Wrap, FontSize = 11, Foreground = Res("MutedBrush"), Margin = new Thickness(0, 8, 0, 0) });
+                : "Prix en euros · IsThereAnyDeal, GG.deals, DLCompare · 🏆 = au plus bas jamais vu · un jeu est listé dès qu'il est en réduction ou sous le prix que tu as fixé.", TextWrapping = TextWrapping.Wrap, FontSize = 11, Foreground = Res("MutedBrush"), Margin = new Thickness(0, 8, 0, 0) });
         var refresh = new TextBlock { Text = "↻ Vérifier maintenant", FontSize = 12, Cursor = Cursors.Hand, Foreground = Res("AccentBrush"), Margin = new Thickness(0, 6, 0, 0) };
         refresh.MouseLeftButtonUp += (_, _) => { dealsPopup.IsOpen = false; var chk = CheckPriceAlertsAsync(true); };
         list.Children.Add(refresh);
@@ -119,7 +119,7 @@ public partial class MainWindow
         try
         {
             JsonNode old = null; try { if (File.Exists(PriceFile)) old = JsonNode.Parse(File.ReadAllText(PriceFile)); } catch { }
-            bool v2 = (old?["v"]?.GetValue<int>() ?? 0) >= 2;
+            bool v2 = (old?["v"]?.GetValue<int>() ?? 0) >= 3;
             if (!force && v2 && old?["last"] != null && DateTime.TryParse(old["last"].GetValue<string>(), out var last) && (DateTime.Now - last).TotalHours < 12) return;
             List<Game> wish; lock (lib.Lock) wish = lib.Games.Values.Where(g => g.Status == "toplay" && !g.Hidden).Take(80).ToList();
             if (wish.Count == 0) return;
@@ -142,7 +142,7 @@ public partial class MainWindow
 
             var oldIds = new HashSet<string>((old?["notified"]?.AsArray() ?? new JsonArray()).Select(x => x?.GetValue<string>() ?? ""));
             var fresh = found.Where(f => !oldIds.Contains(f.Name + "|" + f.Sale)).ToList();
-            var o = new JsonObject { ["v"] = 2, ["last"] = DateTime.Now.ToString("s") };
+            var o = new JsonObject { ["v"] = 3, ["last"] = DateTime.Now.ToString("s") };
             var da = new JsonArray(); foreach (var f in found) da.Add(new JsonObject { ["name"] = f.Name, ["sale"] = f.Sale, ["normal"] = f.Normal, ["savings"] = f.Savings, ["store"] = f.Store, ["url"] = f.Url, ["low"] = f.Low });
             o["deals"] = da;
             var na = new JsonArray(); foreach (var id in oldIds.Where(x => x.Length > 0)) na.Add(id); foreach (var f in fresh) na.Add(f.Name + "|" + f.Sale);
@@ -181,7 +181,7 @@ public partial class MainWindow
             bool isLow = hist > 0 && best.V <= hist + 0.005;
             double regular = p.Retail ?? 0;
             int cut = regular > best.V ? (int)Math.Round((1 - best.V / regular) * 100) : 0;
-            var mxg = MaxFor(g); if (mxg > 0 ? best.V > mxg : (!isLow && cut < min)) continue;          // prix maximum voulu, sinon : plus bas historique ou grosse remise
+            var mxg = MaxFor(g); if (!(cut >= min || isLow || (mxg > 0 && best.V <= mxg))) continue;          // en réduction, au plus bas historique, ou sous le prix voulu
             int idx = res.FindIndex(f => NormName(f.Name) == NormName(g.Name));
             if (idx >= 0 && (res[idx].Num <= 0 || best.V >= res[idx].Num - 0.005)) continue;          // l'offre déjà trouvée est aussi bonne : on la garde
             var deal = new PriceDeal(g.Name, GgDealsClient.Money(best.V, p.Currency), regular > best.V ? GgDealsClient.Money(regular, p.Currency) : "", cut, best.Key ? "boutique de clés (GG.deals)" : "boutique officielle (GG.deals)", p.Url, isLow, best.V);
@@ -190,7 +190,7 @@ public partial class MainWindow
         return res;
     }
 
-    /// <summary>DLCompare (prix « dès », sans historique) : Sanctuary retient le dernier prix de chaque jeu de la liste de souhaits et signale un jeu sous ton prix maximum, ou en remise de 50 % ou plus. Marche aussi pour les jeux sans numéro Steam.</summary>
+    /// <summary>DLCompare (prix « dès », sans historique) : Sanctuary retient le dernier prix de chaque jeu de la liste de souhaits et signale un jeu en réduction ou sous ton prix voulu. Marche aussi pour les jeux sans numéro Steam.</summary>
     async Task<List<PriceDeal>> MergeDlCompareAsync(List<Game> wish, List<PriceDeal> found)
     {
         var file = Path.Combine(Paths.Data, "prix_dlcompare.json");
@@ -207,11 +207,11 @@ public partial class MainWindow
                 var key = NormName(g.Name);
                 double before = cache[key]?.GetValue<double>() ?? 0;
                 cache[key] = r.Price;
-                // bonne affaire : sous le prix maximum voulu ; sinon remise d'au moins 50 % affichée par DLCompare (il n'a pas d'historique de prix)
+                // jeu en réduction (remise affichée par DLCompare) ou sous le prix voulu
                 double normal = r.Old > r.Price ? r.Old : before;
                 int cut = r.Cut > 0 ? r.Cut : (r.Old > r.Price ? (int)Math.Round((1 - r.Price / r.Old) * 100) : 0);
                 double mxd = MaxFor(g);
-                if (mxd > 0 ? r.Price > mxd : cut < PriceMinSavings()) continue;
+                if (!(cut >= PriceMinSavings() || (mxd > 0 && r.Price <= mxd))) continue;
                 int idx = res.FindIndex(f => NormName(f.Name) == key);
                 if (idx >= 0 && res[idx].Num > 0 && res[idx].Num <= r.Price + 0.005) continue;          // une offre au moins aussi bonne est déjà signalée
                 var deal = new PriceDeal(g.Name, EurText(r.Price), normal > r.Price ? EurText(normal) : "", cut, "DLCompare", r.Url, false, r.Price);
@@ -251,7 +251,7 @@ public partial class MainWindow
                 int cut = best["cut"]?.GetValue<int>() ?? 0;
                 bool isLow = low > 0 && price <= low + 0.005;
                 double mx = MaxFor(g);
-                if (mx > 0 ? price > mx : (!isLow && cut < min)) continue;
+                if (!(cut >= min || isLow || (mx > 0 && price <= mx))) continue;          // en réduction, au plus bas historique, ou sous le prix voulu
                 res.Add(new PriceDeal(g.Name, ItadClient.Money(price, cur), reg > price ? ItadClient.Money(reg, best["regular"]?["currency"]?.ToString()) : "", cut, best["shop"]?["name"]?.ToString() ?? "", best["url"]?.ToString() ?? "", isLow, price));
             }
         }

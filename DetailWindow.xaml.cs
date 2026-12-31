@@ -1773,7 +1773,7 @@ public partial class DetailWindow : Window
             var mxRow = new WrapPanel { Margin = new Thickness(0, 8, 0, 0) };
             mxRow.Children.Add(new TextBlock { Text = "Me prévenir sous :  ", Foreground = muted, FontSize = 12, VerticalAlignment = VerticalAlignment.Center });
             var fr = System.Globalization.CultureInfo.GetCultureInfo("fr-FR");
-            var mxBox = new TextBox { Width = 70, Padding = new Thickness(5, 3, 5, 3), ToolTip = "Sanctuary te prévient quand le prix passe sous ce montant (vide = au plus bas historique ou à −50 % ou plus)" };
+            var mxBox = new TextBox { Width = 70, Padding = new Thickness(5, 3, 5, 3), ToolTip = "Sanctuary te prévient quand le prix passe sous ce montant (en plus des réductions, qui sont toujours signalées)" };
             if (main.Cfg.PriceMax != null && main.Cfg.PriceMax.TryGetValue(game.Id.ToString(), out var mv) && mv > 0) mxBox.Text = mv.ToString("0.##", fr);
             mxBox.LostFocus += (s1, e1) =>
             {
