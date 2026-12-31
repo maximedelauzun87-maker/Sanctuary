@@ -1250,7 +1250,7 @@ public partial class MainWindow : Window
     void FilterToggle_Click(object sender, RoutedEventArgs e)
     {
         FilterPanel.Visibility = FilterPanel.Visibility == Visibility.Visible ? Visibility.Collapsed : Visibility.Visible;
-        if (FilterPanel.Visibility == Visibility.Visible) { RefreshFilterTimes(); var mt = BackfillModesAsync(); }          // relance la récupération des modes de jeu si elle s'était arrêtée
+        if (FilterPanel.Visibility == Visibility.Visible) { if (fSideDirty && fLastAll != null) UpdateFilterSide(fLastAll); RefreshFilterTimes(); var mt = BackfillModesAsync(); }          // relance la récupération des modes de jeu si elle s'était arrêtée
     }
 
     void FilterCtl_Changed(object sender, SelectionChangedEventArgs e)
@@ -1401,6 +1401,7 @@ public partial class MainWindow : Window
         if (libFilter == "hidden") all = hiddenAll;
         // genres / plateformes proposés : uniquement ceux des jeux que je possède (hors liste de souhaits)
         RefreshFilterOptions(libFilter == "toplay" ? all : all.Where(g => g.Status != "toplay").ToList());
+        Mark("options de filtre");
 
         LibCols.Children.Clear(); LibColsLabel.Visibility = Visibility.Collapsed;      // barre des collections retirée de Ma bibliothèque
         var counts = all.GroupBy(g => g.Status ?? "").ToDictionary(x => x.Key, x => x.Count());
@@ -1431,6 +1432,7 @@ public partial class MainWindow : Window
             else if (fam != "Autres") foreach (var x in c.Games) inCon.Add(x.Id);
         }
         var detected = EmuDetectedGames();          // émulation = uniquement les jeux détectés (RPCS3 + ROM PS1 / PS2 / PSP / SNES / Wii)
+        Mark("jeux d'émulation");
         foreach (var dg in detected) inEmu.Add(dg.Id);
         bool IsPcG0(Game g) => !inRec.Contains(g.Id) && (inPc.Contains(g.Id) || (!inCon.Contains(g.Id) && !inEmu.Contains(g.Id) && !emuColl.Contains(g.Id) && IsPc(g)));
         bool IsConG0(Game g) => !inRec.Contains(g.Id) && (inCon.Contains(g.Id) || (!inPc.Contains(g.Id) && !inEmu.Contains(g.Id) && !emuColl.Contains(g.Id) && !IsPc(g)));
@@ -1450,6 +1452,7 @@ public partial class MainWindow : Window
             foreach (var eg in detected) if (!all.Any(x0 => x0.Id == eg.Id || (NormName(x0.Name) == NormName(eg.Name) && (IsEmuG(x0) || EmuEntryOf(x0) != null))) && haveIds.Add(eg.Id)) { ApplyLibStatus(eg); ApplyPlats(eg); emuExtra.Add(eg); }          // ApplyPlats : le logo de la console (PS2…) sur la jaquette
         }
         // abonnements : tout le catalogue de la collection (pas seulement les jeux déjà dans la bibliothèque)
+        Mark("extras émulation");
         var subExtra = new List<Game>();
         {
             var haveSub = all.Select(x0 => x0.Id).ToHashSet();

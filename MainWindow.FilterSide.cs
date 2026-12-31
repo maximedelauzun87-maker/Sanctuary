@@ -240,10 +240,19 @@ public partial class MainWindow
     }
 
     /// <summary>Construit le panneau la première fois, puis met à jour le nombre de jeux de chaque case et les listes (genres, studios…).</summary>
+    bool fSideDirty;
+
     void UpdateFilterSide(List<Game> all)
     {
-        EnsureFilterSide();
         fLastAll = all;
+        if (FilterPanel.Visibility != Visibility.Visible)          // panneau fermé : ses listes et compteurs (plusieurs secondes sur 2 400 jeux) ne sont refaits qu'à son ouverture
+        {
+            fSideDirty = true;
+            if (SelOf("time").Count > 0) RefreshFilterTimes();
+            return;
+        }
+        fSideDirty = false;
+        EnsureFilterSide();
         foreach (var gr in fGroups) UpdateFilterGroup(gr, all);
         int ok = all.Count(g => g.ModesChecked && g.PlayersChecked);          // avancement de la récupération des modes de jeu (IGDB, en tâche de fond)
         fNote.Visibility = ok < all.Count && all.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
