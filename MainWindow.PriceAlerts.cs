@@ -110,7 +110,7 @@ public partial class MainWindow
         }
         list.Children.Add(new TextBlock { Text = string.IsNullOrWhiteSpace(cfg.GgKey) && string.IsNullOrWhiteSpace(cfg.ItadKey)
                 ? "Pour voir les prix bas, saisis ta clé IsThereAnyDeal et/ou GG.deals (gratuites) dans Paramètres, section « Prix bas »."
-                : "Prix en euros · IsThereAnyDeal, GG.deals · 🏆 = au plus bas jamais vu · un jeu est listé dès qu'il est en réduction ou sous le prix que tu as fixé.", TextWrapping = TextWrapping.Wrap, FontSize = 11, Foreground = Res("MutedBrush"), Margin = new Thickness(0, 8, 0, 0) });
+                : "Prix en euros · IsThereAnyDeal, GG.deals, DLCompare · 🏆 = au plus bas jamais vu · un jeu est listé dès qu'il est en réduction ou sous le prix que tu as fixé.", TextWrapping = TextWrapping.Wrap, FontSize = 11, Foreground = Res("MutedBrush"), Margin = new Thickness(0, 8, 0, 0) });
         var refresh = new TextBlock { Text = "↻ Vérifier maintenant", FontSize = 12, Cursor = Cursors.Hand, Foreground = Res("AccentBrush"), Margin = new Thickness(0, 6, 0, 0) };
         refresh.MouseLeftButtonUp += (_, _) => { dealsPopup.IsOpen = false; var chk = CheckPriceAlertsAsync(true); };
         list.Children.Add(refresh);
@@ -141,6 +141,8 @@ public partial class MainWindow
                 try { found = await CheckWithItadAsync(wish, min); }
                 catch (Exception ex) { LogAdd("Prix : IsThereAnyDeal indisponible (" + ex.Message + ")"); }
             }
+            try { found = await MergeDlCompareAsync(wish, found); }
+            catch (Exception ex) { LogAdd("Prix : DLCompare indisponible (" + ex.Message + ")"); }
             if (!string.IsNullOrWhiteSpace(cfg.GgKey))
             {
                 try { found = await MergeGgDealsAsync(wish, found, min); }
@@ -156,7 +158,7 @@ public partial class MainWindow
             o["notified"] = na;
             File.WriteAllText(PriceFile, o.ToJsonString());
             ShowCachedDeals();
-            LogAdd("Prix : " + wish.Count + " jeu(x) de la liste de souhaits vérifié(s) (IsThereAnyDeal, GG.deals), " + found.Count + " prix bas, " + fresh.Count + " nouveau(x).");
+            LogAdd("Prix : " + wish.Count + " jeu(x) de la liste de souhaits vérifié(s) (IsThereAnyDeal, GG.deals, DLCompare), " + found.Count + " prix bas, " + fresh.Count + " nouveau(x).");
             if (fresh.Count > 0)
             {
                 var b = fresh.OrderByDescending(f => f.Low).ThenByDescending(f => f.Savings).First();
@@ -194,6 +196,33 @@ public partial class MainWindow
             var deal = new PriceDeal(g.Name, GgDealsClient.Money(best.V, p.Currency), regular > best.V ? GgDealsClient.Money(regular, p.Currency) : "", cut, best.Key ? "boutique de clés (GG.deals)" : "boutique officielle (GG.deals)", p.Url, isLow, best.V);
             if (idx >= 0) res[idx] = deal; else res.Add(deal);
         }
+        return res;
+    }
+
+    /// <summary>DLCompare (prix « dès » et remise lue sur la page du jeu) : jeu en réduction, ou sous le prix voulu. Marche aussi pour les jeux sans numéro Steam.</summary>
+    async Task<List<PriceDeal>> MergeDlCompareAsync(List<Game> wish, List<PriceDeal> found)
+    {
+        var res = found.ToList(); int n = 0;
+        foreach (var g in wish)
+        {
+            try
+            {
+                var r = await DlCompareClient.FindAsync(g.Name);
+                if (r == null || r.Price <= 0) continue;
+                n++;
+                var key = NormName(g.Name);
+                int cut = r.Cut > 0 ? r.Cut : (r.Old > r.Price ? (int)Math.Round((1 - r.Price / r.Old) * 100) : 0);
+                double mxd = MaxFor(g);
+                if (!(cut >= PriceMinSavings() || (mxd > 0 && r.Price <= mxd))) continue;
+                int idx = res.FindIndex(f => NormName(f.Name) == key);
+                if (idx >= 0 && res[idx].Num > 0 && res[idx].Num <= r.Price + 0.005) continue;          // une offre au moins aussi bonne est déjà signalée
+                var deal = new PriceDeal(g.Name, EurText(r.Price), r.Old > r.Price ? EurText(r.Old) : "", cut, "DLCompare", r.Url, false, r.Price);
+                if (idx >= 0) res[idx] = deal; else res.Add(deal);
+            }
+            catch { }
+            await Task.Delay(300);
+        }
+        LogAdd("Prix : DLCompare, " + n + " prix lu(s) sur " + wish.Count + " jeu(x).");
         return res;
     }
 
