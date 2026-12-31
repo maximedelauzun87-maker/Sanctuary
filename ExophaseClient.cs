@@ -145,7 +145,7 @@ public class ExophaseClient
         if (arr == null || arr.Count == 0) throw new Exception("liste de jeux vide");
         log?.Invoke($"Exophase : {arr.Count} jeux reçus. Exemple : " + Cut(arr[0]?.ToJsonString(), 900));
 
-        var list = new List<AchGame>();
+        var list = new List<AchGame>(); var diagSeen = new HashSet<string>();
         foreach (var g in arr)
         {
             if (g is not System.Text.Json.Nodes.JsonObject o) continue;
@@ -161,6 +161,8 @@ public class ExophaseClient
             var links = new Dictionary<string, string>();
             CollectLinks(o, "", links, 0);
             double playMin = FindPlayMinutes(o, 0);
+            if (title.Contains("grand theft auto vi", StringComparison.OrdinalIgnoreCase) || (diagSeen.Count < 10 && diagSeen.Add(platform ?? "?")))          // diagnostic temporaire : GTA VI et un exemple par plateforme (Sony, Nintendo, Xbox…) : ce qu'Exophase envoie et ce que Sanctuary en retient
+                log?.Invoke("Exophase diagnostic [" + (platform ?? "?") + "] « " + title + " » : obtenus " + earned + " / " + total + ", temps " + playMin + " min, dernière partie " + last + ", adresses " + links.Count + ". Fiche : " + Cut(o.ToJsonString(), 1500));
             list.Add(new AchGame
             {
                 Source = "exo", Name = title, Icon = Image(meta) ?? Image(o), Earned = earned, Total = total,
