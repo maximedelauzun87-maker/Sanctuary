@@ -19,7 +19,12 @@ public partial class MainWindow
             void Union(Game a, Game b) { var ra = Find(a); var rb = Find(b); if (ra != rb) parent[rb] = ra; }
             foreach (var g in xb) parent[g] = g;
             foreach (var grp in xb.GroupBy(g => Key(g.Name)).Where(x => x.Key.Length >= 3 && x.Count() > 1)) { var f = grp.First(); foreach (var o in grp.Skip(1)) Union(f, o); }
-            foreach (var grp in xb.Where(g => !string.IsNullOrWhiteSpace(g.Image)).GroupBy(g => g.Image).Where(x => x.Count() > 1)) { var f = grp.First(); foreach (var o in grp.Skip(1)) Union(f, o); }
+            foreach (var grp in xb.Where(g => !string.IsNullOrWhiteSpace(g.Image)).GroupBy(g => g.Image).Where(x => x.Count() > 1))
+            {
+                // même jaquette ET titres voisins seulement : une image par défaut partagée ne doit pas fusionner deux jeux différents (c'est ce qui faisait disparaître des jeux récents sans jaquette propre)
+                var f = grp.First(); var kf = Key(f.Name);
+                foreach (var o in grp.Skip(1)) { var ko = Key(o.Name); if (kf.Length >= 5 && ko.Length >= 5 && (kf.Contains(ko) || ko.Contains(kf))) Union(f, o); }
+            }
             foreach (var grp in xb.GroupBy(Find).Where(x => x.Count() > 1))
             {
                 var keep = grp.OrderByDescending(Score).ThenBy(g => g.Name.Length).First();
