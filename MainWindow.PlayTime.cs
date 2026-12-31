@@ -7,7 +7,7 @@ using System.Windows.Controls;
 
 namespace RAWGame;
 
-/// <summary>Temps de jeu (mesuré depuis les lancements faits par Sanctuary) et sauvegardes de jeux (Ludusavi).</summary>
+/// <summary>Temps de jeu (mesuré depuis les lancements faits par Sanctuary).</summary>
 public partial class MainWindow
 {
     // ------------------------------------------------------------ temps de jeu
@@ -225,11 +225,6 @@ public partial class MainWindow
             finally { lock (playTracking) playTracking.Remove(g.Id); try { cfg.Save(); } catch { } steamPlayAt = DateTime.MinValue; _ = RefreshSteamPlayAsync(); }
             if (played) _ = Dispatcher.BeginInvoke(new Action(RefocusBigPicture));      // jeu réellement lancé puis fermé : le Big Picture reprend la main
             if (played) await ReportTotalAfterGameAsync(g);          // jeu fermé : le temps total est recalculé et affiché
-            if (played && cfg.BackupAuto && !string.IsNullOrWhiteSpace(cfg.BackupDir))
-            {
-                var res = await RunBackupAsync("backup", new[] { g.Name }, _ => { });
-                await Dispatcher.InvokeAsync(() => SetStatus(res.StartsWith("OK") ? $"💾 Sauvegarde de « {g.Name} » faite." : $"💾 Sauvegarde de « {g.Name} » : {res.Split('\n')[0]}"));
-            }
         });
     }
 
@@ -346,99 +341,10 @@ public partial class MainWindow
         return true;
     }
 
-    // ------------------------------------------------------------ sauvegardes (Ludusavi)
-    static string LudusaviExe() => Path.Combine(Paths.Data, "tools", "ludusavi", "ludusavi.exe");
-
-    async Task<string> EnsureLudusaviAsync(Action<string> say)
-    {
-        var exe = LudusaviExe();
-        if (File.Exists(exe)) return exe;
-        try
-        {
-            say("Téléchargement de Ludusavi (une seule fois)…");
-            var js = JsonNode.Parse(await freeHttp.GetStringAsync("https://api.github.com/repos/mtkennerly/ludusavi/releases/latest"));
-            var url = (js?["assets"] as JsonArray ?? new()).Select(a => (Name: a?["name"]?.ToString() ?? "", Url: a?["browser_download_url"]?.ToString()))
-                .FirstOrDefault(a => a.Name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase) && a.Name.Contains("win64", StringComparison.OrdinalIgnoreCase)).Url;
-            if (url == null) return null;
-            var dir = Path.GetDirectoryName(exe); Directory.CreateDirectory(dir);
-            var tmp = Path.Combine(Path.GetTempPath(), "sanctuary_ludusavi.zip");
-            File.WriteAllBytes(tmp, await freeHttp.GetByteArrayAsync(url));
-            await Task.Run(() => ZipFile.ExtractToDirectory(tmp, dir, true));
-            try { File.Delete(tmp); } catch { }
-            return File.Exists(exe) ? exe : null;
-        }
-        catch { return null; }
-    }
-
-    static async Task<(int Code, string Output)> RunToolAsync(string exe, string args, int timeoutMs)
-    {
-        return await Task.Run(() =>
-        {
-            try
-            {
-                var psi = new ProcessStartInfo(exe, args) { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false, CreateNoWindow = true, StandardOutputEncoding = System.Text.Encoding.UTF8, StandardErrorEncoding = System.Text.Encoding.UTF8 };
-                using var p = Process.Start(psi);
-                ChildJob.Add(p);
-                var o = p.StandardOutput.ReadToEndAsync(); var e = p.StandardError.ReadToEndAsync();
-                if (!p.WaitForExit(timeoutMs)) { try { p.Kill(true); } catch { } return (-2, "délai dépassé"); }
-                return (p.ExitCode, (o.Result + "\n" + e.Result).Trim());
-            }
-            catch (Exception ex) { return (-1, ex.Message); }
-        });
-    }
-
-    /// <summary>verb = « backup » ou « restore » ; games vide = tous les jeux détectés par Ludusavi.</summary>
-    async Task<string> RunBackupAsync(string verb, IEnumerable<string> games, Action<string> say)
-    {
-        if (string.IsNullOrWhiteSpace(cfg.BackupDir)) return "Choisis d'abord un dossier de sauvegarde.";
-        var exe = await EnsureLudusaviAsync(say);
-        if (exe == null) return "Ludusavi est introuvable et n'a pas pu être téléchargé.";
-        try { Directory.CreateDirectory(cfg.BackupDir); } catch (Exception ex) { return "Dossier de sauvegarde inutilisable : " + ex.Message; }
-        var args = $"{verb} --force --path \"{cfg.BackupDir}\"" + string.Concat(games.Select(n => " \"" + n.Replace("\"", "") + "\""));
-        say(verb == "backup" ? "Sauvegarde en cours…" : "Restauration en cours…");
-        var (code, output) = await RunToolAsync(exe, args, 1800000);
-        if (code == 0 && verb == "backup") { cfg.BackupLast = Fr.Now; try { cfg.Save(); } catch { } }
-        var tail = output.Length > 1800 ? "…" + output[^1800..] : output;
-        return code == 0 ? "OK\n" + tail : $"Échec (code {code})\n{tail}";
-    }
-
     void BuildBackupPage()
     {
         BackupPanel.Children.Clear();
-        var output = new TextBox { IsReadOnly = true, Height = 170, TextWrapping = TextWrapping.Wrap, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Margin = new Thickness(0, 10, 0, 0), FontFamily = new System.Windows.Media.FontFamily("Consolas"), FontSize = 12 };
-        void Say(string t) => Dispatcher.BeginInvoke(() => { output.Text = t; });
-
-        var dirTxt = TlText(string.IsNullOrWhiteSpace(cfg.BackupDir) ? "Aucun dossier choisi" : cfg.BackupDir, 14, true);
-        var dirRow = new StackPanel();
-        dirRow.Children.Add(TlText("Dossier des sauvegardes", 12, false, true)); dirRow.Children.Add(dirTxt);
-        var b1 = new WrapPanel { Margin = new Thickness(0, 8, 0, 0) };
-        b1.Children.Add(TlBtn("📁  Choisir le dossier…", () =>
-        {
-            using var dlg = new System.Windows.Forms.FolderBrowserDialog { Description = "Dossier où copier les sauvegardes de jeux", ShowNewFolderButton = true };
-            if (dlg.ShowDialog() != System.Windows.Forms.DialogResult.OK) return;
-            cfg.BackupDir = dlg.SelectedPath; cfg.Save(); dirTxt.Text = cfg.BackupDir;
-        }, true));
-        var auto = new CheckBox { Content = "Sauvegarder automatiquement un jeu quand je le quitte (si Sanctuary l'a lancé)", IsChecked = cfg.BackupAuto, Margin = new Thickness(0, 10, 0, 0), Foreground = Res("TextBrush") };
-        auto.Click += (_, _) => { cfg.BackupAuto = auto.IsChecked == true; cfg.Save(); };
-        dirRow.Children.Add(b1); dirRow.Children.Add(auto);
-        BackupPanel.Children.Add(TlCard(dirRow));
-
-        List<string> names; lock (lib.Lock) names = lib.Games.Values.Where(g => g.Status != "toplay").Select(g => g.Name).OrderBy(n => n, StringComparer.CurrentCultureIgnoreCase).ToList();
-        var combo = new ComboBox { MinWidth = 320, Margin = new Thickness(0, 0, 10, 6), ItemsSource = names, IsEditable = true };
-        var actRow = new WrapPanel();
-        actRow.Children.Add(combo);
-        actRow.Children.Add(TlBtn("💾  Sauvegarder ce jeu", async () => { if (combo.Text.Length > 0) Say(await RunBackupAsync("backup", new[] { combo.Text }, Say)); }, true));
-        actRow.Children.Add(TlBtn("♻  Restaurer ce jeu", async () =>
-        {
-            if (combo.Text.Length == 0) return;
-            if (MessageBox.Show(this, $"Restaurer la dernière sauvegarde de « {combo.Text} » ?\n\nLes sauvegardes actuelles du jeu seront remplacées.", "Restaurer", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes) return;
-            Say(await RunBackupAsync("restore", new[] { combo.Text }, Say));
-        }));
-        var allBtn = TlBtn("📦  Sauvegarder tous les jeux détectés", async () => Say(await RunBackupAsync("backup", Array.Empty<string>(), Say)));
-        var col = new StackPanel(); col.Children.Add(TlText("Un jeu", 12, false, true)); col.Children.Add(actRow);
-        col.Children.Add(TlText("Tout", 12, false, true)); col.Children.Add(allBtn);
-        if (cfg.BackupLast > 0) col.Children.Add(TlText("Dernière sauvegarde : " + DateTimeOffset.FromUnixTimeSeconds((long)cfg.BackupLast).LocalDateTime.ToString("dd/MM/yyyy HH:mm"), 12, false, true));
-        col.Children.Add(output);
-        BackupPanel.Children.Add(TlCard(col));
+        emuSaveCard = null; accesCard = null;
+        EnsureEmuSaveCard(); EnsureAccesCard();
     }
 }

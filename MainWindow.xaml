@@ -932,7 +932,7 @@
             <Border x:Name="ParC8" Style="{StaticResource Card}" Visibility="Collapsed">
               <StackPanel>
                 <TextBlock Text="💾  Sauvegardes de jeux" Style="{StaticResource CardTitle}"/>
-                <TextBlock Style="{StaticResource Hint}" Margin="0,4,0,8" Text="Sanctuary copie les sauvegardes de tes jeux dans le dossier de ton choix, avec Ludusavi (téléchargé automatiquement ; il connaît l'emplacement des sauvegardes de plus de 20 000 jeux). Choisis un dossier OneDrive, Dropbox ou Google Drive pour les avoir aussi dans le cloud."/>
+                <TextBlock Style="{StaticResource Hint}" Margin="0,4,0,8" Text="Accès rapide à tes sauvegardes de jeux et à tes captures d'écran, et copie des sauvegardes d'émulateurs."/>
                 <StackPanel x:Name="BackupPanel"/>
               </StackPanel>
             </Border>
