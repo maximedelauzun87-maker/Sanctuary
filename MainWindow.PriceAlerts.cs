@@ -83,15 +83,25 @@ public partial class MainWindow
             var row = new Border { Padding = new Thickness(8, 6, 8, 6), CornerRadius = new CornerRadius(8), Cursor = Cursors.Hand, Background = Brushes.Transparent, Margin = new Thickness(0, 0, 0, 2) };
             var st = new StackPanel();
             st.Children.Add(new TextBlock { Text = d.Name, FontWeight = FontWeights.SemiBold, Foreground = Res("TextBrush"), TextTrimming = TextTrimming.CharacterEllipsis });
-            st.Children.Add(new TextBlock { Text = (d.Low ? "🏆 " : "") + d.Sale + (d.Normal.Length > 0 ? "  (au lieu de " + d.Normal + ")" : "") + (d.Savings > 0 ? "  ·  −" + d.Savings + " %" : "") + (d.Store.Length > 0 ? "  ·  " + d.Store : "") + (d.Low ? "  ·  plus bas jamais vu" : ""), FontSize = 12, Foreground = Res("MutedBrush") });
-            var cmp = new WrapPanel { Margin = new Thickness(0, 2, 0, 0) };
-            foreach (var (cn, cu) in new[] { ("IsThereAnyDeal", "https://www.google.com/search?q=" + Uri.EscapeDataString(d.Name + " prix site:isthereanydeal.com")), ("GG.deals", "https://www.google.com/search?q=" + Uri.EscapeDataString(d.Name + " prix site:gg.deals")) })
+            st.Children.Add(new TextBlock { Text = (d.Low ? "🏆 " : "") + d.Sale + (d.Normal.Length > 0 ? "  (au lieu de " + d.Normal + ")" : "") + (d.Savings > 0 ? "  ·  −" + d.Savings + " %" : "") + (d.Low ? "  ·  plus bas jamais vu" : ""), FontSize = 12, Foreground = Res("MutedBrush") });
+            if (!string.IsNullOrEmpty(d.Url))          // site au prix le plus bas : pastille avec sa lettre et son nom (couleur propre à chaque site), un clic ouvre l'offre
             {
-                var cl = new TextBlock { Text = cn, FontSize = 11, Foreground = Res("AccentBrush"), Cursor = Cursors.Hand, Margin = new Thickness(0, 0, 10, 0), ToolTip = "Comparer « " + d.Name + " » sur " + cn };
-                var cuu = cu; cl.MouseLeftButtonUp += (s2, e2) => { e2.Handled = true; dealsPopup.IsOpen = false; OpenInBrowser(cuu); };
-                cmp.Children.Add(cl);
+                var siteName = d.Store.Length > 0 ? d.Store : "Voir l'offre";
+                int hue = 0; foreach (var ch in siteName.ToLowerInvariant()) hue = (hue * 31 + ch) % 360;
+                Color Hsv(double h, double sat, double val)
+                {
+                    double c = val * sat, x = c * (1 - Math.Abs(h / 60 % 2 - 1)), m = val - c; double r = 0, g2 = 0, b2 = 0;
+                    if (h < 60) { r = c; g2 = x; } else if (h < 120) { r = x; g2 = c; } else if (h < 180) { g2 = c; b2 = x; } else if (h < 240) { g2 = x; b2 = c; } else if (h < 300) { r = x; b2 = c; } else { r = c; b2 = x; }
+                    return Color.FromRgb((byte)((r + m) * 255), (byte)((g2 + m) * 255), (byte)((b2 + m) * 255));
+                }
+                var siteCol = Hsv(hue, 0.65, 0.85);
+                var pill = new StackPanel { Orientation = Orientation.Horizontal };
+                pill.Children.Add(new Border { Width = 18, Height = 18, CornerRadius = new CornerRadius(9), Background = new SolidColorBrush(siteCol), Margin = new Thickness(0, 0, 6, 0),
+                    Child = new TextBlock { Text = siteName.Substring(0, 1).ToUpperInvariant(), FontSize = 11, FontWeight = FontWeights.Bold, Foreground = Brushes.White, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center } });
+                pill.Children.Add(new TextBlock { Text = siteName + "  ➜", FontSize = 12, FontWeight = FontWeights.SemiBold, Foreground = new SolidColorBrush(siteCol), VerticalAlignment = VerticalAlignment.Center });
+                st.Children.Add(new Border { Margin = new Thickness(0, 4, 0, 0), HorizontalAlignment = HorizontalAlignment.Left, Padding = new Thickness(6, 3, 10, 3), CornerRadius = new CornerRadius(12),
+                    Background = new SolidColorBrush(Color.FromArgb(0x30, siteCol.R, siteCol.G, siteCol.B)), Child = pill, ToolTip = "Ouvrir l'offre la moins chère" });
             }
-            st.Children.Add(cmp);
             row.Child = st;
             row.MouseEnter += (_, _) => row.Background = new SolidColorBrush(Color.FromArgb(0x30, 255, 255, 255));
             row.MouseLeave += (_, _) => row.Background = Brushes.Transparent;
