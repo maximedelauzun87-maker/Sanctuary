@@ -1700,7 +1700,7 @@ public partial class DetailWindow : Window
         var q = Uri.EscapeDataString(game.Name);
         bool wish = game.Status == "toplay";
         // comparateurs de prix (jeu numérique)
-        foreach (var (cn, ch) in new[] { ("DLCompare", "https://www.dlcompare.fr/search?q=" + q), ("GG.deals", "https://www.google.com/search?q=" + Uri.EscapeDataString(game.Name + " prix site:gg.deals")) })
+        foreach (var (cn, ch) in new[] { ("IsThereAnyDeal", "https://www.google.com/search?q=" + Uri.EscapeDataString(game.Name + " prix site:isthereanydeal.com")), ("GG.deals", "https://www.google.com/search?q=" + Uri.EscapeDataString(game.Name + " prix site:gg.deals")) })
         {
             CmpPanel.Children.Add(StoreChip(cn, ch, "💰", out _));
         }
@@ -1708,8 +1708,8 @@ public partial class DetailWindow : Window
         // occasion : Vinted et Leboncoin (pas d'API publique : la recherche s'ouvre dans le navigateur)
         var consoleLbl = ConsoleLabel();
         var qq = Uri.EscapeDataString((game.Name + " " + (consoleLbl ?? "")).Trim());
-        UsedPanel.Children.Add(StoreChip("Vinted", "https://www.vinted.fr/catalog?search_text=" + qq, "👕", out _));
-        UsedPanel.Children.Add(StoreChip("Leboncoin", "https://www.leboncoin.fr/recherche?category=43&text=" + qq, "🟠", out _));
+        UsedPanel.Children.Add(StoreChip("Vinted", "https://www.vinted.fr/catalog?search_text=" + qq + "&order=price_low_to_high", "👕", out _));
+        UsedPanel.Children.Add(StoreChip("Leboncoin", "https://www.leboncoin.fr/recherche?category=43&text=" + qq + "&sort=price&order=asc", "🟠", out _));
         UsedHdr.Visibility = Visibility.Visible;
         if (!HideStores()) { StoresCard.Visibility = Visibility.Visible; StoresBox.Visibility = Visibility.Visible; }
         if (!wish) return;
@@ -1740,11 +1740,6 @@ public partial class DetailWindow : Window
                 var best = (entry?["deals"] as System.Text.Json.Nodes.JsonArray ?? new()).Where(d => d?["price"]?["amount"] != null).OrderBy(d => d["price"]["amount"].GetValue<double>()).FirstOrDefault();
                 if (best != null) { double v = best["price"]["amount"].GetValue<double>(); lock (found) found.Add(("IsThereAnyDeal · " + (best["shop"]?["name"]?.ToString() ?? "?"), v, ItadClient.Money(v, best["price"]["currency"]?.ToString()), best["url"]?.ToString())); }
             }
-            async Task DlPart()
-            {
-                var r = await DlCompareClient.FindAsync(game.Name);
-                if (r != null && r.Price > 0) lock (found) found.Add(("DLCompare (dès)", r.Price, r.Price.ToString("0.00", System.Globalization.CultureInfo.GetCultureInfo("fr-FR")) + " €", r.Url));
-            }
             async Task GgPart()
             {
                 if (string.IsNullOrWhiteSpace(cfg.GgKey) || game.SteamApp <= 0) return;
@@ -1755,7 +1750,7 @@ public partial class DetailWindow : Window
                 if (p.Keyshops is double k1 && k1 > 0) lock (found) found.Add(("GG.deals · boutiques de clés", k1, GgDealsClient.Money(k1, p.Currency), gu));
             }
             async Task Safe(Func<Task> f, string n) { try { await f(); } catch (Exception ex) { main.LogAdd("Prix " + n + " (" + game.Name + ") : " + ex.Message); } }
-            await Task.WhenAll(Safe(ItadPart, "IsThereAnyDeal"), Safe(DlPart, "DLCompare"), Safe(GgPart, "GG.deals"));
+            await Task.WhenAll(Safe(ItadPart, "IsThereAnyDeal"), Safe(GgPart, "GG.deals"));
             if (!IsLoaded) return;
             bestBox.Children.Remove(status);
             if (found.Count == 0) bestBox.Children.Add(new TextBlock { Text = "Aucun prix trouvé" + (string.IsNullOrWhiteSpace(cfg.GgKey) && string.IsNullOrWhiteSpace(cfg.ItadKey) ? " : ajoute ta clé IsThereAnyDeal ou GG.deals dans Paramètres (carte « Prix bas »)." : "."), Foreground = muted, FontSize = 12, TextWrapping = TextWrapping.Wrap });
