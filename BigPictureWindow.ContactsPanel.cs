@@ -30,7 +30,7 @@ public partial class BigPictureWindow
             fRootGrid.Children.Add(contactsPop);
         }
         FillContactsPanel();
-        contactsPop.MaxHeight = Math.Max(300, fRootGrid.ActualHeight - 150);
+        contactsPop.MaxHeight = Math.Max(300, fRootGrid.ActualHeight - 210);
         contactsPop.Visibility = Visibility.Visible; contactsOn = true; cIx = 0; ContactsFocus();
         BigSound.Move();
     }

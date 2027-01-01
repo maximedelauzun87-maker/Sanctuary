@@ -8,7 +8,8 @@ namespace RAWGame;
 public partial class BigPictureWindow
 {
     Style shelfBaseF, shelfBaseDeckF; Border deckBar; TextBlock deckBarTab, deckBarNote;
-    double TileW => main.Cfg.BigDeck && !gridMode ? 320 : 190;
+    const bool DeckLandscape = false;          // tuiles paysage désactivées : jaquettes verticales conservées
+    double TileW => DeckLandscape && main.Cfg.BigDeck && !gridMode ? 320 : 190;
 
     const string LandscapeTileXaml = @"
 <DataTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'>
@@ -38,7 +39,7 @@ public partial class BigPictureWindow
     void ApplyTileShape()
     {
         if (shelfBaseF == null) return;
-        bool land = main.Cfg.BigDeck && !gridMode;
+        bool land = DeckLandscape && main.Cfg.BigDeck && !gridMode;
         if (land)
         {
             shelfBaseDeckF ??= MakeDeckStyle();
@@ -85,6 +86,17 @@ public partial class BigPictureWindow
             Background = new SolidColorBrush(Color.FromArgb(0x70, 10, 12, 20)), BorderBrush = new SolidColorBrush(Color.FromArgb(0x28, 255, 255, 255)), BorderThickness = new Thickness(1), Child = row };
         deckBar.MouseLeftButtonUp += (_, _) => ToggleMenuPanel();
         return deckBar;
+    }
+
+    /// <summary>Aide de la fiche de jeu, avec les boutons de la manette branchée (Xbox, PlayStation, Nintendo / 8BitDo).</summary>
+    internal string SheetHint()
+    {
+        string ok = "A", bk = "B", vid = "X", ed = "Y";
+        var st = PadStyle();
+        if (st == "sony") { ok = "✕"; bk = "○"; vid = "□"; ed = "△"; }
+        else if (st == "nintendo") { ok = "B"; bk = "A"; vid = "Y"; ed = "X"; }          // disposition Nintendo : lettres imprimées déplacées par rapport à Xbox
+        const string sep = "    ·    ";
+        return "↵ / " + ok + "  valider" + sep + "◀ ▶ ▲ ▼ / stick  se déplacer" + sep + "stick droit  défiler" + sep + "V / " + vid + "  vidéo" + sep + "Y / " + ed + "  éditer les métadonnées" + sep + "Échap / " + bk + "  retour";
     }
 
     void UpdateDeckBar()

@@ -64,6 +64,8 @@ La plateforme **Recompilation** de ta bibliothèque a son propre filtre **Recomp
 
 Interface plein écran pensée pour la manette (XInput, DualShock/DualSense, Switch, Wiimote…), **sans curseur de souris** (sauf dans les sous-fenêtres). À l'ouverture, un **écran d'entrée** propose deux grandes tuiles : **PC** ou **Rétro** (B revient à cet écran). Bibliothèque par familles (Jeux PC / Émulation, avec le nom de l'émulateur : DuckStation, PCSX2, RPCS3), fiches, lancement, overlay en jeu avec succès (Guide l'ouvre aussi par-dessus un émulateur, sans sortir du plein écran), musique d'ambiance et sons.
 
+**Style Steam Deck** (activé par défaut, **F8** pour l'activer / le désactiver) : l'accueil s'ouvre sur « Récents », avec les boutons **Jouer** / **Fiche** sous le titre, le fond du jeu sélectionné, et une barre d'état au centre du haut (catégorie courante, nombre d'offres ; l'heure et les batteries restent à droite). Le **menu ☰** (pastille en haut à droite, **F5**) donne accès à l'accueil, à toute la bibliothèque, à chaque catégorie (dont « En cours » et « Histoire terminée »), au passage PC / Émulation, à la recherche, aux filtres, aux contacts, aux captures et à l'option Steam Deck. Les aides du bas et de la fiche de jeu suivent la manette branchée (Xbox, PlayStation, Nintendo / 8BitDo : A et B inversés). Sur la fiche, « Captures et vidéos » suit la description, la note IGDB / Metacritic s'affiche en pastilles et l'édition des métadonnées est un discret ✎.
+
 ## Données
 
 `%APPDATA%\Sanctuary` : `config.json`, bibliothèque, collections, caches (jaquettes, descriptions, traductions, RPCS3, émulateurs), `achievements.json`, journal. Rien n'est envoyé à un serveur autre que les services utilisés (IGDB, boutiques, SteamGridDB, DeepL, Exophase pour le profil de succès).
@@ -82,7 +84,7 @@ L'application est une classe partielle `MainWindow` répartie en `MainWindow.<Su
 |---|---|
 | `MainWindow.xaml(.cs)`, `MainWindow.Pages.cs`, `Collections.cs` | Fenêtre principale, bibliothèque, familles, collections |
 | `DetailWindow.xaml(.cs)` | Fiche d'un jeu, boutons de plateformes, progression d'installation |
-| `BigPictureWindow.cs`, `BigSheet.cs`, `BigSound.cs` | Mode Big Picture |
+| `BigPictureWindow.cs`, `BigPictureWindow.Menu.cs` (menu ☰), `BigPictureWindow.Deck.cs` (style Steam Deck), `BigSheet.cs`, `BigSound.cs` | Mode Big Picture |
 | `MainWindow.Overlay.cs`, `MainWindow.AchGuide.cs`, `AchGuideWindow.cs`, `GuideBrowser.cs` | Overlay en jeu et astuces de succès |
 | `MainWindow.Ach.cs`, `Achievements.cs`, `AchSources.cs`, `MainWindow.EpicAch.cs` | Succès (toutes sources) |
 | `MainWindow.Downloads.cs`, `SteamLocal.cs`, `ProcTree.cs`, `MainWindow.SteamInstall.cs` | Steam : installation, pause, arrêt |

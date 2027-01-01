@@ -537,10 +537,10 @@ public partial class BigPictureWindow : Window
             XHint("Start", null, "Menu");
             return;
         }
-        if (style == "nintendo")          // 8BitDo en X-input : les lettres imprimées sont les mêmes que sur Xbox (A valide, B revient), mais placées comme sur Nintendo
+        if (style == "nintendo")          // 8BitDo en X-input : disposition Nintendo : le bouton du bas (marqué B) valide, celui de droite (marqué A) revient
         {
-            XHint("A", Color.FromRgb(239, 68, 68), "Ouvrir");
-            XHint("B", Color.FromRgb(250, 204, 21), "Retour");
+            XHint("B", Color.FromRgb(250, 204, 21), "Ouvrir");
+            XHint("A", Color.FromRgb(239, 68, 68), "Retour");
             XHint("L  R", null, "◀ Plateforme ▶");
             XHint("R3", null, "PC / Rétro");
             XHint("Select", null, "Rechercher");
@@ -1193,7 +1193,7 @@ public partial class BigPictureWindow : Window
         catch { }
     }
 
-    static readonly HashSet<string> ViewTabNames = new() { "Tous", "Récents", "Installés", "Non installés" };
+    static readonly HashSet<string> ViewTabNames = new() { "Tous", "Récents", "Installés", "Non installés", "En cours", "Histoire terminée" };
 
     /// <summary>Onglets « d'affichage » (Tous, Récents, Installés, Non installés) de l'espace choisi : ils se règlent dans les filtres, la barre du haut ne garde que les logos des plateformes.</summary>
     List<int> ViewTabs()
@@ -1397,6 +1397,8 @@ public partial class BigPictureWindow : Window
         }));
         tabs.Add(("Installés", () => Sorted(LibGames().Where(g => g.LaunchVisibility == Visibility.Visible))));
         tabs.Add(("Non installés", () => Sorted(LibGames().Where(g => g.LaunchVisibility != Visibility.Visible))));
+        tabs.Add(("En cours", () => Sorted(LibGames().Where(g => g.Status == "playing"))));
+        tabs.Add(("Histoire terminée", () => Sorted(LibGames().Where(g => g.Status == "dropped" || g.Status == "beat"))));
         foreach (var store in PcStores)
         {
             var colName = store;

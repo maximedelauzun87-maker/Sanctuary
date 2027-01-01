@@ -16,8 +16,10 @@ public class BigSheet : Grid
     readonly Game game;
     readonly Action close;
     readonly ScrollViewer scroll = new() { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
-    readonly StackPanel body = new() { Margin = new Thickness(0, 0, 30, 40) };
+    readonly StackPanel body = new() { Margin = new Thickness(0, 0, 30, 70) };
     readonly StackPanel launchRow = new() { Orientation = Orientation.Vertical, Margin = new Thickness(0, 18, 0, 0), HorizontalAlignment = HorizontalAlignment.Center };
+    readonly WrapPanel infoPills = new() { Margin = new Thickness(0, 0, 0, 12) };
+    static Border InfoPill(string text, Brush bg) => new() { CornerRadius = new CornerRadius(14), Padding = new Thickness(12, 4, 12, 4), Margin = new Thickness(0, 0, 8, 6), Background = bg, Child = new TextBlock { Text = text, FontSize = 14, FontWeight = FontWeights.Bold, Foreground = Brushes.Black } };
     readonly TextBlock info = new() { FontSize = 15, Foreground = new SolidColorBrush(Color.FromRgb(200, 205, 222)), TextWrapping = TextWrapping.Wrap, LineHeight = 24 };
     readonly TextBlock desc = new() { FontSize = 16, Foreground = new SolidColorBrush(Color.FromRgb(225, 228, 238)), TextWrapping = TextWrapping.Wrap, LineHeight = 25, Text = "Chargement de la description…" };
     readonly StackPanel achBox = new();
@@ -50,7 +52,7 @@ public class BigSheet : Grid
     {
         this.allGames = allGames; this.goTo = goTo;
         this.main = main; this.owner = owner; this.game = game; this.close = close; this.accent = accent;
-        Background = new SolidColorBrush(Color.FromArgb(0xF0, 8, 10, 16));
+        Background = new SolidColorBrush(Color.FromRgb(8, 10, 16));          // opaque : plus de ghost de l'accueil derrière la fiche
         ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(400) });
         ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         Margin = new Thickness(0);
@@ -68,11 +70,11 @@ public class BigSheet : Grid
         try { var (pt, pd) = main.PlayTimeInfo(game); playTotal.Text = pt; playDetail.Text = pd; } catch { playTotal.Text = "—"; }
         var infoPanel = new StackPanel();
         infoPanel.Children.Add(new TextBlock { Text = "TEMPS DE JEU", FontSize = 12, FontWeight = FontWeights.Bold, Foreground = Muted });
-        infoPanel.Children.Add(playTotal); infoPanel.Children.Add(playDetail); infoPanel.Children.Add(info);
+        infoPanel.Children.Add(playTotal); infoPanel.Children.Add(playDetail); infoPanel.Children.Add(infoPills); infoPanel.Children.Add(info);
         left.Children.Add(Card("INFORMATIONS", infoPanel, new Thickness(0, 18, 0, 6)));
         var editRow = new StackPanel { Orientation = Orientation.Horizontal };
-        editRow.Children.Add(new TextBlock { Text = "✏  Éditer les métadonnées", FontSize = 15, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center });
-        var editBtn = new Border { CornerRadius = new CornerRadius(22), Padding = new Thickness(18, 8, 18, 8), Margin = new Thickness(0, 4, 0, 0), Cursor = Cursors.Hand, HorizontalAlignment = HorizontalAlignment.Left, Child = editRow,
+        editRow.Children.Add(new TextBlock { Text = "✎", FontSize = 20, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center });
+        var editBtn = new Border { CornerRadius = new CornerRadius(22), Width = 44, Height = 44, Margin = new Thickness(0, 4, 0, 0), Cursor = Cursors.Hand, HorizontalAlignment = HorizontalAlignment.Left, Child = editRow, ToolTip = "Éditer les métadonnées (Y)",
             Background = new SolidColorBrush(Color.FromArgb(0x30, 255, 255, 255)), BorderBrush = new SolidColorBrush(Color.FromArgb(0x50, 255, 255, 255)), BorderThickness = new Thickness(1) };
         editBtn.MouseLeftButtonUp += (_, _) => EditMeta();
         Register(editBtn);
@@ -94,11 +96,11 @@ public class BigSheet : Grid
 
         BuildGuides();
         body.Children.Add(Card("À PROPOS DE CE JEU", desc));
+        body.Children.Add(Card("CAPTURES ET VIDÉOS", mediaBox));
         extrasCardEl = Card("EXTRAS DU JEU", extrasBox); extrasCardEl.Visibility = Visibility.Collapsed; body.Children.Add(extrasCardEl);
         achCardEl = Card("MES SUCCÈS ET TROPHÉES", achBox); body.Children.Add(achCardEl);
         body.Children.Add(Card("DURÉE POUR FINIR LE JEU", ttbBox));
         body.Children.Add(Card("SOLUCE ET GUIDES", guidesBox));
-        body.Children.Add(Card("CAPTURES ET VIDÉOS", mediaBox));
         body.Children.Add(Card("JEUX SIMILAIRES", gamesBox));
         scroll.Content = body;
         var right = new Grid { Margin = new Thickness(20, 70, 50, 20) };
@@ -109,8 +111,9 @@ public class BigSheet : Grid
         SetRow(scroll, 1); right.Children.Add(scroll);
         SetColumn(right, 1); Children.Add(right);
 
-        var hint = new TextBlock { Text = "↵ / A  valider    ·    ◀ ▶ ▲ ▼ / stick  se déplacer    ·    stick droit  défiler    ·    V / X  vidéo    ·    Y  éditer les métadonnées    ·    Échap / B  retour", FontSize = 12, Foreground = Muted, VerticalAlignment = VerticalAlignment.Bottom, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(70, 0, 0, 22) };
-        SetColumnSpan(hint, 2); Children.Add(hint);
+        var hint = new TextBlock { Text = (owner as BigPictureWindow)?.SheetHint() ?? "↵ / A  valider    ·    ◀ ▶ ▲ ▼ / stick  se déplacer    ·    stick droit  défiler    ·    V / X  vidéo    ·    Y  éditer les métadonnées    ·    Échap / B  retour", FontSize = 14, Foreground = Muted, VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(70, 0, 0, 0) };
+        var hintBar = new Border { Height = 46, VerticalAlignment = VerticalAlignment.Bottom, Background = new SolidColorBrush(Color.FromRgb(8, 10, 16)), Child = hint };          // barre opaque : cache la barre d'aide de l'accueil derrière la fiche
+        SetColumnSpan(hintBar, 2); Children.Add(hintBar);
 
         Action onPs3Exit = () => { try { achBox.Children.Clear(); LoadAch(); } catch { } };          // jeu RPCS3 fermé : trophées relus
         Loaded += (_, _) => { _ = LoadAsync(); _ = LoadTtbAsync(); _ = LoadExtrasBadgeAsync(); LoadAch(); BuildGames(); main.Ps3Exited += onPs3Exit; };
@@ -193,10 +196,10 @@ public class BigSheet : Grid
         {
             launchers.Add(install ? run : () => { main.MarkPlayed(game); run(); });
             var row = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center };
-            var logo = PlatformIcons.Create(store, 26, Brushes.White); logo.Margin = new Thickness(0, 0, 12, 0); logo.VerticalAlignment = VerticalAlignment.Center;
+            var logo = PlatformIcons.Create(store, 34, Brushes.White); logo.Margin = new Thickness(0, 0, 14, 0); logo.VerticalAlignment = VerticalAlignment.Center;
             row.Children.Add(logo);
-            row.Children.Add(new TextBlock { Text = (install ? "INSTALLER via " : "JOUER via ") + name, FontSize = 16, FontWeight = FontWeights.Bold, VerticalAlignment = VerticalAlignment.Center });
-            var b = new Border { CornerRadius = new CornerRadius(26), Padding = new Thickness(20, 10, 20, 10), Margin = new Thickness(0, 0, 0, 10), Cursor = Cursors.Hand, Child = row, HorizontalAlignment = HorizontalAlignment.Stretch,
+            row.Children.Add(new TextBlock { Text = (install ? "INSTALLER via " : "JOUER via ") + name, FontSize = 22, FontWeight = FontWeights.Bold, VerticalAlignment = VerticalAlignment.Center });
+            var b = new Border { CornerRadius = new CornerRadius(34), Padding = new Thickness(22, 16, 22, 16), Margin = new Thickness(0, 0, 0, 12), Cursor = Cursors.Hand, Child = row, HorizontalAlignment = HorizontalAlignment.Stretch,
                 Background = launchers.Count == 1
                     ? new LinearGradientBrush(accent, Color.FromRgb((byte)(accent.R * 0.5), (byte)(accent.G * 0.5), (byte)(accent.B * 0.5)), 0)
                     : new SolidColorBrush(Color.FromArgb(0x50, 255, 255, 255)),
@@ -290,7 +293,10 @@ public class BigSheet : Grid
                 sp.Children.Add(new TextBlock { Text = label, FontSize = 14, Foreground = Muted });
                 row.Children.Add(sp);
             }
-            Tile(F(r.Value.Fast), "Histoire principale"); Tile(F(r.Value.Normal), "Histoire + extras"); Tile(F(r.Value.Full), "100 % (complétiste)");
+            if (r.Value.Fast > 0) Tile(F(r.Value.Fast), "Histoire principale");          // durée inconnue : la case n'est pas affichée
+            if (r.Value.Normal > 0) Tile(F(r.Value.Normal), "Histoire + extras");
+            if (r.Value.Full > 0) Tile(F(r.Value.Full), "100 % (complétiste)");
+            if (row.Children.Count == 0) { ttbBox.Children.Add(new TextBlock { Text = "Pas de durée connue pour ce jeu.", Foreground = Muted }); return; }
             ttbBox.Children.Add(row);
         }
         catch { try { ttbBox.Children.Clear(); } catch { } }
@@ -455,7 +461,8 @@ public class BigSheet : Grid
             if (cols.Count > 0) sb.AppendLine("Plateformes : " + string.Join(", ", cols));
         }
         catch { }
-        if (game.Rating.GetValueOrDefault() > 0) sb.AppendLine($"Note IGDB : {game.Rating * 20:0}/100");
+        infoPills.Children.Clear();
+        if (game.Rating.GetValueOrDefault() > 0) infoPills.Children.Add(InfoPill($"IGDB {game.Rating * 20:0}", game.RatingBrush));
         string Names(JsonNode n) => string.Join(", ", (n as JsonArray ?? new JsonArray()).Select(x => IgdbClient.S(x?["name"])).Where(x => x != null));
         if (d != null)
         {
@@ -463,7 +470,8 @@ public class BigSheet : Grid
             if (dev.Length > 0) sb.AppendLine("Développeur : " + dev);
             if (pub.Length > 0) sb.AppendLine("Éditeur : " + pub);
             if (!string.IsNullOrEmpty(game.Released)) sb.AppendLine("Sortie : " + Fr.Date(game.Released));
-            if (IgdbClient.I(d["metacritic"]) > 0) sb.AppendLine($"Metacritic : {IgdbClient.I(d["metacritic"])}");
+            int mc = IgdbClient.I(d["metacritic"]);
+            if (mc > 0) infoPills.Children.Add(InfoPill($"Metacritic {mc}", new SolidColorBrush(mc >= 75 ? Color.FromRgb(102, 204, 51) : mc >= 50 ? Color.FromRgb(255, 204, 51) : Color.FromRgb(255, 68, 68))));
             if (IgdbClient.I(d["playtime"]) > 0) sb.AppendLine($"Durée moyenne : {IgdbClient.I(d["playtime"])} h");
         }
         else if (!string.IsNullOrEmpty(game.Released)) sb.AppendLine("Sortie : " + Fr.Date(game.Released));
@@ -593,18 +601,53 @@ public class BigSheet : Grid
             var mine = allGames().ToDictionary(x => x.Id, x => x);
             var all = rel.Where(x => x.Id != game.Id).GroupBy(x => x.Id).Select(x => x.First()).Take(10).Select(x => mine.TryGetValue(x.Id, out var m) ? m : x).ToList();
             if (all.Count == 0) { gamesBox.Children.Add(new TextBlock { Text = "Aucun jeu similaire trouvé.", Foreground = Muted }); return; }
-            PagedStrip(gamesBox, all, g =>
+            UIElement Mini(Game g)
             {
                 main.StartCoverFor(g, CancellationToken.None);
                 var im = new Image { Stretch = Stretch.UniformToFill, Source = g.Cover };
                 var gg = g;
                 gg.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(Game.Cover)) Dispatcher.BeginInvoke(() => im.Source = gg.Cover); };
-                var b = new Border { Width = 64, Height = 96, CornerRadius = new CornerRadius(8), ClipToBounds = true, Margin = new Thickness(0, 0, 8, 8), Cursor = Cursors.Hand, Child = im,
+                var b = new Border { Width = 64, Height = 96, CornerRadius = new CornerRadius(8), ClipToBounds = true, Margin = new Thickness(0, 0, 8, 8), Cursor = Cursors.Hand, Child = im, ToolTip = gg.Name,
                     Background = new SolidColorBrush(Color.FromRgb(40, 44, 56)), BorderThickness = new Thickness(2),
                     BorderBrush = g.Id == game.Id ? Brushes.White : Brushes.Transparent };
                 b.MouseLeftButtonUp += (_, _) => goTo(gg);
                 return b;
-            });
+            }
+            var strip = new StackPanel();
+            gamesBox.Children.Add(strip);
+            PagedStrip(strip, all, Mini);
+            var moreTxt = new TextBlock { Text = "🔄  Voir d'autres", FontSize = 15, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center };
+            var moreBtn = new Border { CornerRadius = new CornerRadius(22), Padding = new Thickness(18, 8, 18, 8), Margin = new Thickness(0, 6, 0, 0), Cursor = Cursors.Hand, HorizontalAlignment = HorizontalAlignment.Left, Child = moreTxt,
+                Background = new SolidColorBrush(Color.FromArgb(0x30, 255, 255, 255)), BorderBrush = new SolidColorBrush(Color.FromArgb(0x50, 255, 255, 255)), BorderThickness = new Thickness(1) };
+            var seen = new HashSet<int>(all.Select(x => x.Id)) { game.Id };
+            int offset = 0; bool busy = false;
+            moreBtn.MouseLeftButtonUp += async (_, _) =>
+            {
+                if (busy) return;
+                busy = true; moreTxt.Text = "Recherche…";
+                try
+                {
+                    var add = new List<Game>();
+                    for (int tries = 0; tries < 4 && add.Count < 10; tries++)
+                    {
+                        var pg = await main.Igdb.MoreSimilarAsync(game, offset, 20);
+                        offset += 20;
+                        if (pg.Count == 0) { offset = 0; seen.Clear(); seen.Add(game.Id); break; }          // fin de la liste : on repart du début
+                        foreach (var x in pg) if (add.Count < 10 && seen.Add(x.Id)) add.Add(mine.TryGetValue(x.Id, out var m2) ? m2 : x);
+                    }
+                    if (add.Count > 0)
+                    {
+                        foreach (var x in add) main.ApplyLibStatus(x);
+                        if (strip.Children.Count > 0 && strip.Children[0] is Panel oldWrap) foreach (var c in oldWrap.Children.OfType<FrameworkElement>().ToList()) Unregister(c);
+                        strip.Children.Clear();
+                        PagedStrip(strip, add, Mini);          // les nouveaux jeux remplacent les précédents
+                    }
+                }
+                catch (Exception ex) { main.LogAdd("Jeux similaires (Big Picture) : " + ex.Message); }
+                moreTxt.Text = "🔄  Voir d'autres"; busy = false;
+            };
+            Register(moreBtn);
+            gamesBox.Children.Add(moreBtn);
         }
         catch { }
     }
