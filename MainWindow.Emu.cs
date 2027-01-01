@@ -549,7 +549,7 @@ public partial class MainWindow
             }
             foreach (var f in found) { var old = emuCache.Entries.FirstOrDefault(x => string.Equals(x.Path, f.Path, StringComparison.OrdinalIgnoreCase)); if (old != null && old.Searched) { f.Game = old.Game; f.Searched = true; } }
             foreach (var f2 in found.Where(x => x.Searched && x.Game != null).ToList())
-                if (!SameEpisode(f2.Title, f2.Game.Name) || (IgdbFanName(f2.Game.Name) && !IgdbFanName(f2.Title)) || (!EmuPlatOk(f2.Console, f2.Game) && NormName(f2.Game.Name) != NormName(f2.Title))) { f2.Game = null; f2.Searched = false; }          // ancienne association erronée (autre épisode, projet de fan, autre plateforme)
+                if (!SameEpisode(f2.Title, f2.Game.Name) || (IgdbFanName(f2.Game.Name) && !IgdbFanName(f2.Title)) || !EmuPlatOk(f2.Console, f2.Game)) { f2.Game = null; f2.Searched = false; }          // ancienne association erronée (autre épisode, projet de fan, autre plateforme)
             foreach (var grp in found.Where(x => x.Game != null).GroupBy(x => x.Console + "|" + x.Game.Id).Where(g => g.Count() > 1))
                 foreach (var dup in grp.Skip(1)) { dup.Game = null; dup.Searched = false; }          // deux fichiers sur la même fiche : le second est refait
             emuCache.Entries = found; emuCache.Save();

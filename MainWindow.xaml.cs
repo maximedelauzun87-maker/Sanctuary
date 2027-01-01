@@ -1486,12 +1486,14 @@ public partial class MainWindow : Window
         var curPlatName = FPlat.SelectedIndex > 0 ? FPlat.SelectedItem as string : null;
         var chipRank = new Dictionary<Border, int>();          // rang de sortie de la console : tri des pastilles
         var chipBrand = new Dictionary<Border, string>();          // marque de chaque pastille (groupe Émulation : séparations Nintendo, Sony, Sega…)
+        var countedIds = counted.Select(x0 => x0.Id).ToHashSet(); var allIds = all.Select(x0 => x0.Id).ToHashSet();
         foreach (var c in colStore.Collections.Where(c => PlatformIcons.KeyOf(c.Name) != "pad")
                      .Where(c => { var f = FamilyOf(c.Name); return libGroup == "any" || (libGroup == "pc" ? f == "PC" : libGroup == "sub" ? f == "Abonnement" : libGroup == "emu" ? f == "Émulation" : libGroup == "recomp" ? f == "Recompilation" : f != "PC" && f != "Abonnement" && f != "Émulation" && f != "Recompilation"); })
                      .OrderBy(c => FamilyOrder(FamilyOf(c.Name))).ThenBy(c => PcStoreRank(c.Name)).ThenBy(c => FamilyOf(c.Name) == "Émulation" ? EmuRank(c.Name) : 0).ThenBy(c => c.Name, StringComparer.CurrentCultureIgnoreCase))
         {
             var shown = c.Shown; bool on = curPlatName == shown;
-            var t = PlatformTile.Make(c.Name, shown, c.Games.Count, on, Res);
+            int tileN = c.Games.Count(x0 => countedIds.Contains(x0.Id) || !allIds.Contains(x0.Id));          // même règle que la grille : sans la liste de souhaits (sauf si elle est affichée)
+            var t = PlatformTile.Make(c.Name, shown, tileN, on, Res);
             t.MouseLeftButtonUp += (_, _) =>
             {
                 var pv = suppress; suppress = true;
