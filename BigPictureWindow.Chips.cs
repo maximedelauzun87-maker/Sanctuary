@@ -27,6 +27,10 @@ public partial class BigPictureWindow
     /// <summary>Boutons ronds en haut à droite : 🔔 notifications (F8), 📸 captures (F7), 🖥 retour au bureau (F9). Les contacts ont leur carte en haut à gauche (F6).</summary>
     void AddTopChips(Panel rightBox)
     {
+        chipMenu = MakeTopChip("☰", out _);
+        chipMenu.ToolTip = "Menu (F5)";
+        chipMenu.MouseLeftButtonUp += (_, _) => ToggleMenuPanel();
+        rightBox.Children.Add(chipMenu);
         chipCaptures = MakeTopChip("📸", out _);
         chipCaptures.ToolTip = "Captures (F7)";
         chipCaptures.MouseLeftButtonUp += (_, _) => OpenChipCaptures();
@@ -43,7 +47,7 @@ public partial class BigPictureWindow
     void OpenChipDeals() { try { RefreshDealChip(); main.TopDeals_Click(chipDeals, null); } catch { } }
 
     // ----- manette / clavier : zone 4 = pastilles du coin (Haut depuis les catégories ; ◀ ▶ pour choisir, A pour ouvrir, B pour revenir)
-    List<Border> TopPadChips() => new[] { chipContacts, chipCaptures }.Where(x => x != null).ToList();
+    List<Border> TopPadChips() => new[] { chipContacts, chipMenu, chipCaptures }.Where(x => x != null).ToList();
 
     void ApplyChipFocus()
     {
@@ -62,6 +66,7 @@ public partial class BigPictureWindow
         var l = TopPadChips(); if (chipIx < 0 || chipIx >= l.Count) return;
         var c = l[chipIx];
         if (ReferenceEquals(c, chipContacts)) OpenChipContacts();
+        else if (ReferenceEquals(c, chipMenu)) ToggleMenuPanel();
         else if (ReferenceEquals(c, chipCaptures)) OpenChipCaptures();
     }
 }

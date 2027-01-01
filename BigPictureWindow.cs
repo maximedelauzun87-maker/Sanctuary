@@ -273,7 +273,6 @@ public partial class BigPictureWindow : Window
         layout.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         layout.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
         layout.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        layout.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });          // aperçu de la liste suivante
         layout.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
 
         // ----- barre du haut en verre : catégories à gauche, musique + heure à droite
@@ -310,6 +309,7 @@ public partial class BigPictureWindow : Window
             Background = new SolidColorBrush(Color.FromArgb(0x70, 10, 12, 20)), BorderBrush = new SolidColorBrush(Color.FromArgb(0x28, 255, 255, 255)), BorderThickness = new Thickness(1),
             Child = new ScrollViewer { HorizontalScrollBarVisibility = ScrollBarVisibility.Hidden, VerticalScrollBarVisibility = ScrollBarVisibility.Disabled, Content = tabsRow } };
         glass.Margin = new Thickness(0);
+        var dbar = BuildDeckBar(); Grid.SetRow(dbar, 0); Grid.SetColumn(dbar, 1); top.Children.Add(dbar);
         Grid.SetRow(glass, 0); Grid.SetColumn(glass, 1); top.Children.Add(glass);      // barre des plateformes centrée sur l'écran ; filtres / recherche / heure à droite
         layout.Children.Add(top);
 
@@ -373,7 +373,7 @@ public partial class BigPictureWindow : Window
     </ControlTemplate>
   </Setter.Value></Setter>
 </Style>");
-        shelf.ItemContainerStyle = shelfBase;
+        shelf.ItemContainerStyle = shelfBase; shelfBaseF = shelfBase;
         // la première et la dernière jaquette reçoivent un grand espace en bout de rangée : toutes, y compris les extrémités, peuvent se placer pile au centre de l'écran
         shelf.ItemContainerStyleSelector = new ShelfEnds(this, shelfBase);
         var itemTpl = new DataTemplate();
@@ -385,6 +385,7 @@ public partial class BigPictureWindow : Window
         vb.AppendChild(cc);
         itemTpl.VisualTree = vb;
         shelf.ItemTemplate = itemTpl;
+        ApplyTileShape();
         shelf.SelectionChanged += (_, _) => { BigSound.Move(); OnSelected(); };
         shelf.PreviewMouseLeftButtonUp += (_, e) =>          // un clic sur une jaquette ouvre sa fiche dans le Big Picture
         {
@@ -396,20 +397,13 @@ public partial class BigPictureWindow : Window
         Grid.SetRow(shelf, 2); layout.Children.Add(shelf);
         gridMode = false; if (gridPref) ApplyShelfMode();          // mode grille choisi lors d'une ouverture précédente
 
-        // ----- aperçu de la liste suivante (assombri, non navigable) sous la rangée de jaquettes
-        previewTitle = new TextBlock { FontSize = 13, FontWeight = FontWeights.SemiBold, Foreground = new SolidColorBrush(Color.FromRgb(170, 176, 195)), Margin = new Thickness(6, 0, 0, 6) };
-        previewRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(6, 0, 0, 0) };
-        previewHost = new StackPanel { Margin = new Thickness(0, 0, 0, 8), Opacity = 0.55, IsHitTestVisible = false, Visibility = Visibility.Collapsed, ClipToBounds = true };
-        previewHost.Children.Add(previewTitle); previewHost.Children.Add(previewRow);
-        Grid.SetRow(previewHost, 3); layout.Children.Add(previewHost);
-
         // ----- pied : touches en « keycaps » + compteur
         var foot = new DockPanel { Margin = new Thickness(0, 2, 0, 0) };
         counter.FontSize = 14; counter.Foreground = new SolidColorBrush(Color.FromRgb(170, 176, 195)); counter.VerticalAlignment = VerticalAlignment.Center;
         DockPanel.SetDock(counter, Dock.Right); foot.Children.Add(counter);
         BuildHints(false);
         foot.Children.Add(hints);
-        Grid.SetRow(foot, 4); layout.Children.Add(foot);
+        Grid.SetRow(foot, 3); layout.Children.Add(foot);
         root.Children.Add(layout);
         musicRows = new StackPanel();
         musicPop = new Border { Visibility = Visibility.Collapsed, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(40, 150, 0, 0), CornerRadius = new CornerRadius(14),
@@ -1369,7 +1363,7 @@ public partial class BigPictureWindow : Window
         CenterSelected();
     }
 
-    void UpdateClock() { clock.Text = DateTime.Now.ToString("HH:mm"); UpdateBatteries(); if (chipDealsTxt != null) RefreshDealChip(); RefreshContactsCard(); }
+    void UpdateClock() { clock.Text = DateTime.Now.ToString("HH:mm"); UpdateBatteries(); UpdateDeckBar(); if (chipDealsTxt != null) RefreshDealChip(); RefreshContactsCard(); }
 
     // ---------------------------------------------------------------- catégories
     /// <summary>Tous mes jeux PC : installés (lançables) et pas encore installés (présents dans une collection d'une plateforme PC).</summary>
@@ -1540,47 +1534,13 @@ public partial class BigPictureWindow : Window
         empty.Text = FilterCount() > 0 && current.Count == 0 ? "Aucun jeu ne correspond aux filtres.\nOuvre les filtres (L3) pour les modifier." : searchQ.Length > 0 ? "Aucun jeu ne correspond à « " + searchQ + " »." : tabs[tab].Name == "Récents" ? "Aucun jeu lancé récemment.\nLes jeux que tu lances apparaissent ici." : "Aucun jeu PC lançable trouvé.\nImporte tes jeux depuis Paramètres.";
         shelf.ItemsSource = current;
         empty.Visibility = current.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        UpdateDeckBar();
         title.Text = ""; sub.Text = ""; pills.Children.Clear(); plats.Children.Clear(); playBtn.Visibility = Visibility.Collapsed; sheetBtn.Visibility = Visibility.Collapsed; counter.Text = "";
         SetBackground(null);
         scrollCur = 0; scrollTarget = 0;
         if (current.Count > 0) shelf.SelectedIndex = 0;
         LoadCovers(0);
-        UpdatePreview();
         Dispatcher.BeginInvoke(new Action(() => { var sv = FindScroll(shelf); sv?.ScrollToHorizontalOffset(0); scrollCur = 0; CenterSelected(); }), DispatcherPriority.Loaded);
-    }
-
-    StackPanel previewHost, previewRow; TextBlock previewTitle; int previewVer;
-
-    /// <summary>Petite rangée assombrie sous l'étagère : les premières jaquettes de la liste suivante (celle qu'on atteint avec la gâchette droite).</summary>
-    void UpdatePreview()
-    {
-        try
-        {
-            if (previewHost == null) return;
-            if (gridMode || searchQ.Length > 0 || tabs.Count < 2) { previewVer++; previewHost.Visibility = Visibility.Collapsed; return; }
-            int ni = (tab + 1) % tabs.Count;
-            if (tabGroup.Count == tabs.Count && tabGroup.Contains(bgGroup))
-                for (int g0 = 0; g0 < tabs.Count && tabGroup[ni] != bgGroup; g0++) ni = (ni + 1) % tabs.Count;
-            if (ni == tab) { previewVer++; previewHost.Visibility = Visibility.Collapsed; return; }
-            int ver = ++previewVer; string name = tabs[ni].Name; var items = tabs[ni].Items;
-            Dispatcher.BeginInvoke(new Action(() =>
-            {
-                if (ver != previewVer) return;
-                List<Game> l; try { l = ApplyFilters(items()).Take(16).ToList(); } catch { l = new(); }
-                previewRow.Children.Clear();
-                if (l.Count == 0) { previewHost.Visibility = Visibility.Collapsed; return; }
-                previewTitle.Text = "SUIVANT  ·  " + name.ToUpperInvariant();
-                foreach (var pg in l)
-                {
-                    main.StartCoverFor(pg, CancellationToken.None);
-                    var img = new Image { Width = 74, Height = 104, Stretch = Stretch.UniformToFill };
-                    img.SetBinding(Image.SourceProperty, new System.Windows.Data.Binding("Cover") { Source = pg });
-                    previewRow.Children.Add(new Border { Width = 74, Height = 104, CornerRadius = new CornerRadius(6), ClipToBounds = true, Margin = new Thickness(0, 0, 10, 0), Background = new SolidColorBrush(Color.FromRgb(22, 26, 38)), Child = img });
-                }
-                previewHost.Visibility = Visibility.Visible;
-            }), DispatcherPriority.ApplicationIdle);
-        }
-        catch { }
     }
 
     StackPanel btnRowF;
@@ -1606,6 +1566,9 @@ public partial class BigPictureWindow : Window
         playLabel.FontSize = deck ? 26 : 21;
         playBtn.Padding = deck ? new Thickness(56, 14, 56, 14) : new Thickness(38, 11, 38, 11);
         if (!deck && zone == 1) { zone = 0; }
+        if (glassBar != null) glassBar.Visibility = deck ? Visibility.Collapsed : Visibility.Visible;
+        if (deckBar != null) deckBar.Visibility = deck ? Visibility.Visible : Visibility.Collapsed;
+        UpdateDeckBar(); ApplyTileShape();
     }
 
     void ToggleDeck()
@@ -1742,7 +1705,7 @@ public partial class BigPictureWindow : Window
             Grid.SetRow(shelf, 2); Grid.SetRowSpan(shelf, 1); sideBoxF.Visibility = Visibility.Visible;
             infoF.Visibility = Visibility.Visible; bgA.Visibility = bgB.Visibility = Visibility.Visible;
         }
-        UpdatePreview();
+        ApplyTileShape();
         scrollCur = 0; scrollTarget = 0;
         Dispatcher.BeginInvoke(new Action(() =>
         {
@@ -1775,7 +1738,7 @@ public partial class BigPictureWindow : Window
         {
             if (w.gridMode || w.current.Count == 0) return baseStyle;
             double vp = w.shelf.ActualWidth > 200 ? w.shelf.ActualWidth : SystemParameters.PrimaryScreenWidth;
-            double pad = Math.Max(14, vp / 2 - 98);      // 190 px de jaquette + 3 de cadre, centre à 98 px du bord
+            double pad = Math.Max(14, vp / 2 - w.TileW / 2 - 3);      // 190 px de jaquette + 3 de cadre, centre à 98 px du bord
             if (Math.Abs(pad - built) > 1)
             {
                 built = pad;
@@ -2364,6 +2327,11 @@ public partial class BigPictureWindow : Window
             glassBar.BorderBrush = zone == 2 ? FocusBrush : new SolidColorBrush(Color.FromArgb(0x28, 255, 255, 255));
             glassBar.BorderThickness = new Thickness(zone == 2 ? 3 : 1);
         }
+        if (deckBar != null)
+        {
+            deckBar.BorderBrush = zone == 2 ? FocusBrush : new SolidColorBrush(Color.FromArgb(0x28, 255, 255, 255));
+            deckBar.BorderThickness = new Thickness(zone == 2 ? 3 : 1);
+        }
     }
 
     void PadDir(int dx, int dy)
@@ -2428,6 +2396,18 @@ public partial class BigPictureWindow : Window
             }
             e.Handled = true; return;
         }
+        if (menuOn && sheet == null)
+        {
+            switch (e.Key)
+            {
+                case Key.Escape: case Key.F5: CloseMenuPanel(); break;
+                case Key.Up: MenuMove(-1); break;
+                case Key.Down: MenuMove(1); break;
+                case Key.Enter: case Key.Space: MenuActivate(); break;
+                default: return;
+            }
+            e.Handled = true; return;
+        }
         if (contactsOn && sheet == null)
         {
             switch (e.Key)
@@ -2454,6 +2434,7 @@ public partial class BigPictureWindow : Window
             e.Handled = true; return;
         }
         if (sheet == null && e.Key == Key.F4) { ToggleFilter(); e.Handled = true; return; }
+        if (sheet == null && e.Key == Key.F5) { ToggleMenuPanel(); e.Handled = true; return; }
         if (sheet == null && e.Key == Key.F6) { OpenChipContacts(); e.Handled = true; return; }
         if (sheet == null && e.Key == Key.F7) { OpenChipCaptures(); e.Handled = true; return; }
         if (searchOn && sheet == null)
@@ -2684,6 +2665,17 @@ public partial class BigPictureWindow : Window
             if (!introOn)
             {
                 if ((b & 0x300) == 0x300 && (pressed & 0x300) != 0 && !both) { lastButtons = b; if (contactsOn) CloseContactsPanel(); else ToggleContactsPanel(); return; }          // LB + RB ensemble : contacts, depuis n'importe quel écran
+                if (menuOn)          // menu latéral ouvert : ▲▼ choisir, A valider, B / Menu fermer
+                {
+                    ushort mb = b; if (st.LY > 14000) mb |= 0x1; else if (st.LY < -14000) mb |= 0x2;
+                    ushort mp = (ushort)(mb & ~mLastNav); mLastNav = mb;
+                    lastButtons = b;
+                    if ((mp & 0x1) != 0) MenuMove(-1);
+                    if ((mp & 0x2) != 0) MenuMove(1);
+                    if ((pressed & 0x1000) != 0) MenuActivate();
+                    if ((pressed & 0x2000) != 0 || (pressed & 0x10) != 0) CloseMenuPanel();
+                    return;
+                }
                 if (contactsOn)          // liste des contacts ouverte : ▲▼ choisir, A écrire, B / Menu fermer (prioritaire sur tout le reste)
                 {
                     ushort cb = b; if (st.LY > 14000) cb |= 0x1; else if (st.LY < -14000) cb |= 0x2;
