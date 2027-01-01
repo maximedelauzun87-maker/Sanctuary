@@ -131,8 +131,12 @@ public partial class MainWindow
             Json.Write(SepFile, m);
             recompIdsCache = null; storeIdsCache = null; platKeyMap = null;
             lock (emuOfCache) emuOfCache.Clear();
+            ApplyLaunch(g);
+            var ee = EmuEntryOf(g);
+            string rom = ee != null ? $"ROM {ee.Console.ToUpperInvariant()} « {Path.GetFileName(ee.Path)} » reconnue" : "aucune ROM reconnue pour ce nom";
+            LogAdd($"Fiche « {g.Name} » (n° {g.Id}) : {(separate ? "séparée" : "reliée")} ; {rom} ; recompilation : {(IsRecompGame(g) ? "oui" : "non")} ; cible manuelle : {(string.IsNullOrWhiteSpace(MetaOverrides.Get(g.Id)?.Target) ? "non" : "oui")}.");
             RefreshLibrary();
-            SetStatus(separate ? $"« {g.Name} » : fiche séparée de la ROM / recompilation du même nom." : $"« {g.Name} » : fiche reliée à la ROM / recompilation du même nom.");
+            SetStatus((separate ? $"« {g.Name} » : fiche séparée de la ROM / recompilation du même nom." : $"« {g.Name} » : fiche reliée à la ROM / recompilation du même nom.") + " " + rom + ".");
         }
         catch (Exception ex) { LogAdd("Fiche séparée / reliée : " + ex.Message); }
     }

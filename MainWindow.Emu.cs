@@ -118,11 +118,13 @@ public partial class MainWindow
         var n = NormName(g.Name);
         if (n.Length < 3) return null;
         // même nom ET même console quand la fiche en indique une
-        var cands = emuCache.Entries.Where(x => EmuEnabled.Contains(x.Console) && (NormName(x.Title) == n || (x.Game != null && NormName(x.Game.Name) == n))).ToList();
-        var hit = cands.FirstOrDefault(x => keys.Contains(x.Console));
+        // règle unique du rapprochement par le nom : nom identique, ROM pas déjà attribuée à une autre fiche (par son numéro), et console de la ROM parmi les plateformes de la fiche
+        var cands = emuCache.Entries.Where(x => EmuEnabled.Contains(x.Console) && (x.Game == null || x.Game.Id == g.Id) && (NormName(x.Title) == n || (x.Game != null && NormName(x.Game.Name) == n))).ToList();
+        var pkeys = new HashSet<string>((g.Platforms ?? new()).Select(p => PlatformIcons.KeyOf(p ?? "")));
+        var hit = cands.FirstOrDefault(x => pkeys.Contains(x.Console)) ?? cands.FirstOrDefault(x => keys.Contains(x.Console));
         if (hit != null) return hit;
-        var known = keys.Any(k => Emulators.Of(k) != null);          // la fiche indique une console et ce n'est pas celle de la ROM (GoldenEye N64 / Wii) : pas de rapprochement par le nom
-        return known ? null : cands.FirstOrDefault();
+        if (pkeys.Any(k => Emulators.Of(k) != null)) return null;          // la fiche indique d'autres consoles d'émulation que celle de la ROM (GoldenEye N64 / Wii) : pas de rapprochement
+        return cands.Select(x => x.Console).Distinct().Count() == 1 ? cands[0] : null;          // fiche sans console connue : seulement s'il n'y a qu'une ROM possible
     }
 
     /// <summary>Émulateur de cette console : celui choisi, sinon celui qu'on trouve tout seul ; null s'il n'y en a pas.</summary>
