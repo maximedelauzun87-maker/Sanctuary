@@ -33,6 +33,7 @@ public partial class MainWindow
             {
                 var fam = FamilyOf(c.Name);
                 if (fam is "Émulation" or "Recompilation" or "Autres" or "Abonnement") continue;
+                if (EmuEnabled.Contains(PlatformIcons.KeyOf(c.Name))) continue;          // console réelle que Sanctuary émule aussi (PlayStation 2, N64…) : le même jeu en ROM est la même plateforme, pas une autre version
                 foreach (var x in c.Games.ToList()) set.Add(x.Id);
             }
         }
