@@ -40,17 +40,31 @@ public partial class BigPictureWindow
     int RecentTabIx() { foreach (var i in ViewTabs()) if (tabs[i].Name == "Récents") return i; return 0; }
     int AllTabIx() { foreach (var i in ViewTabs()) if (tabs[i].Name == "Tous") return i; return 0; }
 
-    void FillMenu()
+    void FillMenu(bool deals = false)
     {
         menuRows.Children.Clear(); menuItems.Clear();
-        menuRows.Children.Add(new TextBlock { Text = "☰  Menu", FontSize = 26, FontWeight = FontWeights.Black, Foreground = Brushes.White, Margin = new Thickness(4, 0, 0, 18) });
-        void Add(Func<string> label, Action run)
+        try { main.ShowCachedDeals(); } catch { }
+        menuRows.Children.Add(new TextBlock { Text = deals ? "🔔  Offres" : "☰  Menu", FontSize = 26, FontWeight = FontWeights.Black, Foreground = Brushes.White, Margin = new Thickness(4, 0, 0, 18) });
+        void Add(Func<string> label, Action run, bool keepOpen = false)
         {
-            var tb = new TextBlock { Text = label(), FontSize = 20, FontWeight = FontWeights.SemiBold, Foreground = Brushes.White, VerticalAlignment = VerticalAlignment.Center };
+            var tb = new TextBlock { Text = label(), FontSize = deals ? 16 : 20, FontWeight = FontWeights.SemiBold, Foreground = Brushes.White, VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap };
             var row = new Border { CornerRadius = new CornerRadius(14), Padding = new Thickness(16, 12, 16, 12), Margin = new Thickness(0, 0, 0, 4), BorderThickness = new Thickness(2), BorderBrush = Brushes.Transparent, Background = new SolidColorBrush(Color.FromArgb(0x1C, 255, 255, 255)), Cursor = Cursors.Hand, Child = tb };
-            Action go = () => { CloseMenuPanel(); run(); };
+            Action go = keepOpen ? run : () => { CloseMenuPanel(); run(); };
             row.MouseLeftButtonUp += (_, _) => go();
             menuRows.Children.Add(row); menuItems.Add((row, tb, label, go));
+        }
+        if (deals)
+        {
+            Add(() => "←  Retour au menu", () => { FillMenu(); mIx = 0; MenuFocus(); }, true);
+            var dl = main.DealsForPad();
+            if (dl.Count == 0) menuRows.Children.Add(new TextBlock { Text = "Aucun prix bas pour l'instant sur ta liste de souhaits.", FontSize = 15, Foreground = new SolidColorBrush(Color.FromRgb(170, 176, 196)), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(6, 10, 0, 0) });
+            foreach (var dd in dl)
+            {
+                var d2 = dd;
+                Add(() => d2.Name + "\n" + (d2.Low ? "🏆 " : "") + d2.Sale + (d2.Savings > 0 ? "  ·  −" + d2.Savings + " %" : "") + (d2.Store.Length > 0 ? "  ·  " + d2.Store : ""), () => { if (!string.IsNullOrEmpty(d2.Url)) MainWindow.OpenUrl(d2.Url); });
+            }
+            menuRows.Children.Add(new TextBlock { Text = "▲▼ choisir    A : ouvrir l'offre    B : fermer", FontSize = 13, Foreground = new SolidColorBrush(Color.FromRgb(170, 176, 196)), Margin = new Thickness(4, 18, 0, 0) });
+            return;
         }
         Add(() => "🏠  Accueil : jeux récents", () => SelectTab(RecentTabIx(), false, true));
         Add(() => "📚  Toute la bibliothèque", () => SelectTab(AllTabIx(), false, true));
@@ -58,6 +72,7 @@ public partial class BigPictureWindow
         foreach (var ti in ViewTabs()) { int tix = ti; Add(() => "      " + tabs[tix].Name + (tix == tab ? "  ✓" : ""), () => SelectTab(tix, false, true)); }
         Add(() => "🔎  Rechercher", ToggleSearch);
         Add(() => "⚙  Filtres", ToggleFilter);
+        Add(() => "🔔  Offres" + (main.DealCount > 0 ? "  (" + main.DealCount + ")" : ""), () => { FillMenu(true); mIx = 0; MenuFocus(); }, true);
         Add(() => "👥  Contacts", ToggleContactsPanel);
         Add(() => "📸  Captures", ToggleCapturesPanel);
         Add(() => "🎮  Style Steam Deck : " + (main.Cfg.BigDeck ? "activé" : "désactivé"), ToggleDeck);

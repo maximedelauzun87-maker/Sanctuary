@@ -67,6 +67,9 @@ public partial class MainWindow
 
     internal int DealCount => dealList.Count;
 
+    /// <summary>Bons plans pour le menu du Big Picture (nom, prix, prix normal, économie en %, boutique, lien, plus bas jamais vu).</summary>
+    internal List<(string Name, string Sale, string Normal, int Savings, string Store, string Url, bool Low)> DealsForPad() => dealList.Select(d => (d.Name, d.Sale, d.Normal, d.Savings, d.Store, d.Url, d.Low)).ToList();
+
     internal void TopDeals_Click(object sender, RoutedEventArgs e)
     {
         ShowCachedDeals();

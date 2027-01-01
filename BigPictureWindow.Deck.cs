@@ -106,8 +106,7 @@ public partial class BigPictureWindow
         {
             string nm = tab >= 0 && tab < tabs.Count ? tabs[tab].Name : "";
             deckBarTab.Text = "◀  " + nm + "  ▶";
-            int n = main.DealCount;
-            deckBarNote.Text = n > 0 ? "🔔 " + n + (n > 1 ? " offres" : " offre") : "";
+            deckBarNote.Text = "";          // les offres sont dans le menu ☰
         }
         catch { }
     }
