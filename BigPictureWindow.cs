@@ -327,7 +327,7 @@ public partial class BigPictureWindow : Window
         sheetBtn.MouseLeftButtonUp += (_, _) => OpenSheet();
         var btnRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 18, 0, 0) };
         btnRow.Children.Add(playBtn); btnRow.Children.Add(sheetBtn);
-        DockPanel.SetDock(pillsAch, Dock.Right); var pillRow = new DockPanel(); pillRow.Children.Add(pillsAch); pillRow.Children.Add(pills); info.Children.Add(sub); info.Children.Add(title); info.Children.Add(plats); info.Children.Add(pillRow);      // plus de boutons Jouer / Fiche au-dessus de la jaquette : A ouvre la fiche
+        DockPanel.SetDock(pillsAch, Dock.Right); var pillRow = new DockPanel(); pillRow.Children.Add(pillsAch); pillRow.Children.Add(pills); info.Children.Add(sub); info.Children.Add(title); info.Children.Add(plats); info.Children.Add(pillRow); btnRowF = btnRow; info.Children.Add(btnRow); ApplyDeckUi();      // boutons Jouer / Fiche sous le titre seulement en style Steam Deck (F8) ; sinon A ouvre la fiche
         Grid.SetRow(info, 1); layout.Children.Add(info); infoF = info;
         BuildSide();
         var sideBox = sideBoxF = new Viewbox { Child = sidePanel, StretchDirection = StretchDirection.DownOnly, Stretch = Stretch.Uniform, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, 0) };
@@ -476,7 +476,7 @@ public partial class BigPictureWindow : Window
         Loaded += (_, _) =>
         {
             // zoom très lent et continu du fond
-            SelectTab(0);
+            SelectTab(DeckStartTab(), false, true);
             UpdateClock(); clockTimer.Tick += (_, _) => UpdateClock(); clockTimer.Start();
             pad.Tick += (_, _) => PollPad(); pad.Start(); PollPad();
             wiiPtr.Tick += (_, _) => WiimotePointerStep(); wiiPtr.Start();
@@ -1583,6 +1583,39 @@ public partial class BigPictureWindow : Window
         catch { }
     }
 
+    StackPanel btnRowF;
+
+    /// <summary>Onglet de départ : en style Steam Deck, « Récents » (le dernier jeu joué en premier), sinon le premier onglet.</summary>
+    int DeckStartTab()
+    {
+        try
+        {
+            if (!main.Cfg.BigDeck) return 0;
+            foreach (var i in ViewTabs()) if (tabs[i].Name == "Récents" && tabs[i].Items().Count > 0) return i;
+        }
+        catch { }
+        return 0;
+    }
+
+    /// <summary>Boutons JOUER / Fiche sous le titre, en plus gros, seulement en style Steam Deck.</summary>
+    void ApplyDeckUi()
+    {
+        if (btnRowF == null) return;
+        bool deck = main.Cfg.BigDeck;
+        btnRowF.Visibility = deck ? Visibility.Visible : Visibility.Collapsed;
+        playLabel.FontSize = deck ? 26 : 21;
+        playBtn.Padding = deck ? new Thickness(56, 14, 56, 14) : new Thickness(38, 11, 38, 11);
+        if (!deck && zone == 1) { zone = 0; }
+    }
+
+    void ToggleDeck()
+    {
+        main.Cfg.BigDeck = !main.Cfg.BigDeck; main.Cfg.Save();
+        ApplyDeckUi(); ApplyZone();
+        PadToast(main.Cfg.BigDeck ? "Style Steam Deck : activé" : "Style Steam Deck : désactivé");
+        SelectTab(DeckStartTab(), false, true);
+    }
+
     void LoadCovers(int center)
     {
         for (int i = Math.Max(0, center - 8); i < Math.Min(current.Count, center + 18); i++)
@@ -2348,7 +2381,7 @@ public partial class BigPictureWindow : Window
             if (zone == 4) { if (dy > 0) zone = maxZ; ApplyZone(); return; }          // coin du haut (contacts, notifications, captures, bureau) : bas = retour aux catégories
             if (zone == maxZ && dy < 0) { zone = 4; ApplyZone(); return; }          // haut depuis les catégories : on monte aux pastilles du coin
             zone = Math.Clamp(zone - dy, 0, maxZ);
-            if (zone == 1) zone = Math.Clamp(zone - dy, 0, maxZ);          // la zone des boutons n'existe plus : on la saute
+            if (zone == 1 && !main.Cfg.BigDeck) zone = Math.Clamp(zone - dy, 0, maxZ);          // la zone des boutons n'existe qu'en style Steam Deck : sinon on la saute
             ApplyZone(); return;
         }
         if (zone == 4) { chipIx = Math.Clamp(chipIx + dx, 0, TopPadChips().Count - 1); ApplyZone(); return; }
@@ -2478,6 +2511,7 @@ public partial class BigPictureWindow : Window
             case Key.G: ToggleGroup(); break;
             case Key.T: ToggleGrid(); break;
             case Key.F11: ToggleWindowMode(); break;
+            case Key.F8: ToggleDeck(); break;
             case Key.E: case Key.PageDown: case Key.Tab: SelectTab(tab + 1); break;
             default: return;
         }

@@ -317,6 +317,7 @@ public class Config
     [JsonPropertyName("aban_addlib")] public bool AbanAddLib { get; set; } = true;        // ajouter le jeu à la bibliothèque après téléchargement
     [JsonPropertyName("rpcs3_path")] public string Rpcs3Path { get; set; } = "";
     [JsonPropertyName("xbl_key")] public string XblKey { get; set; } = "";
+    [JsonPropertyName("bp_deck")] public bool BigDeck { get; set; } = true;        // Big Picture façon Steam Deck : démarre sur les jeux récents, boutons JOUER / Fiche sous le titre (F8 pour changer)
     [JsonPropertyName("bp_windowed")] public bool BigWindowed { get; set; }        // Big Picture en fenêtre (F11 pour changer)
     [JsonPropertyName("rom_root")] public string RomRoot { get; set; } = "";        // dossier des ROM / ISO (PS1, PS2, PSP, SNES, Wii) ; vide = F:\
     [JsonPropertyName("rom_dirs")] public Dictionary<string, string> RomDirs { get; set; } = new();     // console -> dossier de ROM choisi
