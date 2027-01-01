@@ -108,14 +108,18 @@ public partial class MainWindow
     {
         if (!OtherEmulators) return null;
         if (g == null || emuCache.Entries.Count == 0) return null;
-        var byId = emuCache.Entries.FirstOrDefault(x => EmuEnabled.Contains(x.Console) && x.Game != null && x.Game.Id == g.Id);
+        var keys = new HashSet<string>((g.Platforms ?? new()).Concat(g.PlatKeys ?? new()).Select(p => PlatformIcons.KeyOf(p ?? "")));
+        var byIds = emuCache.Entries.Where(x => EmuEnabled.Contains(x.Console) && x.Game != null && x.Game.Id == g.Id).ToList();
+        var byId = byIds.FirstOrDefault(x => keys.Contains(x.Console)) ?? byIds.FirstOrDefault();          // même fiche pour deux consoles (N64 et Wii) : celle de la plateforme de la fiche
         if (byId != null) return byId;
         var n = NormName(g.Name);
         if (n.Length < 3) return null;
         // même nom ET même console quand la fiche en indique une
-        var keys = new HashSet<string>((g.Platforms ?? new()).Concat(g.PlatKeys ?? new()).Select(p => PlatformIcons.KeyOf(p ?? "")));
         var cands = emuCache.Entries.Where(x => EmuEnabled.Contains(x.Console) && (NormName(x.Title) == n || (x.Game != null && NormName(x.Game.Name) == n))).ToList();
-        return cands.FirstOrDefault(x => keys.Contains(x.Console)) ?? cands.FirstOrDefault();
+        var hit = cands.FirstOrDefault(x => keys.Contains(x.Console));
+        if (hit != null) return hit;
+        var known = keys.Any(k => Emulators.Of(k) != null);          // la fiche indique une console et ce n'est pas celle de la ROM (GoldenEye N64 / Wii) : pas de rapprochement par le nom
+        return known ? null : cands.FirstOrDefault();
     }
 
     /// <summary>Émulateur de cette console : celui choisi, sinon celui qu'on trouve tout seul ; null s'il n'y en a pas.</summary>
@@ -340,7 +344,7 @@ public partial class MainWindow
     internal List<Game> EmuDetectedGames()
     {
         var res = new List<Game>(); var names = new HashSet<string>();
-        void Add(Game g) { if (g != null && names.Add(NormName(Emulators.CleanName(g.Name)))) { ApplyLibStatus(g); res.Add(g); } }      // « Jeu (Disc 1) », « Jeu (Disc 2) » = un seul jeu
+        void Add(Game g, string sfx = "") { if (g != null && names.Add(NormName(Emulators.CleanName(g.Name)) + sfx)) { ApplyLibStatus(g); res.Add(g); } }      // « Jeu (Disc 1) », « Jeu (Disc 2) » = un seul jeu
         foreach (var e in ps3Cache.Entries)
         {
             if (e.Game != null) { Add(e.Game); continue; }
@@ -354,7 +358,7 @@ public partial class MainWindow
         {
             if (e.Game != null) { Add(e.Game); continue; }
             var id = LocalId(e.Title + "|" + e.Console);
-            Add(new Game { Id = id, Name = e.Title, Slug = "loc-" + Math.Abs(id), Platforms = new List<string> { e.Console == "wii" && IsGameCubeFile(e.Path) ? "GameCube" : e.Console switch { "ps1" => "PlayStation", "ps2" => "PlayStation 2", "psp" => "PlayStation Portable", "snes" => "Super Nintendo", "n64" => "Nintendo 64", "md" => "Mega Drive", "sms" => "Master System", "saturn" => "Sega Saturn", "dc" => "Dreamcast", "x360" => "Xbox 360", "wiiu" => "Wii U", "nes" => "NES", "neo" => "Neo Geo", "pce" => "PC Engine", "arcade" => "Arcade", _ => "Wii" } } });
+            Add(new Game { Id = id, Name = e.Title, Slug = "loc-" + Math.Abs(id), Platforms = new List<string> { e.Console == "wii" && IsGameCubeFile(e.Path) ? "GameCube" : e.Console switch { "ps1" => "PlayStation", "ps2" => "PlayStation 2", "psp" => "PlayStation Portable", "snes" => "Super Nintendo", "n64" => "Nintendo 64", "md" => "Mega Drive", "sms" => "Master System", "saturn" => "Sega Saturn", "dc" => "Dreamcast", "x360" => "Xbox 360", "wiiu" => "Wii U", "nes" => "NES", "neo" => "Neo Geo", "pce" => "PC Engine", "arcade" => "Arcade", _ => "Wii" } } }, "|" + e.Console);
         }
         return res;
     }
@@ -553,6 +557,14 @@ public partial class MainWindow
                 if (!SameEpisode(f2.Title, f2.Game.Name) || (IgdbFanName(f2.Game.Name) && !IgdbFanName(f2.Title)) || !EmuPlatOk(f2.Console, f2.Game)) { f2.Game = null; f2.Searched = false; }          // ancienne association erronée (autre épisode, projet de fan, autre plateforme)
             foreach (var grp in found.Where(x => x.Game != null).GroupBy(x => x.Console + "|" + x.Game.Id).Where(g => g.Count() > 1))
                 foreach (var dup in grp.Skip(1)) { dup.Game = null; dup.Searched = false; }          // deux fichiers sur la même fiche : le second est refait
+            // une même fiche pour deux consoles (GoldenEye N64 et Wii) : une seule garde la fiche, l'autre devient un jeu à part
+            foreach (var xg in found.Where(x => x.Game != null).GroupBy(x => x.Game.Id).Where(g => g.Select(x => x.Console).Distinct().Count() > 1).ToList())
+            {
+                Game fiche0 = null; try { lock (lib.Lock) lib.Games.TryGetValue(xg.Key.ToString(), out fiche0); } catch { }
+                var keys0 = new HashSet<string>(((fiche0?.Platforms ?? new List<string>()).Concat(fiche0?.PlatKeys ?? new List<string>())).Select(p0 => PlatformIcons.KeyOf(p0 ?? "")));
+                var keep = xg.FirstOrDefault(x => keys0.Contains(x.Console)) ?? xg.OrderBy(x => x.Console == "wii" ? 1 : 0).First();
+                foreach (var other in xg.Where(x => x.Console != keep.Console)) { other.Game = null; other.Searched = true; }
+            }
             emuCache.Entries = found; emuCache.Save();
             var todo = found.Where(x => !x.Searched).ToList();
             var gate = new SemaphoreSlim(3);
@@ -572,7 +584,7 @@ public partial class MainWindow
                         res = res.Concat(res2.Where(r2 => res.All(x0 => x0.Id != r2.Id))).ToList();
                     }
                     entry.Game = pick ?? res.Where(g => SameEpisode(entry.Title, g.Name) && EmuPlatOk(entry.Console, g) && (!IgdbFanName(g.Name) || IgdbFanName(entry.Title))).OrderBy(g => Math.Abs(g.Name.Length - entry.Title.Length)).FirstOrDefault();
-                    if (entry.Game != null && found.Any(o => !ReferenceEquals(o, entry) && o.Console == entry.Console && o.Game != null && o.Game.Id == entry.Game.Id)) entry.Game = null;          // déjà pris par un autre fichier
+                    if (entry.Game != null && found.Any(o => !ReferenceEquals(o, entry) && o.Game != null && o.Game.Id == entry.Game.Id)) entry.Game = null;          // déjà pris par un autre fichier
                     entry.Searched = true;
                 }
                 catch (Exception ex) { LogAdd($"Émulation {entry.Title} : {ex.Message}"); }
