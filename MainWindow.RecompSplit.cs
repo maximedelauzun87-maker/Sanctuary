@@ -70,7 +70,15 @@ public partial class MainWindow
     /// <summary>true = séparée à la main, false = reliée à la main, null = règle automatique.</summary>
     internal bool? SepOverride(Game g) => g != null && SepMap().TryGetValue(g.Id.ToString(), out var v) ? v : null;
 
-    internal bool SeparatedFromRom(Game g) => SepOverride(g) ?? (IsRecompGame(g) || IsStoreOwned(g));
+    internal bool SeparatedFromRom(Game g) => SepOverride(g) ?? AutoSeparated(g);
+
+    /// <summary>Règle automatique. Une fiche que la ROM utilise déjà (même numéro IGDB) reste la fiche de la ROM, même si elle traîne encore dans la collection Recompilation : le balayage en fait une fiche à part ensuite.</summary>
+    bool AutoSeparated(Game g)
+    {
+        bool romOwns = false;
+        try { romOwns = g != null && emuCache.Entries.Any(e => e.Game != null && e.Game.Id == g.Id); } catch { }
+        return (IsRecompGame(g) && !romOwns) || IsStoreOwned(g);
+    }
 
     /// <summary>Le jeu a-t-il un homonyme (ROM d'émulateur, recompilation, autre fiche) avec lequel la fiche peut être séparée ou reliée ?</summary>
     internal bool HasNameMate(Game g)
@@ -86,12 +94,37 @@ public partial class MainWindow
         catch { return false; }
     }
 
+    string romDiagSig;
+    /// <summary>Journal : pour chaque jeu à ROM qui a plusieurs fiches de même début de titre, la liste des fiches (numéro, plateformes, collections, ROM reconnue). Écrit seulement quand ça change.</summary>
+    void RomDupDiag()
+    {
+        var sb = new System.Text.StringBuilder();
+        List<Game> all; lock (lib.Lock) all = lib.Games.Values.ToList();
+        foreach (var t in emuCache.Entries.Select(e => NormName(e.Title)).Where(n => n.Length >= 3).Distinct().Take(400))
+        {
+            var fs = all.Where(x => { var nn = NormName(x.Name); return nn == t || nn.StartsWith(t); }).Take(8).ToList();
+            if (fs.Count < 2) continue;
+            sb.Append("\n  « ").Append(t).Append(" » :");
+            foreach (var f in fs)
+            {
+                var cols = string.Join("/", colStore.Collections.Where(c => c.Games.Any(x => x.Id == f.Id)).Select(c => c.Shown).Take(5));
+                var ee = EmuEntryOfCore(f);
+                sb.Append("\n    n° ").Append(f.Id).Append(" « ").Append(f.Name).Append(" » ").Append(string.Join(",", (f.Platforms ?? new List<string>()).Take(3)))
+                  .Append(" · collections [").Append(cols).Append("] · ROM ").Append(ee?.Console ?? "non")
+                  .Append(SeparatedFromRom(f) ? " · séparée" : "").Append(IsRecompGame(f) ? " · recompilation" : "");
+            }
+        }
+        var txt = sb.ToString();
+        if (txt.Length == 0 || txt == romDiagSig) return;
+        romDiagSig = txt; LogAdd("Fiches de même titre (ROM) :" + txt);
+    }
+
     internal void SetSeparated(Game g, bool separate)
     {
         try
         {
             var m = SepMap();
-            bool auto = IsRecompGame(g) || IsStoreOwned(g);
+            bool auto = AutoSeparated(g);
             if (separate == auto) m.Remove(g.Id.ToString()); else m[g.Id.ToString()] = separate;          // retour à la règle automatique quand le choix lui est égal
             Json.Write(SepFile, m);
             recompIdsCache = null; storeIdsCache = null; platKeyMap = null;
@@ -105,6 +138,7 @@ public partial class MainWindow
     /// <summary>Un jeu de la collection Recompilation qui a aussi une ROM d'émulateur : sa recompilation devient une fiche à part (l'exécutable y est déplacé), la fiche de la ROM garde l'émulateur.</summary>
     void RecompSeparateSweep()
     {
+        try { RomDupDiag(); } catch { }
         var moved = new List<string>();
         foreach (var c in colStore.Collections.Where(k => FamilyOf(k.Name) == "Recompilation").ToList())
         {

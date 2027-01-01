@@ -559,6 +559,13 @@ public partial class MainWindow : Window
         }
         var list = platKeyMap.TryGetValue(g.Id, out var v) ? v : (platNameMap != null && platNameMap.TryGetValue(NormName(g.Name), out var vn) ? vn : new List<string>());
         if (IsGcGame(g)) list = list.Where(n => PlatformIcons.KeyOf(n) != "wii").ToList();          // jamais Wii + GameCube sur la même jaquette
+        // fiche reconnue par le nom : seulement la console de SA ROM (GoldenEye N64 ne prend pas la pastille Wii du GoldenEye Wii)
+        try
+        {
+            var ee0 = EmuEntryOf(g);
+            if (ee0 != null && !platKeyMap.ContainsKey(g.Id)) { var k0 = ee0.Console == "wii" && IsGameCubeFile(ee0.Path) ? "gc" : ee0.Console; list = list.Where(n => FamilyOf(n) != "Émulation" || PlatformIcons.KeyOf(n) == k0).ToList(); }
+        }
+        catch { }
         // jeu d'émulation reconnu par son nom (fiche IGDB d'un autre numéro que celle de la collection) : logo de sa console quand même
         try
         {
