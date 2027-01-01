@@ -149,7 +149,7 @@ public partial class MainWindow
             if (st > 0) return st + live;
             double gog = GogMinutes(g); if (gog > 0) return gog;
             double epic = EpicMinutes(g); if (epic > 0) return epic;
-            double xbx = XboxMinutes(g); if (xbx > 0) return xbx;
+            double xbx = XboxMinutes(g); if (xbx > 0) { double exoX = ExoMinutes(g); return exoX > 0 ? exoX : xbx; }          // jeu Xbox : le temps lu chez Exophase passe avant celui d'Xbox (statistique Xbox en retard, limite OpenXBL) ; Xbox seul s'il n'y a rien chez Exophase
             double rp3 = Rpcs3Minutes(g); if (rp3 > 0) return rp3;
             double exo = ExoMinutes(g);
             if (EmuEntryOf(g) != null || EmuConsoleOf(g) is "wii" or "gc")          // jeu d'émulateur (Wii compris, même s'il n'est que dans la collection) : la plus grande valeur entre PCSX2, Sanctuary (depuis qu'il suit le jeu) et Exophase

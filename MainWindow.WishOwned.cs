@@ -25,7 +25,8 @@ public partial class MainWindow
             foreach (var g in wish)
             {
                 var k = NormName(g.Name);
-                if (!ownedBy.TryGetValue(k, out var ids) || !ids.Any(i => i != g.Id)) continue;
+                bool hasRom = false; try { hasRom = EmuEntryOf(g) != null; } catch { }          // une ROM de ce jeu est sur le disque : il est possédé
+                if (!hasRom && (!ownedBy.TryGetValue(k, out var ids) || !ids.Any(i => i != g.Id))) continue;
                 g.Status = "owned";
                 if (lib.Games.TryGetValue(g.Id.ToString(), out var e)) { e.Status = "owned"; e.Dirty = true; }
                 moved.Add(g.Name);
