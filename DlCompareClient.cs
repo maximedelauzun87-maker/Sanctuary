@@ -42,6 +42,13 @@ public static class DlCompareClient
             int score = slug == n ? 100 : (slug.StartsWith(n) || MainWindow.NormName(text).StartsWith(n)) ? 50 : -1;
             if (score < 0) continue;
             double price = 0, old = 0; int cut = 0;
+            // le prix est souvent dans une autre balise de la même ligne (colonne de droite) : on lit la suite jusqu'au jeu suivant
+            if (!Regex.IsMatch(text, @"\d\s*€"))
+            {
+                var after = html.Substring(m.Index + m.Length, Math.Min(900, html.Length - m.Index - m.Length));
+                var nx = after.IndexOf("/jeux/", StringComparison.Ordinal); if (nx > 0) after = after.Substring(0, nx);
+                text += " " + System.Net.WebUtility.HtmlDecode(Regex.Replace(after, "<[^>]+>", " "));
+            }
             var pm = Regex.Match(text, @"(\d+(?:[.,]\d{1,2})?)\s*€");
             if (pm.Success && Num(pm.Groups[1].Value, out var pv) && pv > 0)
             {
