@@ -74,11 +74,11 @@ public class BigSheet : Grid
         left.Children.Add(Card("INFORMATIONS", infoPanel, new Thickness(0, 18, 0, 6)));
         var editRow = new StackPanel { Orientation = Orientation.Horizontal };
         editRow.Children.Add(new TextBlock { Text = "✎", FontSize = 20, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center });
-        var editBtn = new Border { CornerRadius = new CornerRadius(22), Width = 44, Height = 44, Margin = new Thickness(0, 4, 0, 0), Cursor = Cursors.Hand, HorizontalAlignment = HorizontalAlignment.Left, Child = editRow, ToolTip = "Éditer les métadonnées (Y)",
+        var editBtn = new Border { CornerRadius = new CornerRadius(22), Width = 44, Height = 44, Margin = new Thickness(0, 4, 0, 0), Cursor = Cursors.Hand, HorizontalAlignment = HorizontalAlignment.Center, Child = editRow, ToolTip = "Éditer les métadonnées (Y)",
             Background = new SolidColorBrush(Color.FromArgb(0x30, 255, 255, 255)), BorderBrush = new SolidColorBrush(Color.FromArgb(0x50, 255, 255, 255)), BorderThickness = new Thickness(1) };
         editBtn.MouseLeftButtonUp += (_, _) => EditMeta();
         Register(editBtn);
-        left.Children.Add(editBtn);
+        editBtn.Width = 38; editBtn.Height = 38; editBtn.Margin = new Thickness(4, 0, 0, 8); editBtn.HorizontalAlignment = HorizontalAlignment.Left; editBtn.VerticalAlignment = VerticalAlignment.Center;          // ✎ rangé au bout des pastilles, à côté du titre
         // (la bande-annonce se lance avec V, ou depuis la liste des médias de la fiche)
         SetColumn(left, 0); Children.Add(left);
 
@@ -92,6 +92,7 @@ public class BigSheet : Grid
         foreach (var g in game.Genres.Take(4)) pills.Children.Add(Pill(Fr.Genre(g)));
         if (game.Rating.GetValueOrDefault() > 0) pills.Children.Add(Pill($"IGDB {game.Rating * 20:0}", Color.FromArgb(0x70, 234, 179, 8)));
         if (!string.IsNullOrEmpty(game.Status)) { Color sc; try { sc = (Color)ColorConverter.ConvertFromString(Statuts.Color(game.Status)); } catch { sc = Colors.Gray; } pills.Children.Add(Pill(Statuts.Label(game.Status), Color.FromArgb(0x90, sc.R, sc.G, sc.B))); }
+        pills.Children.Add(editBtn);
         body.Children.Add(pills);
 
         BuildGuides();
