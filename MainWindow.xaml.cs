@@ -563,7 +563,7 @@ public partial class MainWindow : Window
         {
             var ee = EmuEntryOf(g);
             string eeKey = ee == null ? null : (ee.Console == "wii" && IsGameCubeFile(ee.Path) ? "gc" : ee.Console);          // Dolphin : un jeu GameCube a la pastille GameCube, pas Wii
-            if (ee != null && !list.Any(n => PlatformIcons.KeyOf(n) == eeKey))
+            if (ee != null && !list.Any(n => PlatformIcons.KeyOf(n) == eeKey) && !EmuManualRemoved(eeKey, g.Id))
             {
                 var cn = colStore.Collections.FirstOrDefault(k => PlatformIcons.KeyOf(k.Name) == eeKey)?.Name;
                 if (cn != null) { list = list.ToList(); list.Add(cn); }
