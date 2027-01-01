@@ -66,16 +66,13 @@ public partial class BigPictureWindow
             menuRows.Children.Add(new TextBlock { Text = "▲▼ choisir    A : ouvrir l'offre    B : fermer", FontSize = 13, Foreground = new SolidColorBrush(Color.FromRgb(170, 176, 196)), Margin = new Thickness(4, 18, 0, 0) });
             return;
         }
-        Add(() => "🏠  Accueil : jeux récents", () => SelectTab(RecentTabIx(), false, true));
         Add(() => "📚  Toute la bibliothèque", () => SelectTab(AllTabIx(), false, true));
         if (CanEntry()) Add(() => bgGroup == "pc" ? "🕹  Passer aux jeux émulés" : "🖥  Passer aux jeux PC", ToggleGroup);
-        foreach (var ti in ViewTabs()) { int tix = ti; Add(() => "      " + tabs[tix].Name + (tix == tab ? "  ✓" : ""), () => SelectTab(tix, false, true)); }
         Add(() => "🔎  Rechercher", ToggleSearch);
         Add(() => "⚙  Filtres", ToggleFilter);
         Add(() => "🔔  Offres" + (main.DealCount > 0 ? "  (" + main.DealCount + ")" : ""), () => { FillMenu(true); mIx = 0; MenuFocus(); }, true);
         Add(() => "👥  Contacts", ToggleContactsPanel);
         Add(() => "📸  Captures", ToggleCapturesPanel);
-        Add(() => "🎮  Style Steam Deck : " + (main.Cfg.BigDeck ? "activé" : "désactivé"), ToggleDeck);
         Add(() => "⏻  Quitter Big Picture", () => Close());
         menuRows.Children.Add(new TextBlock { Text = "▲▼ choisir    A : valider    B : fermer", FontSize = 13, Foreground = new SolidColorBrush(Color.FromRgb(170, 176, 196)), Margin = new Thickness(4, 18, 0, 0) });
     }
