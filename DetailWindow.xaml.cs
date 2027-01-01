@@ -267,7 +267,7 @@ public partial class DetailWindow : Window
         ExtraBtns.Children.Insert(0, vb);
     }
 
-    bool emuBtn;
+    bool emuBtn; Button emuBtnRef;
     void AddEmuButton()
     {
         if (emuBtn) return; emuBtn = true;
@@ -279,6 +279,7 @@ public partial class DetailWindow : Window
             else main.SetStatusText($"▶ Lancement de « {game.Name} »…");
         });
         if (emuBtnCtl.Tag is PlatInfo emuInfo) emuInfo.Store = MainWindow.EmuLogoName(e.Console);          // logo de l'émulateur (PCSX2…), pas celui de RPCS3
+        emuBtnRef = emuBtnCtl;
         ExtraBtns.Children.Insert(0, emuBtnCtl);
     }
 
@@ -1227,6 +1228,19 @@ public partial class DetailWindow : Window
             if (SteamBtn.Visibility == Visibility.Visible) items.Add((new PlatInfo { Store = "Steam", From = "#00c853", To = "#00acc1", Action = SteamBtn.Tag as string ?? "JOUER", Label = game.Vr && game.VrOnly && game.SteamLaunchId > 0 ? "STEAM VR" : "Steam" }, SteamBtn));
             if (EpicBtn.Visibility == Visibility.Visible) items.Add((new PlatInfo { Store = "Epic", From = "#4b5563", To = "#1f2430", Action = EpicBtn.Tag as string ?? "JOUER", Label = "Epic Games" }, EpicBtn));
             foreach (var ch in ExtraBtns.Children) if (ch is Button eb && eb.Tag is PlatInfo pi && eb.Visibility == Visibility.Visible) items.Add((pi, eb));
+            if (items.Count > 1)
+            {
+                // plusieurs façons de jouer : libellés précis (ROM d'émulateur / recompilation), et la dernière utilisée passe en premier
+                bool recomp = false;
+                try { var gnR = MainWindow.NormName(game.Name); recomp = main.CollectionsData.Collections.Any(c => MainWindow.FamilyOf(c.Name) == "Recompilation" && c.Games.Any(x => x.Id == game.Id || (gnR.Length > 2 && MainWindow.NormName(x.Name) == gnR))); } catch { }
+                foreach (var (inf, bt) in items)
+                {
+                    if (ReferenceEquals(bt, emuBtnRef) && inf.Label != null && !inf.Label.StartsWith("ROM")) inf.Label = "ROM · " + inf.Label;
+                    else if (recomp && inf.Store == "Perso" && inf.Label != "Recompilation") inf.Label = "Recompilation";
+                }
+                var lastKey = main.LastLaunchKey(game);
+                if (lastKey != null) items = items.OrderByDescending(i => i.Info.Store + "|" + i.Info.Label == lastKey ? 1 : 0).ToList();
+            }
             var sig = items.Count < 1 ? "" : string.Join("|", items.Select(i => i.Info.Store + ":" + i.Info.Action + ":" + i.Info.Label));
             if (sig == platSig) return;
             platSig = sig;
@@ -1250,11 +1264,12 @@ public partial class DetailWindow : Window
                 var cell = new StackPanel { Width = 82, Margin = new Thickness(2, 0, 2, 6), Cursor = Cursors.Hand, ToolTip = info.Action + " via " + info.Label };
                 cell.Children.Add(circle);
                 cell.Children.Add(new TextBlock { Text = (install ? "⬇ " : "▶ ") + info.Action, FontSize = 11, FontWeight = FontWeights.Bold, Foreground = Brushes.White, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 6, 0, 0) });
-                cell.Children.Add(new TextBlock { Text = info.Label, FontSize = 10, Foreground = (Brush)FindResource("MutedBrush"), HorizontalAlignment = HorizontalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 80 });
+                cell.Children.Add(new TextBlock { Text = info.Label, FontSize = 10, Foreground = (Brush)FindResource("MutedBrush"), HorizontalAlignment = HorizontalAlignment.Center, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center, MaxWidth = 80 });
                 cell.MouseEnter += (_, _) => { ((ScaleTransform)circle.RenderTransform).ScaleX = ((ScaleTransform)circle.RenderTransform).ScaleY = 1.08; circle.BorderBrush = Brushes.White; };
                 cell.MouseLeave += (_, _) => { ((ScaleTransform)circle.RenderTransform).ScaleX = ((ScaleTransform)circle.RenderTransform).ScaleY = 1; circle.BorderBrush = new SolidColorBrush(Color.FromArgb(0x99, 255, 255, 255)); };
                 var target = btn;
-                cell.MouseLeftButtonUp += (_, _) => target.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+                var infoKey = info.Store + "|" + info.Label;
+                cell.MouseLeftButtonUp += (_, _) => { main.SetLastLaunch(game, infoKey); target.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent)); };
                 PlatRow.Children.Add(cell);
             }
         }

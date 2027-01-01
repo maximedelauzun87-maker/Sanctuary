@@ -557,6 +557,13 @@ public partial class MainWindow : Window
             }
         }
         var list = platKeyMap.TryGetValue(g.Id, out var v) ? v : (platNameMap != null && platNameMap.TryGetValue(NormName(g.Name), out var vn) ? vn : new List<string>());
+        try
+        {
+            // une recompilation du même nom : sa plateforme s'ajoute aussi (le jeu est dans les deux plateformes)
+            if (platNameMap != null && platNameMap.TryGetValue(NormName(g.Name), out var lrec))
+                foreach (var rn in lrec) if (FamilyOf(rn) == "Recompilation" && !list.Any(n => PlatformIcons.KeyOf(n) == PlatformIcons.KeyOf(rn))) { list = list.ToList(); list.Add(rn); }
+        }
+        catch { }
         if (IsGcGame(g)) list = list.Where(n => PlatformIcons.KeyOf(n) != "wii").ToList();          // jamais Wii + GameCube sur la même jaquette
         // jeu d'émulation reconnu par son nom (fiche IGDB d'un autre numéro que celle de la collection) : logo de sa console quand même
         try
@@ -1421,17 +1428,18 @@ public partial class MainWindow : Window
 
         // PC / Consoles : sans la liste de souhaits (sauf quand on la consulte)
         // PC / console : d'après mes collections (Steam, Epic… = PC ; PlayStation, Switch, RPCS3… = consoles) ; sans collection, d'après les plateformes
-        var inPc = new HashSet<int>(); var inCon = new HashSet<int>(); var inEmu = new HashSet<int>(); var emuColl = new HashSet<int>(); var inSub = new HashSet<int>(); var inRec = new HashSet<int>();
+        var inPc = new HashSet<int>(); var inCon = new HashSet<int>(); var inEmu = new HashSet<int>(); var emuColl = new HashSet<int>(); var inSub = new HashSet<int>(); var inRec = new HashSet<int>(); var recNames = new HashSet<string>();
         foreach (var c in colStore.Collections)
         {
             var fam = FamilyOf(c.Name);
             if (PlatformIcons.KeyOf(c.Name) == "pad" && fam != "Recompilation") continue;
             if (fam == "Abonnement") foreach (var x in c.Games) inSub.Add(x.Id);
-            else if (fam == "Recompilation") foreach (var x in c.Games) inRec.Add(x.Id);
+            else if (fam == "Recompilation") foreach (var x in c.Games) { inRec.Add(x.Id); var rn0 = NormName(x.Name); if (rn0.Length > 2) recNames.Add(rn0); }
             else if (fam == "PC") foreach (var x in c.Games) inPc.Add(x.Id);
             else if (IsEmuName(c.Name)) { if (EmuColActive(c)) foreach (var x in c.Games) inEmu.Add(x.Id); else foreach (var x in c.Games) inCon.Add(x.Id); }          // sans jeu détecté : collection de console ordinaire
             else if (fam != "Autres") foreach (var x in c.Games) inCon.Add(x.Id);
         }
+        foreach (var g0 in all) if (recNames.Count > 0 && recNames.Contains(NormName(g0.Name))) inRec.Add(g0.Id);          // même jeu (ROM + recompilation) : présent aussi dans Recompilation, quelle que soit la fiche
         var detected = EmuDetectedGames();          // émulation = uniquement les jeux détectés (RPCS3 + ROM PS1 / PS2 / PSP / SNES / Wii)
         Mark("jeux d'émulation");
         foreach (var dg in detected) inEmu.Add(dg.Id);
