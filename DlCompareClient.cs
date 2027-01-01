@@ -19,50 +19,59 @@ public static class DlCompareClient
         return h;
     }
 
+    /// <summary>Raison du dernier échec (affichée dans la fiche du jeu et le Journal).</summary>
+    public static string Note = "";
+
+    static bool Num(string t, out double v) => double.TryParse(t.Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out v);
+
     public static async Task<Found> FindAsync(string title)
     {
+        Note = "";
         var t = Regex.Replace(title ?? "", @"\s*[\(\[].*?[\)\]]", "").Trim();
         var html = await http.GetStringAsync("https://www.dlcompare.fr/search?q=" + Uri.EscapeDataString(t));
         var n = MainWindow.NormName(t);
-        Found best = null; int bestScore = -1;
-        foreach (Match m in Regex.Matches(html, "<a[^>]+href=\"(/jeux/\\d+/acheter-[^\"]+)\"[^>]*>(.*?)</a>", RegexOptions.Singleline | RegexOptions.IgnoreCase))
+        // un même jeu peut apparaître dans plusieurs liens (image, titre, prix) : on regroupe par adresse
+        var cands = new Dictionary<string, (int Score, double Price, int Cut, double Old)>();
+        int links = 0;
+        foreach (Match m in Regex.Matches(html, "<a[^>]+href=\"((?:https://www\\.dlcompare\\.fr)?/jeux/\\d+/acheter-[^\"#?]+)[^\"]*\"[^>]*>(.*?)</a>", RegexOptions.Singleline | RegexOptions.IgnoreCase))
         {
-            var href = m.Groups[1].Value;
+            links++;
+            var href = m.Groups[1].Value.Replace("https://www.dlcompare.fr", "");
             var text = System.Net.WebUtility.HtmlDecode(Regex.Replace(m.Groups[2].Value, "<[^>]+>", " "));
-            var pm = Regex.Match(text, @"(\d+(?:[.,]\d{1,2})?)\s*€");
-            if (!pm.Success) continue;
-            if (!double.TryParse(pm.Groups[1].Value.Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out var price) || price <= 0) continue;
             var slug = MainWindow.NormName(Regex.Replace(href, @"^/jeux/\d+/acheter-", "").Replace("-steam-key", "").Replace("-key", ""));
-            int score = slug == n ? 100 : MainWindow.NormName(text).StartsWith(n) ? 50 : -1;
-            if (score > bestScore)
+            int score = slug == n ? 100 : (slug.StartsWith(n) || MainWindow.NormName(text).StartsWith(n)) ? 50 : -1;
+            if (score < 0) continue;
+            double price = 0, old = 0; int cut = 0;
+            var pm = Regex.Match(text, @"(\d+(?:[.,]\d{1,2})?)\s*€");
+            if (pm.Success && Num(pm.Groups[1].Value, out var pv) && pv > 0)
             {
-                // réduction éventuellement affichée sur la carte : « -45 % » et/ou ancien prix barré (le plus grand montant lu)
-                int cut = 0; var cm = Regex.Match(text, @"-\s*(\d{1,2})\s*%"); if (cm.Success) int.TryParse(cm.Groups[1].Value, out cut);
-                double old = 0;
+                price = pv;
+                var cm = Regex.Match(text, @"-\s*(\d{1,2})\s*%"); if (cm.Success) int.TryParse(cm.Groups[1].Value, out cut);
                 foreach (Match am in Regex.Matches(text, @"(\d+(?:[.,]\d{1,2})?)\s*€"))
-                    if (double.TryParse(am.Groups[1].Value.Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out var a2) && a2 > price && a2 > old) old = a2;
-                bestScore = score; best = new Found(price, "https://www.dlcompare.fr" + href, cut, old);
+                    if (Num(am.Groups[1].Value, out var a2) && a2 > price && a2 > old) old = a2;
             }
+            if (!cands.TryGetValue(href, out var cur) || score > cur.Score || (score == cur.Score && cur.Price <= 0 && price > 0)) cands[href] = (score, price, cut, old);
         }
-        if (bestScore < 50) return null;          // pas de correspondance sûre : on n'affiche pas un autre jeu
-        // page du jeu : chaque offre montre « ancien prix barré puis prix » (ex. 1.15€ 0.87€) ; on cherche l'offre au prix retenu pour en tirer la remise
+        if (cands.Count == 0) { Note = links == 0 ? "aucun résultat lisible sur la page de recherche" : "aucun résultat ne correspond au titre « " + t + " »"; return null; }
+        var top = cands.OrderByDescending(c => c.Value.Score).ThenBy(c => c.Value.Price <= 0 ? 1 : 0).First();
+        var best = new Found(top.Value.Price, "https://www.dlcompare.fr" + top.Key, top.Value.Cut, top.Value.Old);
+        // page du jeu : la liste des offres est chargée par script, mais sa description donne le prix le plus bas (« 62 offres à partir de 0.87€ »)
         try
         {
             var page = await http.GetStringAsync(best.Url);
-            // la liste des offres est chargée par script, mais la description de la page donne le prix le plus bas : « 62 offres à partir de 0.87€ »
             var lm = Regex.Match(page, @"à partir de\s*(\d+(?:[.,]\d{1,2})?)\s*€", RegexOptions.IgnoreCase);
-            if (lm.Success && double.TryParse(lm.Groups[1].Value.Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out var low) && low > 0 && low <= best.Price + 0.005)
+            if (lm.Success && Num(lm.Groups[1].Value, out var low) && low > 0 && (best.Price <= 0 || low <= best.Price + 0.005))
                 best = new Found(low, best.Url, 0, best.Old > low ? best.Old : 0);
             var txt = System.Net.WebUtility.HtmlDecode(Regex.Replace(Regex.Replace(page, "<(script|style)[^>]*>.*?</\\1>", " ", RegexOptions.Singleline | RegexOptions.IgnoreCase), "<[^>]+>", " "));
             foreach (Match pm2 in Regex.Matches(txt, @"(\d+(?:[.,]\d{1,2})?)\s*€\s+(\d+(?:[.,]\d{1,2})?)\s*€"))
             {
-                if (!double.TryParse(pm2.Groups[1].Value.Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out var o1) ||
-                    !double.TryParse(pm2.Groups[2].Value.Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out var p1)) continue;
-                if (Math.Abs(p1 - best.Price) < 0.006 && o1 > p1)
+                if (!Num(pm2.Groups[1].Value, out var o1) || !Num(pm2.Groups[2].Value, out var p1)) continue;
+                if (best.Price > 0 && Math.Abs(p1 - best.Price) < 0.006 && o1 > p1)
                     return new Found(best.Price, best.Url, (int)Math.Round((1 - p1 / o1) * 100), o1);
             }
         }
-        catch { }
+        catch (Exception ex) { Note = "page du jeu illisible (" + ex.Message + ")"; }
+        if (best.Price <= 0) { if (Note.Length == 0) Note = "jeu trouvé mais prix introuvable sur sa page"; return null; }
         return best;
     }
 }

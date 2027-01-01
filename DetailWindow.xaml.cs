@@ -1730,7 +1730,7 @@ public partial class DetailWindow : Window
             try { await DlPart(); } catch (Exception exDl) { main.LogAdd("Prix (fiche) : DLCompare indisponible (" + exDl.Message + ")"); }
             if (!IsLoaded) return;
             bestBox.Children.Remove(status);
-            if (found.Count == 0) bestBox.Children.Add(new TextBlock { Text = "Aucun prix trouvé sur DLCompare.", Foreground = muted, FontSize = 12, TextWrapping = TextWrapping.Wrap });
+            if (found.Count == 0) bestBox.Children.Add(new TextBlock { Text = "Aucun prix trouvé sur DLCompare" + (DlCompareClient.Note.Length > 0 ? " (" + DlCompareClient.Note + ")." : "."), Foreground = muted, FontSize = 12, TextWrapping = TextWrapping.Wrap });
             int rank = 0;
             foreach (var f in found.OrderBy(x => x.Val))
             {
