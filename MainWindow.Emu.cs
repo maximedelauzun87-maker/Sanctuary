@@ -106,6 +106,9 @@ public partial class MainWindow
         }
     }
 
+    /// <summary>Le numéro est celui d'une fiche de ma bibliothèque (une ROM dont le numéro IGDB est celui d'une autre fiche de la bibliothèque lui appartient).</summary>
+    bool LibHasId(int id) { try { return lib.Games.ContainsKey(id.ToString()); } catch { return false; } }          // sans verrou : appelé sous le verrou du cache des ROM
+
     EmuEntry EmuEntryOfCore(Game g)
     {
         if (!OtherEmulators) return null;
@@ -119,7 +122,7 @@ public partial class MainWindow
         if (n.Length < 3) return null;
         // même nom ET même console quand la fiche en indique une
         // règle unique du rapprochement par le nom : nom identique, ROM pas déjà attribuée à une autre fiche (par son numéro), et console de la ROM parmi les plateformes de la fiche
-        var cands = emuCache.Entries.Where(x => EmuEnabled.Contains(x.Console) && (x.Game == null || x.Game.Id == g.Id) && (NormName(x.Title) == n || (x.Game != null && NormName(x.Game.Name) == n))).ToList();
+        var cands = emuCache.Entries.Where(x => EmuEnabled.Contains(x.Console) && (x.Game == null || x.Game.Id == g.Id || !LibHasId(x.Game.Id)) && (NormName(x.Title) == n || (x.Game != null && NormName(x.Game.Name) == n))).ToList();
         var pkeys = new HashSet<string>((g.Platforms ?? new()).Select(p => PlatformIcons.KeyOf(p ?? "")));
         var hit = cands.FirstOrDefault(x => pkeys.Contains(x.Console)) ?? cands.FirstOrDefault(x => keys.Contains(x.Console));
         if (hit != null) return hit;
