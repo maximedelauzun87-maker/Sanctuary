@@ -112,6 +112,7 @@ public partial class MainWindow
         var byIds = emuCache.Entries.Where(x => EmuEnabled.Contains(x.Console) && x.Game != null && x.Game.Id == g.Id).ToList();
         var byId = byIds.FirstOrDefault(x => keys.Contains(x.Console)) ?? byIds.FirstOrDefault();          // même fiche pour deux consoles (N64 et Wii) : celle de la plateforme de la fiche
         if (byId != null) return byId;
+        var man = ManualRom(g); if (man != null) return man;          // ROM liée à la main (fiche d'un autre titre que la ROM)
         var n = NormName(g.Name);
         if (n.Length < 3) return null;
         // même nom ET même console quand la fiche en indique une
@@ -357,6 +358,7 @@ public partial class MainWindow
         foreach (var e in OtherEmulators ? emuCache.Entries.Where(x => EmuEnabled.Contains(x.Console)).ToList() : new List<EmuEntry>())
         {
             if (e.Game != null) { Add(e.Game); continue; }
+            if (ManualRomTaken(e)) continue;          // cette ROM est déjà liée à une autre fiche (GoldenEye 007 → Reloaded)
             var id = LocalId(e.Title + "|" + e.Console);
             Add(new Game { Id = id, Name = e.Title, Slug = "loc-" + Math.Abs(id), Platforms = new List<string> { e.Console == "wii" && IsGameCubeFile(e.Path) ? "GameCube" : e.Console switch { "ps1" => "PlayStation", "ps2" => "PlayStation 2", "psp" => "PlayStation Portable", "snes" => "Super Nintendo", "n64" => "Nintendo 64", "md" => "Mega Drive", "sms" => "Master System", "saturn" => "Sega Saturn", "dc" => "Dreamcast", "x360" => "Xbox 360", "wiiu" => "Wii U", "nes" => "NES", "neo" => "Neo Geo", "pce" => "PC Engine", "arcade" => "Arcade", _ => "Wii" } } }, "|" + e.Console);
         }
