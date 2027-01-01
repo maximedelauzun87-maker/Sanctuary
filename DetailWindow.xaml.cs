@@ -353,6 +353,7 @@ public partial class DetailWindow : Window
             ShowAchievements();
             LoadPrices();
             BuildSoluce();
+            UpdateSepBtn();
             if (main.Ps3EntryOf(game) != null) AddPs3Button();
             if (main.EmuEntryOf(game) != null) AddEmuButton();
             if (game.Vr && !game.VrOnly && game.SteamLaunchId > 0) AddVrButton();
@@ -784,7 +785,7 @@ public partial class DetailWindow : Window
         Border Row(CollectionData c, string fam)
         {
             bool emuCol = fam == "Émulation"; var gnm = MainWindow.NormName(game.Name);
-            bool on = c.Games.Any(x => x.Id == game.Id) || (gnm.Length > 2 && c.Games.Any(x => MainWindow.NormName(x.Name) == gnm));          // reconnu aussi par le nom (même jeu, fiche locale ou IGDB)
+            bool on = c.Games.Any(x => x.Id == game.Id) || (gnm.Length > 2 && main.CollByName(c, game) && c.Games.Any(x => MainWindow.NormName(x.Name) == gnm));          // reconnu aussi par le nom (même jeu, fiche locale ou IGDB)
             var dock = new DockPanel { LastChildFill = true };
             var logo = PlatformIcons.Create(PlatformIcons.KeyOf(c.Name) != "pad" ? c.Name : (fam == "Rétro" ? "sega" : fam), 18, text);
             logo.Margin = new Thickness(0, 0, 9, 0); logo.VerticalAlignment = VerticalAlignment.Center;
@@ -833,7 +834,7 @@ public partial class DetailWindow : Window
             flow.Children.Add(new TextBlock { Text = "🔎  Tape pour filtrer les plateformes", FontSize = 10.5, Foreground = muted, Margin = new Thickness(2, 0, 0, 2) });
         }
         var gnAll = MainWindow.NormName(game.Name);
-        bool InCol(CollectionData cc) => cc.Games.Any(g => g.Id == game.Id) || (gnAll.Length > 2 && cc.Games.Any(g => MainWindow.NormName(g.Name) == gnAll));
+        bool InCol(CollectionData cc) => cc.Games.Any(g => g.Id == game.Id) || (gnAll.Length > 2 && main.CollByName(cc, game) && cc.Games.Any(g => MainWindow.NormName(g.Name) == gnAll));
         // chaque famille a son titre ; les collections qui contiennent déjà ce jeu passent en premier
         void Section(string emoji, string title, IEnumerable<(CollectionData C, string Fam)> items)
         {
@@ -872,7 +873,7 @@ public partial class DetailWindow : Window
         {
             CollSummary.Children.Clear();
             var text = (Brush)FindResource("TextBrush"); var muted = (Brush)FindResource("MutedBrush");
-            var gn = MainWindow.NormName(game.Name); var mine = main.CollectionsData.Collections.Where(c => c.Games.Any(x => x.Id == game.Id) || (gn.Length > 2 && c.Games.Any(x => MainWindow.NormName(x.Name) == gn))).OrderBy(c => c.Name, StringComparer.CurrentCultureIgnoreCase).ToList();          // collection d'émulation reconnue aussi par le nom du jeu (fiche IGDB d'un autre numéro)
+            var gn = MainWindow.NormName(game.Name); var mine = main.CollectionsData.Collections.Where(c => c.Games.Any(x => x.Id == game.Id) || (gn.Length > 2 && main.CollByName(c, game) && c.Games.Any(x => MainWindow.NormName(x.Name) == gn))).OrderBy(c => c.Name, StringComparer.CurrentCultureIgnoreCase).ToList();          // collection d'émulation reconnue aussi par le nom du jeu (fiche IGDB d'un autre numéro)
             if (mine.Count == 0) { CollSummary.Children.Add(new TextBlock { Text = "Aucune plateforme choisie : clique sur « Modifier ».", Foreground = muted, FontSize = 13 }); return; }
             foreach (var c in mine)
             {
@@ -1866,6 +1867,25 @@ public partial class DetailWindow : Window
 
     void Prev_Click(object sender, RoutedEventArgs e) => Go(-1);
     void Next_Click(object sender, RoutedEventArgs e) => Go(1);
+
+    void UpdateSepBtn()
+    {
+        try
+        {
+            if (!main.HasNameMate(game)) { SepBtn.Visibility = Visibility.Collapsed; return; }
+            bool sep = main.SeparatedFromRom(game);
+            SepBtn.Content = sep ? "🔗  Relier à la ROM / recompilation du même nom" : "✂  Séparer de la ROM / recompilation du même nom";
+            SepBtn.ToolTip = sep ? "Cette fiche est séparée : clique pour la relier (boutons, plateformes et collections partagés par le nom)." : "Cette fiche est reliée par le nom : clique pour qu'elle ait sa propre plateforme et son propre bouton.";
+            SepBtn.Visibility = Visibility.Visible;
+        }
+        catch { SepBtn.Visibility = Visibility.Collapsed; }
+    }
+
+    void Sep_Click(object sender, RoutedEventArgs e)
+    {
+        main.SetSeparated(game, !main.SeparatedFromRom(game));
+        main.OpenDetail(game, navList);
+    }
 
     void EditMeta_Click(object sender, RoutedEventArgs e)
     {

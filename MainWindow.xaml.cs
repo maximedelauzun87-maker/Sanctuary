@@ -553,18 +553,11 @@ public partial class MainWindow : Window
                     if (!platKeyMap.TryGetValue(x.Id, out var l)) platKeyMap[x.Id] = l = new();
                     if (!l.Any(n => PlatformIcons.KeyOf(n) == PlatformIcons.KeyOf(c.Name))) l.Add(c.Name);
                     var nk = NormName(x.Name);
-                    if (nk.Length > 2) { if (!platNameMap.TryGetValue(nk, out var ln)) platNameMap[nk] = ln = new(); if (!ln.Any(n => PlatformIcons.KeyOf(n) == PlatformIcons.KeyOf(c.Name))) ln.Add(c.Name); }
+                    if (nk.Length > 2 && FamilyOf(c.Name) != "Recompilation") { if (!platNameMap.TryGetValue(nk, out var ln)) platNameMap[nk] = ln = new(); if (!ln.Any(n => PlatformIcons.KeyOf(n) == PlatformIcons.KeyOf(c.Name))) ln.Add(c.Name); }
                 }
             }
         }
         var list = platKeyMap.TryGetValue(g.Id, out var v) ? v : (platNameMap != null && platNameMap.TryGetValue(NormName(g.Name), out var vn) ? vn : new List<string>());
-        try
-        {
-            // une recompilation du même nom : sa plateforme s'ajoute aussi (le jeu est dans les deux plateformes)
-            if (platNameMap != null && platNameMap.TryGetValue(NormName(g.Name), out var lrec))
-                foreach (var rn in lrec) if (FamilyOf(rn) == "Recompilation" && !list.Any(n => PlatformIcons.KeyOf(n) == PlatformIcons.KeyOf(rn))) { list = list.ToList(); list.Add(rn); }
-        }
-        catch { }
         if (IsGcGame(g)) list = list.Where(n => PlatformIcons.KeyOf(n) != "wii").ToList();          // jamais Wii + GameCube sur la même jaquette
         // jeu d'émulation reconnu par son nom (fiche IGDB d'un autre numéro que celle de la collection) : logo de sa console quand même
         try
@@ -600,7 +593,7 @@ public partial class MainWindow : Window
         g.EpicLaunchUri = uri;
         var extra = otherInstalled.Where(o => Match(o.Key)).Select(o => o.Opt).Distinct().ToList();
         var mine = MetaOverrides.Get(g.Id)?.Target;          // cible choisie à la main dans « Éditer les métadonnées »
-        if (!string.IsNullOrWhiteSpace(mine) && EmuEntryOf(g) != null && !mine.Trim().Trim('"').EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) mine = null;          // cible ROM / ISO d'un jeu émulé : pas de bouton « CE PC » en plus ; un .exe (port PC, recompilation) garde son bouton à côté de celui de l'émulateur
+        if (!string.IsNullOrWhiteSpace(mine) && EmuEntryOf(g) != null) mine = null;          // jeu lancé par un émulateur (PCSX2, Dolphin…) : pas de bouton « CE PC » en plus
         if (!string.IsNullOrWhiteSpace(mine))
         {
             var t = mine.Trim().Trim('"');
@@ -1230,7 +1223,7 @@ public partial class MainWindow : Window
                 if (c != null && set != null && FamilyOf(c.Name) == "Émulation")          // collection d'émulation : les jeux de la bibliothèque de même nom comptent aussi (fiche IGDB d'un autre numéro)
                 {
                     var nm = c.Games.Select(x => NormName(x.Name)).Where(x => x.Length > 2).ToHashSet();
-                    lock (lib.Lock) foreach (var lg in lib.Games.Values) if (nm.Contains(NormName(lg.Name))) set.Add(lg.Id);
+                    lock (lib.Lock) { foreach (var lg in lib.Games.Values) if (nm.Contains(NormName(lg.Name)) && !SeparatedFromRom(lg)) set.Add(lg.Id); }
                 }
                 colIdsCache[name] = set;
                 return set;
@@ -1398,7 +1391,8 @@ public partial class MainWindow : Window
         {
             libHouseSig = houseSig; libHouseAt = DateTime.Now;
             try { EnsureQuestList(); } catch { }
-            try { WishlistOwnedSweep(); } catch { }          // jeu de la liste de souhaits devenu possédé : « Pas joué »
+            try { WishlistOwnedSweep(); } catch { }
+            try { RecompSeparateSweep(); } catch { }          // jeu de la liste de souhaits devenu possédé : « Pas joué »
             try { DedupXboxConsole(); } catch { }
             try { TagGamePassConsole(); } catch { }
             try { EnsureXboxPinned(); SyncXboxColToLib(); } catch { }          // les jeux de la collection « Xbox PC » sont toujours dans la bibliothèque
@@ -1429,18 +1423,17 @@ public partial class MainWindow : Window
 
         // PC / Consoles : sans la liste de souhaits (sauf quand on la consulte)
         // PC / console : d'après mes collections (Steam, Epic… = PC ; PlayStation, Switch, RPCS3… = consoles) ; sans collection, d'après les plateformes
-        var inPc = new HashSet<int>(); var inCon = new HashSet<int>(); var inEmu = new HashSet<int>(); var emuColl = new HashSet<int>(); var inSub = new HashSet<int>(); var inRec = new HashSet<int>(); var recNames = new HashSet<string>();
+        var inPc = new HashSet<int>(); var inCon = new HashSet<int>(); var inEmu = new HashSet<int>(); var emuColl = new HashSet<int>(); var inSub = new HashSet<int>(); var inRec = new HashSet<int>();
         foreach (var c in colStore.Collections)
         {
             var fam = FamilyOf(c.Name);
             if (PlatformIcons.KeyOf(c.Name) == "pad" && fam != "Recompilation") continue;
             if (fam == "Abonnement") foreach (var x in c.Games) inSub.Add(x.Id);
-            else if (fam == "Recompilation") foreach (var x in c.Games) { inRec.Add(x.Id); var rn0 = NormName(x.Name); if (rn0.Length > 2) recNames.Add(rn0); }
+            else if (fam == "Recompilation") foreach (var x in c.Games) inRec.Add(x.Id);
             else if (fam == "PC") foreach (var x in c.Games) inPc.Add(x.Id);
             else if (IsEmuName(c.Name)) { if (EmuColActive(c)) foreach (var x in c.Games) inEmu.Add(x.Id); else foreach (var x in c.Games) inCon.Add(x.Id); }          // sans jeu détecté : collection de console ordinaire
             else if (fam != "Autres") foreach (var x in c.Games) inCon.Add(x.Id);
         }
-        foreach (var g0 in all) if (recNames.Count > 0 && recNames.Contains(NormName(g0.Name))) inRec.Add(g0.Id);          // même jeu (ROM + recompilation) : présent aussi dans Recompilation, quelle que soit la fiche
         var detected = EmuDetectedGames();          // émulation = uniquement les jeux détectés (RPCS3 + ROM PS1 / PS2 / PSP / SNES / Wii)
         Mark("jeux d'émulation");
         foreach (var dg in detected) inEmu.Add(dg.Id);

@@ -93,6 +93,7 @@ public partial class MainWindow
     internal EmuEntry EmuEntryOf(Game g)
     {
         if (!OtherEmulators || g == null || emuCache.Entries.Count == 0) return null;
+        if (SeparatedFromRom(g)) return null;          // recompilation et version boutique / console (Xbox, Steam…) : fiches à part (sauf choix contraire fait à la main), la ROM du même nom a la sienne
         lock (emuOfCache)
         {
             int sig = emuCache.Entries.Count ^ System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(emuCache.Entries); long now = Environment.TickCount64;

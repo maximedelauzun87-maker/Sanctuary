@@ -23,9 +23,11 @@ public partial class MainWindow
         // fiche du jeu : IGDB si on le retrouve, sinon une fiche locale
             Game g = null;
             try { g = await AbanMatchAsync(name, raw, exe); } catch { }
+            bool sepFiche = false;
+            if (g != null && EmuEntryOf(g) != null) { g = null; sepFiche = true; }          // le jeu existe déjà en ROM d'émulateur : la recompilation a sa propre fiche
             lock (lib.Lock)
             {
-                if (g == null) { var id = LocalId(name); g = new Game { Id = id, Name = name, Slug = "loc-" + Math.Abs(id) }; }
+                if (g == null) { var id = LocalId(sepFiche ? name + "|recomp" : name); g = new Game { Id = id, Name = name, Slug = "loc-" + Math.Abs(id) }; }
                 if (!lib.Games.TryGetValue(g.Id.ToString(), out var have)) { lib.Games[g.Id.ToString()] = g; } else g = have;
                 if (g.Platforms == null) g.Platforms = new();
                 if (!g.Platforms.Contains("PC")) g.Platforms.Add("PC");
