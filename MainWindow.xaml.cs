@@ -1437,12 +1437,12 @@ public partial class MainWindow : Window
         var detected = EmuDetectedGames();          // émulation = uniquement les jeux détectés (RPCS3 + ROM PS1 / PS2 / PSP / SNES / Wii)
         Mark("jeux d'émulation");
         foreach (var dg in detected) inEmu.Add(dg.Id);
-        bool IsPcG0(Game g) => !inRec.Contains(g.Id) && (inPc.Contains(g.Id) || (!inCon.Contains(g.Id) && !inEmu.Contains(g.Id) && !emuColl.Contains(g.Id) && IsPc(g)));
+        bool IsPcG0(Game g) => !inRec.Contains(g.Id) && (inPc.Contains(g.Id) || (!inCon.Contains(g.Id) && !inEmu.Contains(g.Id) && !emuColl.Contains(g.Id) && IsPc(g) && EmuEntryOf(g) == null));
         bool IsConG0(Game g) => !inRec.Contains(g.Id) && (inCon.Contains(g.Id) || (!inPc.Contains(g.Id) && !inEmu.Contains(g.Id) && !emuColl.Contains(g.Id) && !IsPc(g)));
         var emuPlat = new Dictionary<string, HashSet<string>>();
         foreach (var x in detected) { var k0 = NormName(x.Name); if (!emuPlat.TryGetValue(k0, out var hs)) emuPlat[k0] = hs = new HashSet<string>(); foreach (var p0 in x.Platforms ?? new List<string>()) hs.Add(p0); }
         // même nom ET même plateforme (sinon « Shadow of the Colossus » PS4 / PS2 / PS3 se mélangeaient et la jaquette apparaissait en double)
-        bool IsEmuG0(Game g) => inEmu.Contains(g.Id) || (!IsPc(g) && emuPlat.TryGetValue(NormName(g.Name), out var ps0) && (ps0.Count == 0 || (g.Platforms ?? new List<string>()).Count == 0 || (g.Platforms ?? new List<string>()).Any(ps0.Contains)));
+        bool IsEmuG0(Game g) => inEmu.Contains(g.Id) || ((!IsPc(g) || EmuEntryOf(g) != null) && emuPlat.TryGetValue(NormName(g.Name), out var ps0) && (ps0.Count == 0 || (g.Platforms ?? new List<string>()).Count == 0 || (g.Platforms ?? new List<string>()).Any(ps0.Contains)));
         var cPc = new Dictionary<int, bool>(); var cCon = new Dictionary<int, bool>(); var cEmu = new Dictionary<int, bool>();          // classement de chaque jeu calculé une seule fois par affichage
         bool IsPcG(Game g) { if (!cPc.TryGetValue(g.Id, out var v)) cPc[g.Id] = v = IsPcG0(g); return v; }
         bool IsConG(Game g) { if (!cCon.TryGetValue(g.Id, out var v)) cCon[g.Id] = v = IsConG0(g); return v; }
