@@ -592,7 +592,7 @@ public partial class MainWindow : Window
         g.EpicLaunchUri = uri;
         var extra = otherInstalled.Where(o => Match(o.Key)).Select(o => o.Opt).Distinct().ToList();
         var mine = MetaOverrides.Get(g.Id)?.Target;          // cible choisie à la main dans « Éditer les métadonnées »
-        if (!string.IsNullOrWhiteSpace(mine) && EmuEntryOf(g) != null) mine = null;          // jeu lancé par un émulateur (PCSX2, Dolphin…) : pas de bouton « CE PC » en plus
+        if (!string.IsNullOrWhiteSpace(mine) && EmuEntryOf(g) != null && !mine.Trim().Trim('"').EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) mine = null;          // cible ROM / ISO d'un jeu émulé : pas de bouton « CE PC » en plus ; un .exe (port PC, recompilation) garde son bouton à côté de celui de l'émulateur
         if (!string.IsNullOrWhiteSpace(mine))
         {
             var t = mine.Trim().Trim('"');
