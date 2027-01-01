@@ -994,10 +994,10 @@ public partial class DetailWindow : Window
         if (!collWired)
         {
             collWired = true;
-            CollPop.Closed += (_, _) => { collClosedAt = DateTime.UtcNow; CollToggle.Text = "Modifier ▾"; UpdateCollSummary(); };
+            CollPop.Closed += (_, _) => { collClosedAt = DateTime.UtcNow; CollToggle.Text = "✎"; CollToggle.Opacity = 0.6; UpdateCollSummary(); };
         }
         if ((DateTime.UtcNow - collClosedAt).TotalMilliseconds < 300) return;          // le clic qui vient de fermer la liste ne la rouvre pas
-        CollPop.IsOpen = true; CollToggle.Text = "Terminer ▴";
+        CollPop.IsOpen = true; CollToggle.Text = "✔"; CollToggle.Opacity = 1;
     }
 
 

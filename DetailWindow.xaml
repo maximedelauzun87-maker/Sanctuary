@@ -329,7 +329,7 @@
           <StackPanel x:Name="StarsPanel" Orientation="Horizontal"/>
 <StackPanel x:Name="CollBox" Margin="0,12,0,0" Visibility="Collapsed">
           <DockPanel Margin="0,0,0,6">
-            <TextBlock x:Name="CollToggle" DockPanel.Dock="Right" Text="Modifier ▾" Cursor="Hand" Foreground="{StaticResource AccentBrush}" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center" MouseLeftButtonUp="CollToggle_Click"/>
+            <TextBlock x:Name="CollToggle" DockPanel.Dock="Right" Text="✎" ToolTip="Modifier les plateformes" Cursor="Hand" Foreground="{StaticResource MutedBrush}" Opacity="0.6" FontSize="14" VerticalAlignment="Center" MouseLeftButtonUp="CollToggle_Click"/>
             <TextBlock Text="PLATEFORME" FontSize="11" FontWeight="Bold" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center"/>
           </DockPanel>
           <WrapPanel x:Name="CollSummary" VerticalAlignment="Center"/>
