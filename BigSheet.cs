@@ -20,7 +20,7 @@ public class BigSheet : Grid
     readonly StackPanel launchRow = new() { Orientation = Orientation.Vertical, Margin = new Thickness(0, 18, 0, 0), HorizontalAlignment = HorizontalAlignment.Center };
     readonly WrapPanel infoPills = new() { Margin = new Thickness(0, 0, 0, 12) };
     static Border InfoPill(string text, Brush bg) => new() { CornerRadius = new CornerRadius(14), Padding = new Thickness(12, 4, 12, 4), Margin = new Thickness(0, 0, 8, 6), Background = bg, Child = new TextBlock { Text = text, FontSize = 14, FontWeight = FontWeights.Bold, Foreground = Brushes.Black } };
-    readonly TextBlock info = new() { FontSize = 15, Foreground = new SolidColorBrush(Color.FromRgb(200, 205, 222)), TextWrapping = TextWrapping.Wrap, LineHeight = 24 };
+    readonly TextBlock info = new() { FontSize = 15, Foreground = new SolidColorBrush(Color.FromRgb(200, 205, 222)), TextWrapping = TextWrapping.Wrap, LineHeight = 26, Margin = new Thickness(0, 4, 0, 0) };
     readonly TextBlock desc = new() { FontSize = 16, Foreground = new SolidColorBrush(Color.FromRgb(225, 228, 238)), TextWrapping = TextWrapping.Wrap, LineHeight = 25, Text = "Chargement de la description…" };
     readonly StackPanel achBox = new();
     Border achCardEl;
@@ -61,13 +61,13 @@ public class BigSheet : Grid
         var left = new StackPanel { Margin = new Thickness(70, 70, 20, 30) };
         var coverCc = new ContentControl { Content = game, ContentTemplate = (DataTemplate)Application.Current.Resources["CoverTemplate"] };          // même jaquette que sur la fiche du bureau (jaquette verticale, ou paysage flou, ou titre)
         var img = new Viewbox { Width = 267, Height = 400, Stretch = Stretch.Uniform, Child = coverCc };
-        left.Children.Add(new Border { CornerRadius = new CornerRadius(16), ClipToBounds = true, Child = img, Background = Brushes.Black, HorizontalAlignment = HorizontalAlignment.Left,
+        left.Children.Add(new Border { CornerRadius = new CornerRadius(16), ClipToBounds = true, Child = img, Background = Brushes.Black, HorizontalAlignment = HorizontalAlignment.Center,
             BorderBrush = new SolidColorBrush(Color.FromArgb(0x90, accent.R, accent.G, accent.B)), BorderThickness = new Thickness(2),
             Effect = new DropShadowEffect { Color = accent, BlurRadius = 40, ShadowDepth = 0, Opacity = 0.6 } });
         BuildLaunchers();
         left.Children.Add(launchRow);
         // informations : temps de jeu (avec ses sources) puis développeur, éditeur, sortie, note, genres, plateformes
-        try { var (pt, pd) = main.PlayTimeInfo(game); playTotal.Text = pt; playDetail.Text = pd; } catch { playTotal.Text = "—"; }
+        try { var (pt, pd) = main.PlayTimeInfo(game); playTotal.Text = pt; playDetail.Text = string.Join("\n", (pd ?? "").Split('\n').Select(x => x.Trim()).Where(x => x.Length > 0 && !x.StartsWith("Sources", StringComparison.OrdinalIgnoreCase)).Take(2)); } catch { playTotal.Text = "—"; }          // on garde « depuis » et « dernière partie » : pas la ligne des sources
         var infoPanel = new StackPanel();
         infoPanel.Children.Add(new TextBlock { Text = "TEMPS DE JEU", FontSize = 12, FontWeight = FontWeights.Bold, Foreground = Muted });
         infoPanel.Children.Add(playTotal); infoPanel.Children.Add(playDetail); infoPanel.Children.Add(infoPills); infoPanel.Children.Add(info);
@@ -452,13 +452,13 @@ public class BigSheet : Grid
         {
             try { d = await main.Igdb.GameAsync(game.Id); } catch { }
         }
-        var sb = new System.Text.StringBuilder();
+        var rows = new List<(string L, string V)>();          // fiche épurée : seulement plateformes, développeur, éditeur (année, genres, note, durée sont déjà ailleurs)
         try
         {
             var gn = MainWindow.NormName(game.Name);
             var cols = main.CollectionsData.Collections.Where(c => c.Games.Any(x => x.Id == game.Id) || (MainWindow.FamilyOf(c.Name) == "Émulation" && gn.Length > 2 && c.Games.Any(x => MainWindow.NormName(x.Name) == gn)))
                 .Select(c => MainWindow.EmuChipName(c.Shown)).Distinct().ToList();
-            if (cols.Count > 0) sb.AppendLine("Plateformes : " + string.Join(", ", cols));
+            if (cols.Count > 0) rows.Add(("PLATEFORMES", string.Join(", ", cols)));
         }
         catch { }
         infoPills.Children.Clear();
@@ -467,16 +467,20 @@ public class BigSheet : Grid
         if (d != null)
         {
             var dev = Names(d["developers"]); var pub = Names(d["publishers"]);
-            if (dev.Length > 0) sb.AppendLine("Développeur : " + dev);
-            if (pub.Length > 0) sb.AppendLine("Éditeur : " + pub);
-            if (!string.IsNullOrEmpty(game.Released)) sb.AppendLine("Sortie : " + Fr.Date(game.Released));
+            if (dev.Length > 0) rows.Add(("DÉVELOPPEUR", dev));
+            if (pub.Length > 0) rows.Add(("ÉDITEUR", pub));
             int mc = IgdbClient.I(d["metacritic"]);
             if (mc > 0) infoPills.Children.Add(InfoPill($"Metacritic {mc}", new SolidColorBrush(mc >= 75 ? Color.FromRgb(102, 204, 51) : mc >= 50 ? Color.FromRgb(255, 204, 51) : Color.FromRgb(255, 68, 68))));
-            if (IgdbClient.I(d["playtime"]) > 0) sb.AppendLine($"Durée moyenne : {IgdbClient.I(d["playtime"])} h");
         }
-        else if (!string.IsNullOrEmpty(game.Released)) sb.AppendLine("Sortie : " + Fr.Date(game.Released));
-        if (game.Genres.Count > 0) sb.AppendLine("Genres : " + string.Join(", ", game.Genres.Select(Fr.Genre)));
-        info.Text = sb.Length > 0 ? sb.ToString().TrimEnd() : "Aucune information disponible pour ce jeu (ajoute une clé IGDB dans Paramètres pour les fiches détaillées).";
+        info.Inlines.Clear();
+        if (rows.Count == 0) info.Inlines.Add(new System.Windows.Documents.Run("Aucune information supplémentaire.") { Foreground = Muted, FontSize = 13 });
+        for (int ri = 0; ri < rows.Count; ri++)
+        {
+            if (ri > 0) info.Inlines.Add(new System.Windows.Documents.LineBreak());
+            info.Inlines.Add(new System.Windows.Documents.Run(rows[ri].L) { Foreground = Muted, FontSize = 11, FontWeight = FontWeights.Bold });
+            info.Inlines.Add(new System.Windows.Documents.LineBreak());
+            info.Inlines.Add(new System.Windows.Documents.Run(rows[ri].V) { FontSize = 15 });
+        }
 
         var text = ov?.Description ?? IgdbClient.S(d?["description_raw"]);
         bool fromWeb = false;
