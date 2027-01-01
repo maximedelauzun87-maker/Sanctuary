@@ -35,7 +35,7 @@ public partial class MainWindow
         var ed = ExtrasEditOf(g, false);
         if (ed == null || (ed.Hide.Count == 0 && ed.Add.Count == 0)) return r;
         var parts = (r.Text ?? "").Split(new[] { "  ·  " }, StringSplitOptions.RemoveEmptyEntries).Where(p => !ed.Hide.Contains(ExtraKey(p))).ToList();
-        parts.AddRange(ed.Add);
+        parts.AddRange(ed.Add.Where(x => !parts.Contains(x)).ToList());
         return parts.Count == 0 ? (null, r.Tip, r.Links) : (string.Join("  ·  ", parts), r.Tip, r.Links);
     }
 
@@ -51,6 +51,32 @@ public partial class MainWindow
     {
         text = (text ?? "").Replace("  ·  ", " ").Trim(); if (text.Length == 0) return;
         var ed = ExtrasEditOf(g, true);
+        if (!ed.Add.Contains(text)) ed.Add.Add(text);
+        ExtrasEditSave();
+    }
+
+    /// <summary>Vignettes proposées quand on modifie les extras.</summary>
+    internal static readonly string[] ExtrasPresets =
+    {
+        "👤 Solo", "🌍 Multijoueur en ligne", "👥 Écran partagé", "📡 En ligne obligatoire",
+        "🇫🇷 Français (interface + voix)", "🇫🇷 Français (textes)", "🌐 Pas de français",
+        "🕹 Manette : prise en charge complète", "🕹 Manette : partielle", "🕹 Pas de manette annoncée",
+        "🔫 Pistolet", "🏎 Volant", "🛠 Mods", "☁ Sauvegardes Steam Cloud", "👪 Partage familial", "🔁 remaster / remake", "🧩 DLC",
+    };
+    /// <summary>Ajoute une vignette proposée : celle du même groupe (français, manette) est remplacée, et une vignette automatique masquée revient.</summary>
+    internal void ExtrasActivate(Game g, string text)
+    {
+        var ed = ExtrasEditOf(g, true); var k = ExtraKey(text);
+        string[] group = k == "🇫🇷" || k == "🌐" ? new[] { "🇫🇷", "🌐" } : k == "🕹" ? new[] { "🕹" } : null;          // une seule vignette par groupe à la fois
+        if (group != null)
+        {
+            foreach (var gk in group)
+            {
+                ed.Add.RemoveAll(x => ExtraKey(x) == gk);
+                if (!ed.Hide.Contains(gk)) ed.Hide.Add(gk);          // la vignette automatique du groupe laisse la place
+            }
+        }
+        else ed.Hide.Remove(k);
         if (!ed.Add.Contains(text)) ed.Add.Add(text);
         ExtrasEditSave();
     }

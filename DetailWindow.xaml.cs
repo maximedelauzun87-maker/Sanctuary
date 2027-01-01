@@ -912,24 +912,39 @@ public partial class DetailWindow : Window
                 }
                 else hp.Children.Insert(at++, new TextBlock { Text = "Aucun extra connu pour ce jeu.", FontSize = 12.5, Foreground = muted, Tag = "pills", Margin = new Thickness(0, 2, 0, 4) });
                 var bar = new WrapPanel { Tag = "pills", Margin = new Thickness(0, 2, 0, 0) };
-                var toggle = new TextBlock { Text = extrasEditing ? "✔ Terminer" : "✏ Modifier", FontSize = 12.5, FontWeight = FontWeights.SemiBold, Foreground = accent, Cursor = System.Windows.Input.Cursors.Hand, Margin = new Thickness(0, 0, 16, 0), VerticalAlignment = VerticalAlignment.Center };
-                toggle.MouseLeftButtonUp += (_, _) => { extrasEditing = !extrasEditing; _ = LoadExtrasBadgeAsync(); };
-                bar.Children.Add(toggle);
                 if (extrasEditing)
                 {
-                    var box = new TextBox { Width = 230, Padding = new Thickness(6, 3, 6, 3), FontSize = 12.5, Margin = new Thickness(0, 0, 8, 0), ToolTip = "Texte d'une pastille à ajouter (ex. 🎮 Coop à 4)" };
-                    void Add() { var tx = box.Text; if (string.IsNullOrWhiteSpace(tx)) return; main.ExtrasAddText(game, tx); _ = LoadExtrasBadgeAsync(); }
-                    box.KeyDown += (_, ke) => { if (ke.Key == System.Windows.Input.Key.Enter) Add(); };
-                    var addBtn = new Button { Content = "＋ Ajouter", Padding = new Thickness(10, 3, 10, 3), Margin = new Thickness(0, 0, 14, 0) };
-                    addBtn.Click += (_, _) => Add();
-                    bar.Children.Add(box); bar.Children.Add(addBtn);
+                    var have = (text ?? "").Split(new[] { "  ·  " }, StringSplitOptions.RemoveEmptyEntries).ToList();
+                    bar.Children.Add(new TextBlock { Text = "Ajouter :", FontSize = 12, Foreground = muted, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 6) });
+                    foreach (var pr in MainWindow.ExtrasPresets.Where(x => !have.Contains(x)))
+                    {
+                        var preset = pr;
+                        var chip = new Border { CornerRadius = new CornerRadius(12), Padding = new Thickness(9, 3, 9, 3), Margin = new Thickness(0, 0, 6, 6), Cursor = System.Windows.Input.Cursors.Hand, BorderThickness = new Thickness(1), BorderBrush = muted, Background = Brushes.Transparent,
+                            Child = new TextBlock { Text = "＋ " + preset, FontSize = 12, Foreground = muted }, ToolTip = "Ajouter cette vignette" };
+                        chip.MouseEnter += (_, _) => chip.BorderBrush = accent;
+                        chip.MouseLeave += (_, _) => chip.BorderBrush = muted;
+                        chip.MouseLeftButtonUp += (_, _) => { main.ExtrasActivate(game, preset); _ = LoadExtrasBadgeAsync(); };
+                        bar.Children.Add(chip);
+                    }
+                    var other = new Border { CornerRadius = new CornerRadius(12), Padding = new Thickness(9, 3, 9, 3), Margin = new Thickness(0, 0, 6, 6), Cursor = System.Windows.Input.Cursors.Hand, BorderThickness = new Thickness(1), BorderBrush = muted, Background = Brushes.Transparent,
+                        Child = new TextBlock { Text = "✎ Autre…", FontSize = 12, Foreground = muted }, ToolTip = "Écrire ta propre vignette" };
+                    other.MouseLeftButtonUp += (_, _) =>
+                    {
+                        var box = new TextBox { Width = 220, Padding = new Thickness(6, 2, 6, 2), FontSize = 12.5, Margin = new Thickness(0, 0, 6, 6), ToolTip = "Ton texte, puis Entrée (ex. 🎮 Coop à 4)" };
+                        box.KeyDown += (_, ke) => { if (ke.Key == System.Windows.Input.Key.Enter && !string.IsNullOrWhiteSpace(box.Text)) { main.ExtrasAddText(game, box.Text); _ = LoadExtrasBadgeAsync(); } };
+                        int ix = bar.Children.IndexOf(other); bar.Children.RemoveAt(ix); bar.Children.Insert(ix, box); box.Focus();
+                    };
+                    bar.Children.Add(other);
                     if (main.ExtrasHasEdits(game))
                     {
-                        var reset = new TextBlock { Text = "↺ Tout remettre", FontSize = 12.5, Foreground = muted, Cursor = System.Windows.Input.Cursors.Hand, VerticalAlignment = VerticalAlignment.Center, ToolTip = "Annule tes retraits et supprime tes ajouts pour ce jeu" };
+                        var reset = new TextBlock { Text = "↺ Tout remettre", FontSize = 12, Foreground = muted, Cursor = System.Windows.Input.Cursors.Hand, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 10, 6), ToolTip = "Annule tes retraits et supprime tes ajouts pour ce jeu" };
                         reset.MouseLeftButtonUp += (_, _) => { main.ExtrasResetEdits(game); _ = LoadExtrasBadgeAsync(); };
                         bar.Children.Add(reset);
                     }
                 }
+                var toggle = new TextBlock { Text = extrasEditing ? "✔" : "✎", FontSize = 13, Foreground = extrasEditing ? accent : muted, Opacity = extrasEditing ? 1 : 0.6, Cursor = System.Windows.Input.Cursors.Hand, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 0, 6), ToolTip = extrasEditing ? "Terminer" : "Modifier les extras" };
+                toggle.MouseLeftButtonUp += (_, _) => { extrasEditing = !extrasEditing; _ = LoadExtrasBadgeAsync(); };
+                bar.Children.Add(toggle);
                 hp.Children.Insert(at, bar);
             }
             ExtrasHead.Visibility = Visibility.Collapsed; ExtrasBody.Visibility = Visibility.Collapsed; ExtrasLinks.Visibility = Visibility.Collapsed;
