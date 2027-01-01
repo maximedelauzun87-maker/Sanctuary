@@ -4,7 +4,7 @@ using System.Text.RegularExpressions;
 
 namespace RAWGame;
 
-/// <summary>Lit le prix le plus bas affiché par DLCompare pour un jeu (page de recherche, texte statique).</summary>
+/// <summary>Lit le prix le plus bas affiché par DLCompare pour un jeu (page du jeu : « à partir de X € », sinon page de recherche).</summary>
 public static class DlCompareClient
 {
     public record Found(double Price, string Url, int Cut = 0, double Old = 0);
@@ -49,6 +49,10 @@ public static class DlCompareClient
         try
         {
             var page = await http.GetStringAsync(best.Url);
+            // la liste des offres est chargée par script, mais la description de la page donne le prix le plus bas : « 62 offres à partir de 0.87€ »
+            var lm = Regex.Match(page, @"à partir de\s*(\d+(?:[.,]\d{1,2})?)\s*€", RegexOptions.IgnoreCase);
+            if (lm.Success && double.TryParse(lm.Groups[1].Value.Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out var low) && low > 0 && low <= best.Price + 0.005)
+                best = new Found(low, best.Url, 0, best.Old > low ? best.Old : 0);
             var txt = System.Net.WebUtility.HtmlDecode(Regex.Replace(Regex.Replace(page, "<(script|style)[^>]*>.*?</\\1>", " ", RegexOptions.Singleline | RegexOptions.IgnoreCase), "<[^>]+>", " "));
             foreach (Match pm2 in Regex.Matches(txt, @"(\d+(?:[.,]\d{1,2})?)\s*€\s+(\d+(?:[.,]\d{1,2})?)\s*€"))
             {
