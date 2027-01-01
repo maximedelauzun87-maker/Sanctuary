@@ -50,7 +50,7 @@ public partial class MainWindow
     }
 
     /// <summary>Lecture du cache sur disque (7 jours) ; sinon recherche en arrière-plan, deux à la fois, sans jamais toucher à l'interface.</summary>
-    internal async Task<(string Text, string Tip, string Links)> ExtrasBadgeAsync(Game g)
+    internal async Task<(string Text, string Tip, string Links)> ExtrasBadgeRawAsync(Game g)
     {
         lock (extrasMem) if (extrasMem.TryGetValue(g.Id, out var m)) return m;
         string key = ExtrasKeyVer + NormName(g.Name);

@@ -892,17 +892,45 @@ public partial class DetailWindow : Window
     }
 
     /// <summary>Carte « DLC, extensions et patchs » sous la durée pour finir le jeu (cachée s'il n'y a rien).</summary>
+    bool extrasEditing;
     async Task LoadExtrasBadgeAsync()
     {
         try
         {
             var (text, tip, links) = await main.ExtrasBadgeAsync(game);
-            if (text == null) return;
             if (ExtrasHead.Parent is Panel hp)
             {
-                for (int i = hp.Children.Count - 1; i >= 0; i--) if (hp.Children[i] is WrapPanel w0 && Equals(w0.Tag, "pills")) hp.Children.RemoveAt(i);
-                var pills = MainWindow.ExtrasPills(text, 14, main.ExtrasClicks(game, tip, links)); pills.Tag = "pills"; pills.Margin = new Thickness(0, 4, 0, 0);
-                hp.Children.Insert(hp.Children.IndexOf(ExtrasHead), pills);
+                for (int i = hp.Children.Count - 1; i >= 0; i--) if (hp.Children[i] is FrameworkElement w0 && Equals(w0.Tag, "pills")) hp.Children.RemoveAt(i);
+                int at = hp.Children.IndexOf(ExtrasHead);
+                var muted = (Brush)FindResource("MutedBrush"); var accent = (Brush)FindResource("AccentBrush");
+                if (text != null)
+                {
+                    var pills = MainWindow.ExtrasPills(text, 14, extrasEditing ? (part => () => { main.ExtrasRemove(game, part); _ = LoadExtrasBadgeAsync(); }) : main.ExtrasClicks(game, tip, links));
+                    pills.Tag = "pills"; pills.Margin = new Thickness(0, 4, 0, 0);
+                    if (extrasEditing) foreach (var ch in pills.Children.OfType<Border>()) if (ch.Child is TextBlock tk) { tk.Text = tk.Text.Replace("  ›", "  ✕"); ch.ToolTip = "Retirer cette pastille"; }
+                    hp.Children.Insert(at++, pills);
+                }
+                else hp.Children.Insert(at++, new TextBlock { Text = "Aucun extra connu pour ce jeu.", FontSize = 12.5, Foreground = muted, Tag = "pills", Margin = new Thickness(0, 2, 0, 4) });
+                var bar = new WrapPanel { Tag = "pills", Margin = new Thickness(0, 2, 0, 0) };
+                var toggle = new TextBlock { Text = extrasEditing ? "✔ Terminer" : "✏ Modifier", FontSize = 12.5, FontWeight = FontWeights.SemiBold, Foreground = accent, Cursor = System.Windows.Input.Cursors.Hand, Margin = new Thickness(0, 0, 16, 0), VerticalAlignment = VerticalAlignment.Center };
+                toggle.MouseLeftButtonUp += (_, _) => { extrasEditing = !extrasEditing; _ = LoadExtrasBadgeAsync(); };
+                bar.Children.Add(toggle);
+                if (extrasEditing)
+                {
+                    var box = new TextBox { Width = 230, Padding = new Thickness(6, 3, 6, 3), FontSize = 12.5, Margin = new Thickness(0, 0, 8, 0), ToolTip = "Texte d'une pastille à ajouter (ex. 🎮 Coop à 4)" };
+                    void Add() { var tx = box.Text; if (string.IsNullOrWhiteSpace(tx)) return; main.ExtrasAddText(game, tx); _ = LoadExtrasBadgeAsync(); }
+                    box.KeyDown += (_, ke) => { if (ke.Key == System.Windows.Input.Key.Enter) Add(); };
+                    var addBtn = new Button { Content = "＋ Ajouter", Padding = new Thickness(10, 3, 10, 3), Margin = new Thickness(0, 0, 14, 0) };
+                    addBtn.Click += (_, _) => Add();
+                    bar.Children.Add(box); bar.Children.Add(addBtn);
+                    if (main.ExtrasHasEdits(game))
+                    {
+                        var reset = new TextBlock { Text = "↺ Tout remettre", FontSize = 12.5, Foreground = muted, Cursor = System.Windows.Input.Cursors.Hand, VerticalAlignment = VerticalAlignment.Center, ToolTip = "Annule tes retraits et supprime tes ajouts pour ce jeu" };
+                        reset.MouseLeftButtonUp += (_, _) => { main.ExtrasResetEdits(game); _ = LoadExtrasBadgeAsync(); };
+                        bar.Children.Add(reset);
+                    }
+                }
+                hp.Children.Insert(at, bar);
             }
             ExtrasHead.Visibility = Visibility.Collapsed; ExtrasBody.Visibility = Visibility.Collapsed; ExtrasLinks.Visibility = Visibility.Collapsed;
             ExtrasCard.Visibility = Visibility.Visible;
