@@ -6,7 +6,8 @@ namespace RAWGame;
 public partial class MainWindow
 {
     static string XboxPlayFile => Path.Combine(Paths.Data, "xbox_playtime.json");
-    Dictionary<string, double> xboxPlay; readonly HashSet<string> xboxPlayTried = new(); bool xboxPlayBusy;
+    static string XboxPlayAtFile => Path.Combine(Paths.Data, "xbox_playtime_lu.json");
+    Dictionary<string, double> xboxPlay, xboxPlayAt; readonly HashSet<string> xboxPlayTried = new(); bool xboxPlayBusy;
 
     double XboxMinutes(Game g)
     {
@@ -15,7 +16,18 @@ public partial class MainWindow
             if (string.IsNullOrWhiteSpace(cfg.XblKey)) return 0;
             xboxPlay ??= Json.Read<Dictionary<string, double>>(XboxPlayFile) ?? new Dictionary<string, double>();
             var k = NormName(g.Name);
-            if (xboxPlay.TryGetValue(k, out var m)) return m;
+            xboxPlayAt ??= Json.Read<Dictionary<string, double>>(XboxPlayAtFile) ?? new Dictionary<string, double>();
+            bool have = xboxPlay.TryGetValue(k, out var m);
+            if (have)
+            {
+                // temps déjà lu : relu seulement si tu as rejoué depuis (dernière partie Xbox plus récente que la dernière lecture), ou si la lecture date d'avant cette mise à jour et que le jeu est récent
+                double lastXb = 0; foreach (var kv in XboxLastDates()) if (kv.Value > lastXb && NormName(kv.Key) == k) lastXb = kv.Value;
+                double readAt = xboxPlayAt.TryGetValue(k, out var ra) ? ra : 0;
+                bool stale = lastXb > 0 && (readAt > 0 ? lastXb > readAt - 60 : Fr.Now - lastXb < 45 * 86400);
+                if (!stale || !xboxPlayTried.Add(k)) return m;
+                lock (xboxPlayQueue) xboxPlayQueue.Enqueue((g.Name, k)); if (!xboxPlayBusy) _ = XboxPlayRunAsync();
+                return m;          // valeur actuelle affichée en attendant la nouvelle lecture
+            }
             if (!xboxPlayTried.Add(k)) return 0;          // une seule vérification par jeu et par session
             bool isXbox = InXboxPc(g) || StoresOf(g).Any(s => s.Contains("xbox", StringComparison.OrdinalIgnoreCase));
             if (isXbox) { lock (xboxPlayQueue) xboxPlayQueue.Enqueue((g.Name, k)); if (!xboxPlayBusy) _ = XboxPlayRunAsync(); }
@@ -41,14 +53,14 @@ public partial class MainWindow
                 try
                 {
                     var mins = await Task.Run(() => Sources.XboxMinutesAsync(it.Name));
-                    if (mins > 0) { xboxPlay[it.Key] = mins; xboxPlayDirty = true; }
+                    if (mins > 0) { xboxPlay[it.Key] = mins; xboxPlayAt[it.Key] = Fr.Now; xboxPlayDirty = true; }
                 }
                 catch (Exception ex) { LogAdd("Xbox (temps de jeu) : " + ex.Message); }
                 await Task.Delay(8000);          // OpenXBL : 60 requêtes par 5 minutes pour tout Sanctuary
             }
             if (xboxPlayDirty)
             {
-                xboxPlayDirty = false; Json.Write(XboxPlayFile, xboxPlay);
+                xboxPlayDirty = false; Json.Write(XboxPlayFile, xboxPlay); Json.Write(XboxPlayAtFile, xboxPlayAt);
                 _ = Dispatcher.BeginInvoke(new Action(() => { try { if (page == "bib") RefreshLibrary(); } catch { } }), System.Windows.Threading.DispatcherPriority.ApplicationIdle);
             }
         }
