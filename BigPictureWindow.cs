@@ -273,6 +273,7 @@ public partial class BigPictureWindow : Window
         layout.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         layout.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
         layout.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        layout.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });          // aperçu de la liste suivante
         layout.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
 
         // ----- barre du haut en verre : catégories à gauche, musique + heure à droite
@@ -395,13 +396,20 @@ public partial class BigPictureWindow : Window
         Grid.SetRow(shelf, 2); layout.Children.Add(shelf);
         gridMode = false; if (gridPref) ApplyShelfMode();          // mode grille choisi lors d'une ouverture précédente
 
+        // ----- aperçu de la liste suivante (assombri, non navigable) sous la rangée de jaquettes
+        previewTitle = new TextBlock { FontSize = 13, FontWeight = FontWeights.SemiBold, Foreground = new SolidColorBrush(Color.FromRgb(170, 176, 195)), Margin = new Thickness(6, 0, 0, 6) };
+        previewRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(6, 0, 0, 0) };
+        previewHost = new StackPanel { Margin = new Thickness(0, 0, 0, 8), Opacity = 0.55, IsHitTestVisible = false, Visibility = Visibility.Collapsed, ClipToBounds = true };
+        previewHost.Children.Add(previewTitle); previewHost.Children.Add(previewRow);
+        Grid.SetRow(previewHost, 3); layout.Children.Add(previewHost);
+
         // ----- pied : touches en « keycaps » + compteur
         var foot = new DockPanel { Margin = new Thickness(0, 2, 0, 0) };
         counter.FontSize = 14; counter.Foreground = new SolidColorBrush(Color.FromRgb(170, 176, 195)); counter.VerticalAlignment = VerticalAlignment.Center;
         DockPanel.SetDock(counter, Dock.Right); foot.Children.Add(counter);
         BuildHints(false);
         foot.Children.Add(hints);
-        Grid.SetRow(foot, 3); layout.Children.Add(foot);
+        Grid.SetRow(foot, 4); layout.Children.Add(foot);
         root.Children.Add(layout);
         musicRows = new StackPanel();
         musicPop = new Border { Visibility = Visibility.Collapsed, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(40, 150, 0, 0), CornerRadius = new CornerRadius(14),
@@ -1537,7 +1545,42 @@ public partial class BigPictureWindow : Window
         scrollCur = 0; scrollTarget = 0;
         if (current.Count > 0) shelf.SelectedIndex = 0;
         LoadCovers(0);
+        UpdatePreview();
         Dispatcher.BeginInvoke(new Action(() => { var sv = FindScroll(shelf); sv?.ScrollToHorizontalOffset(0); scrollCur = 0; CenterSelected(); }), DispatcherPriority.Loaded);
+    }
+
+    StackPanel previewHost, previewRow; TextBlock previewTitle; int previewVer;
+
+    /// <summary>Petite rangée assombrie sous l'étagère : les premières jaquettes de la liste suivante (celle qu'on atteint avec la gâchette droite).</summary>
+    void UpdatePreview()
+    {
+        try
+        {
+            if (previewHost == null) return;
+            if (gridMode || searchQ.Length > 0 || tabs.Count < 2) { previewVer++; previewHost.Visibility = Visibility.Collapsed; return; }
+            int ni = (tab + 1) % tabs.Count;
+            if (tabGroup.Count == tabs.Count && tabGroup.Contains(bgGroup))
+                for (int g0 = 0; g0 < tabs.Count && tabGroup[ni] != bgGroup; g0++) ni = (ni + 1) % tabs.Count;
+            if (ni == tab) { previewVer++; previewHost.Visibility = Visibility.Collapsed; return; }
+            int ver = ++previewVer; string name = tabs[ni].Name; var items = tabs[ni].Items;
+            Dispatcher.BeginInvoke(new Action(() =>
+            {
+                if (ver != previewVer) return;
+                List<Game> l; try { l = ApplyFilters(items()).Take(16).ToList(); } catch { l = new(); }
+                previewRow.Children.Clear();
+                if (l.Count == 0) { previewHost.Visibility = Visibility.Collapsed; return; }
+                previewTitle.Text = "SUIVANT  ·  " + name.ToUpperInvariant();
+                foreach (var pg in l)
+                {
+                    main.StartCoverFor(pg, CancellationToken.None);
+                    var img = new Image { Width = 74, Height = 104, Stretch = Stretch.UniformToFill };
+                    img.SetBinding(Image.SourceProperty, new System.Windows.Data.Binding("Cover") { Source = pg });
+                    previewRow.Children.Add(new Border { Width = 74, Height = 104, CornerRadius = new CornerRadius(6), ClipToBounds = true, Margin = new Thickness(0, 0, 10, 0), Background = new SolidColorBrush(Color.FromRgb(22, 26, 38)), Child = img });
+                }
+                previewHost.Visibility = Visibility.Visible;
+            }), DispatcherPriority.ApplicationIdle);
+        }
+        catch { }
     }
 
     void LoadCovers(int center)
@@ -1666,6 +1709,7 @@ public partial class BigPictureWindow : Window
             Grid.SetRow(shelf, 2); Grid.SetRowSpan(shelf, 1); sideBoxF.Visibility = Visibility.Visible;
             infoF.Visibility = Visibility.Visible; bgA.Visibility = bgB.Visibility = Visibility.Visible;
         }
+        UpdatePreview();
         scrollCur = 0; scrollTarget = 0;
         Dispatcher.BeginInvoke(new Action(() =>
         {
