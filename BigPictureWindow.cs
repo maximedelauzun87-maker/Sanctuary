@@ -568,8 +568,6 @@ public partial class BigPictureWindow : Window
 
     void XHint(string glyph, Color? color, string label)
     {
-        return;          // plus de boutons affichés en bas : seule la vignette mauve avec le nom des manettes reste
-#pragma warning disable CS0162
         FrameworkElement icon;
         if (color is Color c)
             icon = new Border { Width = 30, Height = 30, CornerRadius = new CornerRadius(15), Background = new SolidColorBrush(c), Margin = new Thickness(0, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center,
