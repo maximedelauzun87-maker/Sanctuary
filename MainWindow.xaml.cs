@@ -537,6 +537,7 @@ public partial class MainWindow : Window
 
     Dictionary<int, List<string>> platKeyMap;
     Dictionary<string, List<string>> platNameMap;          // même jeu sous un autre numéro (fiche locale / fiche IGDB) : reconnu par son nom
+    string lastPlatDiag;
     internal void ApplyPlats(Game g)
     {
         if (platKeyMap == null)
@@ -1501,6 +1502,27 @@ public partial class MainWindow : Window
         {
             var shown = c.Shown; bool on = curPlatName == shown;
             int tileN = c.Games.Count(x0 => countedIds.Contains(x0.Id) || !allIds.Contains(x0.Id));          // même règle que la grille : sans la liste de souhaits (sauf si elle est affichée)
+            if (on)
+            {
+                // diagnostic : pourquoi certains jeux de la collection ne sont pas dans la grille (écrit une seule fois dans le Journal)
+                try
+                {
+                    var allNames = all.Select(x0 => NormName(x0.Name)).ToHashSet();
+                    var dWish = new List<string>(); var dOther = new List<string>(); var dOut = new List<string>(); var dDup = new List<string>(); var seenN = new HashSet<string>();
+                    foreach (var x0 in c.Games)
+                    {
+                        if (!seenN.Add(NormName(x0.Name))) dDup.Add(x0.Name);
+                        if (countedIds.Contains(x0.Id)) continue;
+                        if (allIds.Contains(x0.Id)) dWish.Add(x0.Name);
+                        else if (allNames.Contains(NormName(x0.Name))) dOther.Add(x0.Name);
+                        else dOut.Add(x0.Name);
+                    }
+                    var diagTxt = "Plateforme « " + shown + " » : " + c.Games.Count + " dans la collection, " + tileN + " comptés. Liste de souhaits/masqués : " + (dWish.Count == 0 ? "aucun" : string.Join(", ", dWish))
+                        + " · autre fiche du même nom : " + (dOther.Count == 0 ? "aucun" : string.Join(", ", dOther)) + " · hors bibliothèque : " + (dOut.Count == 0 ? "aucun" : string.Join(", ", dOut)) + " · doublons : " + (dDup.Count == 0 ? "aucun" : string.Join(", ", dDup));
+                    if (diagTxt != lastPlatDiag) { lastPlatDiag = diagTxt; LogAdd(diagTxt); }
+                }
+                catch { }
+            }
             var t = PlatformTile.Make(c.Name, shown, tileN, on, Res);
             t.MouseLeftButtonUp += (_, _) =>
             {
