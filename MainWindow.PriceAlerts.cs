@@ -76,7 +76,7 @@ public partial class MainWindow
         var list = new StackPanel();
         list.Children.Add(new TextBlock { Text = "💸  Prix bas (liste de souhaits)", FontWeight = FontWeights.Bold, Foreground = Res("TextBrush"), Margin = new Thickness(0, 0, 0, 8) });
         if (dealList.Count == 0)
-            list.Children.Add(new TextBlock { Text = "Aucun jeu de ta liste n'est au plus bas ni à −" + PriceMinSavings() + " % ou plus pour l'instant. Sanctuary vérifie quand tu ouvres l'Accueil (au plus toutes les 12 h).", TextWrapping = TextWrapping.Wrap, Foreground = Res("MutedBrush"), FontSize = 12 });
+            list.Children.Add(new TextBlock { Text = "Aucun jeu de ta liste n'a baissé de prix ni atteint ton prix pour l'instant. Sanctuary vérifie quand tu ouvres l'Accueil (au plus toutes les 12 h) et retient les prix : les baisses apparaissent à partir de la 2e vérification.", TextWrapping = TextWrapping.Wrap, Foreground = Res("MutedBrush"), FontSize = 12 });
         foreach (var d in dealList)
         {
             var url = d.Url;
@@ -108,7 +108,7 @@ public partial class MainWindow
             row.MouseLeftButtonUp += (_, _) => { dealsPopup.IsOpen = false; if (!string.IsNullOrEmpty(url)) OpenInBrowser(url); };
             list.Children.Add(row);
         }
-        list.Children.Add(new TextBlock { Text = false ? "" : "Prix en euros · DLCompare · un jeu est listé dès qu'il est en réduction ou sous le prix que tu as fixé.", TextWrapping = TextWrapping.Wrap, FontSize = 11, Foreground = Res("MutedBrush"), Margin = new Thickness(0, 8, 0, 0) });
+        list.Children.Add(new TextBlock { Text = false ? "" : "Prix en euros · DLCompare · un jeu est listé s'il est sous le prix que tu as fixé, s'il a baissé de 10 % ou plus depuis la dernière lecture, ou s'il atteint son prix le plus bas relevé (🏆).", TextWrapping = TextWrapping.Wrap, FontSize = 11, Foreground = Res("MutedBrush"), Margin = new Thickness(0, 8, 0, 0) });
         var refresh = new TextBlock { Text = "↻ Vérifier maintenant", FontSize = 12, Cursor = Cursors.Hand, Foreground = Res("AccentBrush"), Margin = new Thickness(0, 6, 0, 0) };
         refresh.MouseLeftButtonUp += (_, _) => { dealsPopup.IsOpen = false; var chk = CheckPriceAlertsAsync(true); };
         list.Children.Add(refresh);
@@ -187,10 +187,19 @@ public partial class MainWindow
         return res;
     }
 
-    /// <summary>DLCompare (prix « dès » et remise lue sur la page du jeu) : jeu en réduction, ou sous le prix voulu. Marche aussi pour les jeux sans numéro Steam.</summary>
+    static string PriceHistFile => Path.Combine(Paths.Data, "price_hist.json");
+
+    /// <summary>
+    /// DLCompare : prix « dès » lu pour chaque jeu de la liste de souhaits. Un jeu est signalé dans trois cas :
+    /// 1) il passe sous le prix fixé sur sa fiche ; 2) son prix baisse d'au moins 10 % depuis la dernière lecture (ou DLCompare affiche une remise) ;
+    /// 3) il atteint le prix le plus bas relevé par Sanctuary (après 14 jours d'historique). L'historique est gardé dans price_hist.json.
+    /// </summary>
     async Task<List<PriceDeal>> MergeDlCompareAsync(List<Game> wish, List<PriceDeal> found)
     {
         var res = found.ToList(); int n = 0;
+        JsonObject hist = null;
+        try { if (File.Exists(PriceHistFile)) hist = JsonNode.Parse(File.ReadAllText(PriceHistFile)) as JsonObject; } catch { }
+        hist ??= new JsonObject();
         foreach (var g in wish)
         {
             try
@@ -199,17 +208,32 @@ public partial class MainWindow
                 if (r == null || r.Price <= 0) continue;
                 n++;
                 var key = NormName(g.Name);
+                var hk = g.Id.ToString();
+                var h = hist[hk] as JsonObject;
+                double last = h?["last"]?.GetValue<double>() ?? 0, minSeen = h?["min"]?.GetValue<double>() ?? 0;
+                DateTime first = DateTime.TryParse(h?["first"]?.GetValue<string>(), out var fd) ? fd : DateTime.Now;
                 int cut = r.Cut > 0 ? r.Cut : (r.Old > r.Price ? (int)Math.Round((1 - r.Price / r.Old) * 100) : 0);
+                double normal = r.Old > r.Price ? r.Old : 0;
+                bool low = false;
+                if (last > 0 && r.Price < last - 0.095 && (last - r.Price) / last >= 0.10)     // 2) baisse depuis la dernière lecture
+                {
+                    int dropPct = (int)Math.Round((1 - r.Price / last) * 100);
+                    if (dropPct > cut) { cut = dropPct; normal = last; }
+                }
+                if (minSeen > 0 && r.Price < minSeen - 0.005 && (DateTime.Now - first).TotalDays >= 14) low = true;   // 3) plus bas relevé
+                // mise à jour de l'historique
+                hist[hk] = new JsonObject { ["name"] = g.Name, ["first"] = first.ToString("s"), ["last"] = r.Price, ["min"] = minSeen > 0 ? Math.Min(minSeen, r.Price) : r.Price };
                 double mxd = MaxFor(g);
-                if (!(cut >= PriceMinSavings() || (mxd > 0 && r.Price <= mxd))) continue;
+                if (!(cut >= Math.Max(PriceMinSavings(), 1) || low || (mxd > 0 && r.Price <= mxd))) continue;   // 1) sous le prix voulu
                 int idx = res.FindIndex(f => NormName(f.Name) == key);
                 if (idx >= 0 && res[idx].Num > 0 && res[idx].Num <= r.Price + 0.005) continue;          // une offre au moins aussi bonne est déjà signalée
-                var deal = new PriceDeal(g.Name, EurText(r.Price), r.Old > r.Price ? EurText(r.Old) : "", cut, "DLCompare", r.Url, false, r.Price);
+                var deal = new PriceDeal(g.Name, EurText(r.Price), normal > r.Price ? EurText(normal) : "", cut, "DLCompare", r.Url, low, r.Price);
                 if (idx >= 0) res[idx] = deal; else res.Add(deal);
             }
             catch { }
             await Task.Delay(300);
         }
+        try { File.WriteAllText(PriceHistFile, hist.ToJsonString()); } catch { }
         LogAdd("Prix : DLCompare, " + n + " prix lu(s) sur " + wish.Count + " jeu(x).");
         return res;
     }
