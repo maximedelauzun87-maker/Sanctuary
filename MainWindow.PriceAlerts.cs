@@ -47,7 +47,7 @@ public partial class MainWindow
         {
             dealList.Clear();
             var js = File.Exists(PriceFile) ? JsonNode.Parse(File.ReadAllText(PriceFile)) : null;
-            bool v2 = (js?["v"]?.GetValue<int>() ?? 0) >= 4;          // anciennes données (dollars) ignorées : elles sont refaites en euros
+            bool v2 = (js?["v"]?.GetValue<int>() ?? 0) >= 3;          // anciennes données (dollars) ignorées : elles sont refaites en euros
             if (v2)
                 foreach (var d in js?["deals"]?.AsArray() ?? new JsonArray())
                     dealList.Add(new PriceDeal(d?["name"]?.GetValue<string>() ?? "", d?["sale"]?.GetValue<string>() ?? "?", d?["normal"]?.GetValue<string>() ?? "", d?["savings"]?.GetValue<int>() ?? 0,
@@ -108,9 +108,7 @@ public partial class MainWindow
             row.MouseLeftButtonUp += (_, _) => { dealsPopup.IsOpen = false; if (!string.IsNullOrEmpty(url)) OpenInBrowser(url); };
             list.Children.Add(row);
         }
-        list.Children.Add(new TextBlock { Text = string.IsNullOrWhiteSpace(cfg.GgKey) && string.IsNullOrWhiteSpace(cfg.ItadKey)
-                ? "Pour voir les prix bas, saisis ta clé IsThereAnyDeal et/ou GG.deals (gratuites) dans Paramètres, section « Prix bas »."
-                : "Prix en euros · IsThereAnyDeal, GG.deals, DLCompare · 🏆 = au plus bas jamais vu · un jeu est listé dès qu'il est en réduction ou sous le prix que tu as fixé.", TextWrapping = TextWrapping.Wrap, FontSize = 11, Foreground = Res("MutedBrush"), Margin = new Thickness(0, 8, 0, 0) });
+        list.Children.Add(new TextBlock { Text = false ? "" : "Prix en euros · DLCompare · un jeu est listé dès qu'il est en réduction ou sous le prix que tu as fixé.", TextWrapping = TextWrapping.Wrap, FontSize = 11, Foreground = Res("MutedBrush"), Margin = new Thickness(0, 8, 0, 0) });
         var refresh = new TextBlock { Text = "↻ Vérifier maintenant", FontSize = 12, Cursor = Cursors.Hand, Foreground = Res("AccentBrush"), Margin = new Thickness(0, 6, 0, 0) };
         refresh.MouseLeftButtonUp += (_, _) => { dealsPopup.IsOpen = false; var chk = CheckPriceAlertsAsync(true); };
         list.Children.Add(refresh);
@@ -129,36 +127,26 @@ public partial class MainWindow
         try
         {
             JsonNode old = null; try { if (File.Exists(PriceFile)) old = JsonNode.Parse(File.ReadAllText(PriceFile)); } catch { }
-            bool v2 = (old?["v"]?.GetValue<int>() ?? 0) >= 4;
+            bool v2 = (old?["v"]?.GetValue<int>() ?? 0) >= 5;
             if (!force && v2 && old?["last"] != null && DateTime.TryParse(old["last"].GetValue<string>(), out var last) && (DateTime.Now - last).TotalHours < 12) return;
             List<Game> wish; lock (lib.Lock) wish = lib.Games.Values.Where(g => g.Status == "toplay" && !g.Hidden).Take(80).ToList();
             if (wish.Count == 0) return;
             priceBusy = true;
             int min = PriceMinSavings();
             var found = new List<PriceDeal>();
-            if (!string.IsNullOrWhiteSpace(cfg.ItadKey))
-            {
-                try { found = await CheckWithItadAsync(wish, min); }
-                catch (Exception ex) { LogAdd("Prix : IsThereAnyDeal indisponible (" + ex.Message + ")"); }
-            }
             try { found = await MergeDlCompareAsync(wish, found); }
             catch (Exception ex) { LogAdd("Prix : DLCompare indisponible (" + ex.Message + ")"); }
-            if (!string.IsNullOrWhiteSpace(cfg.GgKey))
-            {
-                try { found = await MergeGgDealsAsync(wish, found, min); }
-                catch (Exception ex) { LogAdd("Prix : GG.deals indisponible (" + ex.Message + ")"); }
-            }
 
             var oldIds = new HashSet<string>((old?["notified"]?.AsArray() ?? new JsonArray()).Select(x => x?.GetValue<string>() ?? ""));
             var fresh = found.Where(f => !oldIds.Contains(f.Name + "|" + f.Sale)).ToList();
-            var o = new JsonObject { ["v"] = 4, ["last"] = DateTime.Now.ToString("s") };
+            var o = new JsonObject { ["v"] = 5, ["last"] = DateTime.Now.ToString("s") };
             var da = new JsonArray(); foreach (var f in found) da.Add(new JsonObject { ["name"] = f.Name, ["sale"] = f.Sale, ["normal"] = f.Normal, ["savings"] = f.Savings, ["store"] = f.Store, ["url"] = f.Url, ["low"] = f.Low });
             o["deals"] = da;
             var na = new JsonArray(); foreach (var id in oldIds.Where(x => x.Length > 0)) na.Add(id); foreach (var f in fresh) na.Add(f.Name + "|" + f.Sale);
             o["notified"] = na;
             File.WriteAllText(PriceFile, o.ToJsonString());
             ShowCachedDeals();
-            LogAdd("Prix : " + wish.Count + " jeu(x) de la liste de souhaits vérifié(s) (IsThereAnyDeal, GG.deals, DLCompare), " + found.Count + " prix bas, " + fresh.Count + " nouveau(x).");
+            LogAdd("Prix : " + wish.Count + " jeu(x) de la liste de souhaits vérifié(s) (DLCompare), " + found.Count + " prix bas, " + fresh.Count + " nouveau(x).");
             if (fresh.Count > 0)
             {
                 var b = fresh.OrderByDescending(f => f.Low).ThenByDescending(f => f.Savings).First();

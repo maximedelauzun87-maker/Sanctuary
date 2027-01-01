@@ -1690,7 +1690,7 @@ public partial class DetailWindow : Window
         var q = Uri.EscapeDataString(game.Name);
         bool wish = game.Status == "toplay";
         // comparateurs de prix (jeu numérique)
-        foreach (var (cn, ch) in new[] { ("DLCompare", "https://www.dlcompare.fr/search?q=" + q), ("IsThereAnyDeal", "https://www.google.com/search?q=" + Uri.EscapeDataString(game.Name + " prix site:isthereanydeal.com")), ("GG.deals", "https://www.google.com/search?q=" + Uri.EscapeDataString(game.Name + " prix site:gg.deals")) })
+        foreach (var (cn, ch) in new[] { ("DLCompare", "https://www.dlcompare.fr/search?q=" + q), })
         {
             CmpPanel.Children.Add(StoreChip(cn, ch, "💰", out _));
         }
@@ -1719,37 +1719,18 @@ public partial class DetailWindow : Window
             var text = (Brush)FindResource("TextBrush"); var muted = (Brush)FindResource("MutedBrush");
             if (bestBox == null) { bestBox = new StackPanel { Margin = new Thickness(0, 0, 0, 10) }; PriceBox.Children.Insert(0, bestBox); }
             bestBox.Children.Clear();
-            bestBox.Children.Add(new TextBlock { Text = "Prix les plus bas (tous les comparateurs)", FontWeight = FontWeights.SemiBold, Foreground = text, Margin = new Thickness(0, 0, 0, 6) });
+            bestBox.Children.Add(new TextBlock { Text = "Prix le plus bas (DLCompare)", FontWeight = FontWeights.SemiBold, Foreground = text, Margin = new Thickness(0, 0, 0, 6) });
             var status = new TextBlock { Text = "Recherche des prix…", Foreground = muted, FontSize = 12 }; bestBox.Children.Add(status);
             var found = new List<(string Src, double Val, string Show, string Url)>();
-            async Task ItadPart()
-            {
-                if (string.IsNullOrWhiteSpace(cfg.ItadKey)) return;
-                var id = await ItadClient.IdAsync(cfg, game); if (id == null) return;
-                var entry = await ItadClient.PricesAsync(cfg, id);
-                var best = (entry?["deals"] as System.Text.Json.Nodes.JsonArray ?? new()).Where(d => d?["price"]?["amount"] != null).OrderBy(d => d["price"]["amount"].GetValue<double>()).FirstOrDefault();
-                if (best != null) { double v = best["price"]["amount"].GetValue<double>(); lock (found) found.Add(("IsThereAnyDeal · " + (best["shop"]?["name"]?.ToString() ?? "?"), v, ItadClient.Money(v, best["price"]["currency"]?.ToString()), best["url"]?.ToString())); }
-            }
             async Task DlPart()
             {
                 var r = await DlCompareClient.FindAsync(game.Name);
                 if (r != null && r.Price > 0) lock (found) found.Add(("DLCompare (dès)", r.Price, r.Price.ToString("0.00", System.Globalization.CultureInfo.GetCultureInfo("fr-FR")) + " €", r.Url));
             }
-            async Task GgPart()
-            {
-                if (string.IsNullOrWhiteSpace(cfg.GgKey) || game.SteamApp <= 0) return;
-                var map = await GgDealsClient.PricesAsync(cfg.GgKey, new[] { game.SteamApp });
-                if (!map.TryGetValue(game.SteamApp, out var p)) return;
-                var gu = string.IsNullOrEmpty(p.Url) ? "https://gg.deals/steam/app/" + game.SteamApp + "/" : p.Url;
-                if (p.Retail is double r1 && r1 > 0) lock (found) found.Add(("GG.deals · boutiques officielles", r1, GgDealsClient.Money(r1, p.Currency), gu));
-                if (p.Keyshops is double k1 && k1 > 0) lock (found) found.Add(("GG.deals · boutiques de clés", k1, GgDealsClient.Money(k1, p.Currency), gu));
-            }
-            async Task Safe(Func<Task> f, string n) { try { await f(); } catch (Exception ex) { main.LogAdd("Prix " + n + " (" + game.Name + ") : " + ex.Message); } }
-            await Task.WhenAll(Safe(ItadPart, "IsThereAnyDeal"), Safe(DlPart, "DLCompare"), Safe(GgPart, "GG.deals"));
+            try { await DlPart(); } catch (Exception exDl) { main.LogAdd("Prix (fiche) : DLCompare indisponible (" + exDl.Message + ")"); }
             if (!IsLoaded) return;
             bestBox.Children.Remove(status);
-            if (found.Count == 0) bestBox.Children.Add(new TextBlock { Text = "Aucun prix trouvé" + (string.IsNullOrWhiteSpace(cfg.GgKey) && string.IsNullOrWhiteSpace(cfg.ItadKey) ? " : ajoute ta clé IsThereAnyDeal ou GG.deals dans Paramètres (carte « Prix bas »)." : "."), Foreground = muted, FontSize = 12, TextWrapping = TextWrapping.Wrap });
-            else if (string.IsNullOrWhiteSpace(cfg.GgKey) || string.IsNullOrWhiteSpace(cfg.ItadKey)) bestBox.Children.Add(new TextBlock { Text = "Ajoute tes clés IsThereAnyDeal et GG.deals dans Paramètres pour comparer plus de boutiques.", Foreground = muted, FontSize = 11, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 0) });
+            if (found.Count == 0) bestBox.Children.Add(new TextBlock { Text = "Aucun prix trouvé sur DLCompare.", Foreground = muted, FontSize = 12, TextWrapping = TextWrapping.Wrap });
             int rank = 0;
             foreach (var f in found.OrderBy(x => x.Val))
             {
