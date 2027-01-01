@@ -1468,7 +1468,7 @@ public partial class MainWindow : Window
         {
             var label = key == "pc" ? $"🖥  PC · {pcN:N0}" : key == "sub" ? $"⭐  Abonnements · {counted.Count(g => inSub.Contains(g.Id)) + subExtra.Count}" : key == "console" ? $"🎮  Consoles réelles · {(counted.Count(g => IsConG(g) && !IsEmuG(g))):N0}" : key == "recomp" ? $"🧩  Recompilation · {inRec.Count:N0}" : key == "emu" ? $"🕹  Émulation · {(all.Where(emuFilt.Matches).Count(IsEmuG) + emuExtra.Count(emuFilt.Matches)):N0}" : "Tous";
             ((TextBlock)chip.Child).Text = label;
-            chip.Visibility = key == "recomp" && inRec.Count < 3 && libGroup != "recomp" ? Visibility.Collapsed : Visibility.Visible;          // un ou deux jeux seulement : pastille cachée
+            chip.Visibility = key == "recomp" && inRec.Count < 1 && libGroup != "recomp" ? Visibility.Collapsed : Visibility.Visible;          // aucun jeu recompilation : pastille cachée
             chip.Background = key == libGroup ? Res("AccentBrush") : Res("CardBrush");
             chip.BorderBrush = Brushes.Transparent;
         }
