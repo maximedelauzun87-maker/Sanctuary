@@ -100,7 +100,9 @@ public partial class MainWindow
             if (sig != emuOfSig || now - emuOfAt > 5000) { emuOfCache.Clear(); emuOfSig = sig; emuOfAt = now; }
             var key = g.Id + "|" + g.Name;
             if (emuOfCache.TryGetValue(key, out var hit)) return hit;
-            var r = EmuEntryOfCore(g); emuOfCache[key] = r; return r;
+            var r = EmuEntryOfCore(g);
+            if (r == null && emuKept.TryGetValue(g.Id, out var kp)) { r = emuCache.Entries.FirstOrDefault(x => string.Equals(x.Path, kp, StringComparison.OrdinalIgnoreCase) && EmuEnabled.Contains(x.Console)); if (r != null && EmuManualRemoved(r.Console, g.Id)) r = null; }
+            emuOfCache[key] = r; return r;
         }
     }
 
@@ -682,6 +684,7 @@ public partial class MainWindow
                     try { if (File.Exists(syncF)) prev = File.ReadAllLines(syncF).Select(l => int.TryParse(l, out var iv) ? iv : 0).Where(iv => iv != 0).ToHashSet(); } catch { }
                     bool strict = cfg.RomDirs.TryGetValue(def.Key, out var sdir) && Directory.Exists(sdir);          // dossier de ROM choisi pour cette console : la collection en est le reflet exact
                     c.Games.RemoveAll(x => !keep.Contains(x.Id) && (strict || (prev == null && ckey != "wii" && ckey != "gc") || (prev != null && prev.Contains(x.Id))));
+                    c.Games.RemoveAll(x => !keep.Contains(x.Id) && emuCache.Entries.Any(e2 => e2.Game != null && e2.Game.Id == x.Id && e2.Console != def.Key) && !emuCache.Entries.Any(e3 => e3.Game != null && e3.Game.Id == x.Id && e3.Console == def.Key));          // jeu dont la ROM est d'une autre console (GoldenEye N64 resté dans la collection Wii)
                     if (ckey == "wii") c.Games.RemoveAll(x => gcIds.Contains(x.Id));          // un jeu GameCube ne reste pas dans la collection Wii
                     try { File.WriteAllLines(syncF, keep.Select(i => i.ToString())); } catch { }
                     BulkAddToCollection(c, games);

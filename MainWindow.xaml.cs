@@ -361,10 +361,13 @@ public partial class MainWindow : Window
         return t;
     }
 
+    readonly Dictionary<int, string> emuKept = new();          // jeux dont la ROM reste liée malgré une modification des métadonnées (chemin de la ROM)
+
     internal void SaveMeta(Game g, MetaEdit m, List<Game> navList, bool reopen = true)
     {
         string oldImage = g.Image;
         string oldCustom = MetaOverrides.Get(g.Id)?.Image;
+        var romBefore = EmuEntryOf(g);          // la ROM reconnue avant la modification : elle ne doit pas se perdre (changement de jaquette…)
         MetaOverrides.Set(g.Id, m);
         void Fix(Game x)
         {
@@ -374,6 +377,16 @@ public partial class MainWindow : Window
         lock (lib.Lock) { if (lib.Games.TryGetValue(g.Id.ToString(), out var le)) { Fix(le); if (m == null) { /* retour aux données IGDB à la prochaine synchro */ } } }
         foreach (var c in colStore.Collections) foreach (var cg in c.Games.Where(x => x.Id == g.Id)) Fix(cg);
         ApplyLaunch(g);                                    // la cible choisie à la main rend le jeu « jouable »
+        try
+        {
+            lock (emuOfCache) emuOfCache.Clear();
+            if (romBefore != null && EmuEntryOf(g) == null)
+            {
+                LogAdd($"Fiche « {g.Name} » : la ROM {romBefore.Console.ToUpperInvariant()} « {System.IO.Path.GetFileName(romBefore.Path)} » n'est plus reconnue après l'enregistrement (plateformes : {string.Join(", ", g.Platforms ?? new List<string>())}) : liaison gardée.");
+                emuKept[g.Id] = romBefore.Path; lock (emuOfCache) emuOfCache.Clear(); ApplyLaunch(g);
+            }
+        }
+        catch { }
         lib.Save(); colStore.Save();
         if (g.Image != oldImage || (m?.Image ?? "") != (oldCustom ?? "") || m == null)
         {
@@ -563,7 +576,7 @@ public partial class MainWindow : Window
         try
         {
             var ee0 = EmuEntryOf(g);
-            if (ee0 != null && !platKeyMap.ContainsKey(g.Id)) { var k0 = ee0.Console == "wii" && IsGameCubeFile(ee0.Path) ? "gc" : ee0.Console; list = list.Where(n => FamilyOf(n) != "Émulation" || PlatformIcons.KeyOf(n) == k0).ToList(); }
+            if (ee0 != null) { var k0 = ee0.Console == "wii" && IsGameCubeFile(ee0.Path) ? "gc" : ee0.Console; list = list.Where(n => FamilyOf(n) != "Émulation" || PlatformIcons.KeyOf(n) == k0 || (EmuManual().TryGetValue("add:" + EmuColKey(n), out var ma0) && ma0.Contains(g.Id))).ToList(); }
         }
         catch { }
         // jeu d'émulation reconnu par son nom (fiche IGDB d'un autre numéro que celle de la collection) : logo de sa console quand même
