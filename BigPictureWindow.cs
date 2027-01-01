@@ -1547,8 +1547,25 @@ public partial class BigPictureWindow : Window
     }
 
     // ---------------------------------------------------------------- fond, couleur d'accent, défilement
-    // plus de fond d'écran de jeu : la bande-annonce et les succès prennent sa place
-    void SetBackground(ImageSource src) { bgCurrent = src; }
+    // grand visuel du jeu sélectionné en haut de l'écran (image paysage seulement : une jaquette étirée serait laide) ; la bande-annonce et les panneaux se posent par-dessus
+    bool bgFrontB; ImageSource bgShown;
+    void SetBackground(ImageSource src)
+    {
+        bgCurrent = src;
+        try
+        {
+            if (ReferenceEquals(src, bgShown)) return;
+            bgShown = src;
+            var front = bgFrontB ? bgB : bgA; var back = bgFrontB ? bgA : bgB;
+            var dur = TimeSpan.FromMilliseconds(500);
+            front.BeginAnimation(OpacityProperty, new DoubleAnimation(front.Opacity, 0, dur));
+            if (src == null) return;
+            back.Source = src;
+            back.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, dur));
+            bgFrontB = !bgFrontB;
+        }
+        catch { }
+    }
 
     static readonly System.Runtime.CompilerServices.ConditionalWeakTable<BitmapSource, object> domCache = new();
     static Color Dominant(BitmapSource src)
@@ -2193,7 +2210,7 @@ public partial class BigPictureWindow : Window
 
     void ApplyArt(Game g)
     {
-        SetBackground((ImageSource)g.Landscape ?? g.Cover);
+        SetBackground((ImageSource)g.Landscape);
         if (g.Cover != null) SetAccent(Dominant(g.Cover));
         else if (g.Landscape != null) SetAccent(Dominant(g.Landscape));
     }
