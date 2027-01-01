@@ -323,7 +323,8 @@ public partial class BigPictureWindow : Window
         playBtn.MouseLeftButtonUp += (_, _) => Activate_Selected();
         sheetBtn.CornerRadius = new CornerRadius(30); sheetBtn.Padding = new Thickness(26, 11, 26, 11); sheetBtn.Cursor = Cursors.Hand;
         sheetBtn.Background = new SolidColorBrush(Color.FromArgb(0x40, 255, 255, 255)); sheetBtn.BorderBrush = new SolidColorBrush(Color.FromArgb(0x50, 255, 255, 255)); sheetBtn.BorderThickness = new Thickness(1);
-        sheetBtn.Child = new TextBlock { Text = "ℹ  Fiche", FontSize = 18, FontWeight = FontWeights.SemiBold };
+        sheetBtn.Child = sheetTxt = new TextBlock { Text = "ℹ  Fiche", FontSize = 18, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center };
+        sheetBtn.VerticalAlignment = VerticalAlignment.Center;
         sheetBtn.MouseLeftButtonUp += (_, _) => OpenSheet();
         var btnRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 18, 0, 0) };
         btnRow.Children.Add(playBtn); btnRow.Children.Add(sheetBtn);
@@ -1545,7 +1546,7 @@ public partial class BigPictureWindow : Window
         Dispatcher.BeginInvoke(new Action(() => { var sv = FindScroll(shelf); sv?.ScrollToHorizontalOffset(0); scrollCur = 0; CenterSelected(); }), DispatcherPriority.Loaded);
     }
 
-    StackPanel btnRowF;
+    StackPanel btnRowF; TextBlock sheetTxt;
 
     /// <summary>Onglet de départ : en style Steam Deck, « Récents » (le dernier jeu joué en premier), sinon le premier onglet.</summary>
     int DeckStartTab()
@@ -1567,6 +1568,7 @@ public partial class BigPictureWindow : Window
         btnRowF.Visibility = deck ? Visibility.Visible : Visibility.Collapsed;
         playLabel.FontSize = deck ? 26 : 21;
         playBtn.Padding = deck ? new Thickness(56, 14, 56, 14) : new Thickness(38, 11, 38, 11);
+        if (sheetTxt != null) { sheetTxt.FontSize = deck ? 22 : 18; sheetBtn.Padding = deck ? new Thickness(34, 14, 34, 14) : new Thickness(26, 11, 26, 11); }
         if (!deck && zone == 1) { zone = 0; }
         if (glassBar != null) glassBar.Visibility = deck ? Visibility.Collapsed : Visibility.Visible;
         if (deckBar != null) deckBar.Visibility = deck ? Visibility.Visible : Visibility.Collapsed;

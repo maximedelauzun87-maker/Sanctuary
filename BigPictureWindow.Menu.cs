@@ -20,9 +20,9 @@ public partial class BigPictureWindow
             menuRows = new StackPanel();
             menuPop = new Border
             {
-                Visibility = Visibility.Collapsed, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Stretch, Width = 440,
-                CornerRadius = new CornerRadius(0, 22, 22, 0), Padding = new Thickness(28, 34, 24, 24),
-                Background = new SolidColorBrush(Color.FromArgb(0xF2, 10, 12, 22)), BorderBrush = new SolidColorBrush(Color.FromArgb(0x50, 255, 255, 255)), BorderThickness = new Thickness(0, 0, 1, 0),
+                Visibility = Visibility.Collapsed, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Stretch, Width = 440, RenderTransform = new TranslateTransform(440, 0),
+                CornerRadius = new CornerRadius(22, 0, 0, 22), Padding = new Thickness(24, 34, 28, 24),
+                Background = new SolidColorBrush(Color.FromArgb(0xF2, 10, 12, 22)), BorderBrush = new SolidColorBrush(Color.FromArgb(0x50, 255, 255, 255)), BorderThickness = new Thickness(1, 0, 0, 0),
                 Effect = new System.Windows.Media.Effects.DropShadowEffect { BlurRadius = 30, ShadowDepth = 6, Opacity = 0.6 },
                 Child = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Hidden, Content = menuRows },
             };
@@ -31,6 +31,7 @@ public partial class BigPictureWindow
         }
         FillMenu();
         menuPop.Visibility = Visibility.Visible; menuOn = true; mIx = 0; MenuFocus();
+        try { ((TranslateTransform)menuPop.RenderTransform).BeginAnimation(TranslateTransform.XProperty, new System.Windows.Media.Animation.DoubleAnimation(440, 0, TimeSpan.FromMilliseconds(180)) { EasingFunction = new System.Windows.Media.Animation.CubicEase { EasingMode = System.Windows.Media.Animation.EasingMode.EaseOut } }); } catch { }
         BigSound.Move();
     }
 

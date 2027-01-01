@@ -462,7 +462,6 @@ public class BigSheet : Grid
         }
         catch { }
         infoPills.Children.Clear();
-        if (game.Rating.GetValueOrDefault() > 0) infoPills.Children.Add(InfoPill($"IGDB {game.Rating * 20:0}", game.RatingBrush));
         string Names(JsonNode n) => string.Join(", ", (n as JsonArray ?? new JsonArray()).Select(x => IgdbClient.S(x?["name"])).Where(x => x != null));
         if (d != null)
         {
