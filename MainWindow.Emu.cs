@@ -647,6 +647,8 @@ public partial class MainWindow
                 bool scanned = Emulators.RomRoot(cfg.RomRoot).Length > 0 || (cfg.RomDirs.TryGetValue(def.Key, out var rdir) && Directory.Exists(rdir)) || (def.Key == "arcade" && cfg.EmuExes.ContainsKey("arcade"));
                 if (!scanned) continue;
                 games = games.GroupBy(g => g.Id).Select(x => x.First()).ToList();
+                var emuMan = EmuManual();          // choix faits à la main sur la fiche d'un jeu
+                if (emuMan.TryGetValue("del:" + ckey, out var manDel) && manDel.Count > 0) games = games.Where(g => !manDel.Contains(g.Id)).ToList();
                 if (gcMode)          // GameCube : plateforme « GameCube » (et non « Wii »), y compris pour les fiches déjà enregistrées
                 {
                     foreach (var gx in games) FixGcPlatform(gx);
@@ -656,7 +658,7 @@ public partial class MainWindow
                 if (c == null) { if (games.Count == 0) continue; c = NewCollection(cname); }
                 if (c != null)
                 {
-                    var keep = games.Select(g => g.Id).ToHashSet(); var names = games.Select(g => NormName(g.Name)).ToHashSet();
+                    var keep = games.Select(g => g.Id).ToHashSet(); if (emuMan.TryGetValue("add:" + ckey, out var manAdd)) foreach (var mi in manAdd) keep.Add(mi); var names = games.Select(g => NormName(g.Name)).ToHashSet();
                     if (!backedUp) { BackupUserData(); backedUp = true; }
                     if (gcMode) foreach (var gcx in c.Games) if (gcIds.Contains(gcx.Id)) FixGcPlatform(gcx);
                     // seuls les jeux ajoutés par le scan sont retirés quand leur ROM disparaît : ceux que tu ajoutes à la main restent
