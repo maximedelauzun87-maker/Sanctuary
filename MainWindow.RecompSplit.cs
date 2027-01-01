@@ -149,6 +149,7 @@ public partial class MainWindow
                 var me = MetaOverrides.Get(old.Id); var target = me?.Target;
                 if (string.IsNullOrWhiteSpace(target)) continue;
                 int nid = LocalId(old.Name + "|recomp");
+                if (nid == old.Id) continue;          // c'est déjà la fiche de recompilation : on ne la sépare pas d'elle-même (son exécutable serait effacé)
                 Game ng;
                 lock (lib.Lock)
                 {

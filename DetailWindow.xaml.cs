@@ -812,6 +812,7 @@ public partial class DetailWindow : Window
                 if (busy) return;
                 busy = true; row.IsEnabled = false; row.Opacity = 0.6;
                 bool want = !on;
+                if (fam == "Recompilation") main.RecompManualSet(game, want);          // décoché à la main : le rangement automatique ne le remet pas
                 if (emuCol) main.EmuManualSet(c, game, want);          // console d'émulation choisie à la main : le scan des ROM ne la défait plus, et la pastille de la jaquette suit
                 bool ok = await main.SetInCollectionAsync(c, game, want);
                 if (ok) on = want;                     // IGDB a refusé : on garde l'état réel

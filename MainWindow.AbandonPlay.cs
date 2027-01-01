@@ -39,7 +39,7 @@ public partial class MainWindow
             me.Target = exe; MetaOverrides.Set(g.Id, me);
             await Dispatcher.InvokeAsync(() =>
             {
-                var col = NewCollection(coll); if (col != null) BulkAddToCollection(col, new[] { g });
+                var col = NewCollection(coll); if (col != null && !(coll == "Recompilation" && RecompRemoved(g.Id))) BulkAddToCollection(col, new[] { g });
                 ApplyLaunch(g); BuildColList(); BuildLibPlats(); RefreshLibrary();
                 bool dos = IsDosProgram(exe);
                 if (say) SetStatus(dos && FindDosBox() == null

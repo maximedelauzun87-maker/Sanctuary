@@ -55,7 +55,7 @@ public partial class MainWindow
             await Dispatcher.InvokeAsync(() =>
             {
                 var rcol = NewCollection("Recompilation"); if (rcol == null) return;
-                var toAdd = have.Where(g => !rcol.Games.Any(x => x.Id == g.Id)).ToList();
+                var toAdd = have.Where(g => !rcol.Games.Any(x => x.Id == g.Id) && !RecompRemoved(g.Id)).ToList();
                 if (toAdd.Count == 0) return;
                 foreach (var ac in colStore.Collections.Where(c => c.Name.Trim().Equals("Abandonware", StringComparison.OrdinalIgnoreCase))) ac.Games.RemoveAll(x => toAdd.Any(g => g.Id == x.Id));
                 BulkAddToCollection(rcol, toAdd); colStore.Save(); BuildColList(); BuildLibPlats(); RefreshLibrary(); moved = toAdd.Count;
@@ -128,7 +128,7 @@ public partial class MainWindow
                     await Dispatcher.InvokeAsync(() =>
                     {
                         var rcol = NewCollection("Recompilation"); if (rcol == null) return;
-                        var toAdd = have.Where(g => !rcol.Games.Any(x => x.Id == g.Id)).ToList();
+                        var toAdd = have.Where(g => !rcol.Games.Any(x => x.Id == g.Id) && !RecompRemoved(g.Id)).ToList();
                         if (toAdd.Count == 0) return;
                         foreach (var ac in colStore.Collections.Where(c => c.Name.Trim().Equals("Abandonware", StringComparison.OrdinalIgnoreCase))) ac.Games.RemoveAll(x => toAdd.Any(g => g.Id == x.Id));
                         BulkAddToCollection(rcol, toAdd); colStore.Save(); BuildColList(); BuildLibPlats(); RefreshLibrary(); moved = toAdd.Count;

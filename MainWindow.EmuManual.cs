@@ -53,6 +53,21 @@ public partial class MainWindow
         return false;
     }
 
+    /// <summary>Tu as décoché « Recompilation » pour ce jeu : le rangement automatique des dossiers de recompilation ne l'y remet plus.</summary>
+    internal bool RecompRemoved(int id) => EmuManual().TryGetValue("del:recomp", out var l) && l.Contains(id);
+
+    internal void RecompManualSet(Game g, bool add)
+    {
+        try
+        {
+            var m = EmuManual();
+            if (!m.TryGetValue("del:recomp", out var d)) m["del:recomp"] = d = new List<int>();
+            if (add) d.Remove(g.Id); else if (!d.Contains(g.Id)) d.Add(g.Id);
+            Json.Write(EmuManualFile, m); emuManCache = m; recompIdsCache = null;
+        }
+        catch (Exception ex) { LogAdd("Recompilation (choix manuel) : " + ex.Message); }
+    }
+
     internal void EmuManualSet(CollectionData c, Game g, bool add)
     {
         try
