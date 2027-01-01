@@ -374,12 +374,6 @@ public partial class MainWindow : Window
         lock (lib.Lock) { if (lib.Games.TryGetValue(g.Id.ToString(), out var le)) { Fix(le); if (m == null) { /* retour aux données IGDB à la prochaine synchro */ } } }
         foreach (var c in colStore.Collections) foreach (var cg in c.Games.Where(x => x.Id == g.Id)) Fix(cg);
         ApplyLaunch(g);                                    // la cible choisie à la main rend le jeu « jouable »
-        // un nom donné à la main identique à celui d'un autre jeu : les deux entrées sont regroupées en une seule (plateformes, statut, note et temps repris)
-        int merged = 0;
-        if (m != null && !string.IsNullOrWhiteSpace(m.Name)) { try { merged = DedupeLibrary(); } catch { } }
-        Game keeper = null;
-        if (merged > 0) lock (lib.Lock) keeper = lib.Games.Values.FirstOrDefault(x => NormName(x.Name) == NormName(g.Name));
-        if (keeper != null && keeper.Id != g.Id) { g = keeper; navList = null; }
         lib.Save(); colStore.Save();
         if (g.Image != oldImage || (m?.Image ?? "") != (oldCustom ?? "") || m == null)
         {
@@ -394,7 +388,7 @@ public partial class MainWindow : Window
             try { bigWin?.CoverChanged(g.Id); } catch { }          // le Big Picture change lui aussi de jaquette
         }
         RefreshLibrary();
-        SetStatus(merged > 0 ? $"« {g.Name} » : regroupé avec {merged} autre{(merged > 1 ? "s" : "")} jeu{(merged > 1 ? "x" : "")} du même nom." : m == null
+        SetStatus(m == null
             ? $"« {g.Name} » : modifications retirées (les données IGDB reviennent à la prochaine lecture)."
             : $"« {g.Name} » : métadonnées enregistrées.");
         if (reopen) OpenDetail(g, navList);
