@@ -353,7 +353,6 @@ public partial class DetailWindow : Window
             ShowAchievements();
             LoadPrices();
             BuildSoluce();
-            UpdateSepBtn();
             if (main.Ps3EntryOf(game) != null) AddPs3Button();
             if (main.EmuEntryOf(game) != null) AddEmuButton();
             if (game.Vr && !game.VrOnly && game.SteamLaunchId > 0) AddVrButton();
@@ -813,6 +812,7 @@ public partial class DetailWindow : Window
                 busy = true; row.IsEnabled = false; row.Opacity = 0.6;
                 bool want = !on;
                 if (fam == "Recompilation") main.RecompManualSet(game, want);          // décoché à la main : le rangement automatique ne le remet pas
+                if (emuCol && want && main.SeparatedFromRom(game)) main.SetSeparated(game, false);          // tu coches une console d'émulation : la fiche est reliée à sa ROM
                 if (emuCol) main.EmuManualSet(c, game, want);          // console d'émulation choisie à la main : le scan des ROM ne la défait plus, et la pastille de la jaquette suit
                 bool ok = await main.SetInCollectionAsync(c, game, want);
                 if (ok) on = want;                     // IGDB a refusé : on garde l'état réel
@@ -1868,25 +1868,6 @@ public partial class DetailWindow : Window
 
     void Prev_Click(object sender, RoutedEventArgs e) => Go(-1);
     void Next_Click(object sender, RoutedEventArgs e) => Go(1);
-
-    void UpdateSepBtn()
-    {
-        try
-        {
-            if (!main.HasNameMate(game)) { SepBtn.Visibility = Visibility.Collapsed; return; }
-            bool sep = main.SeparatedFromRom(game);
-            SepBtn.Content = sep ? "🔗  Relier à la ROM / recompilation du même nom" : "✂  Séparer de la ROM / recompilation du même nom";
-            SepBtn.ToolTip = sep ? "Cette fiche est séparée : clique pour la relier (boutons, plateformes et collections partagés par le nom)." : "Cette fiche est reliée par le nom : clique pour qu'elle ait sa propre plateforme et son propre bouton.";
-            SepBtn.Visibility = Visibility.Visible;
-        }
-        catch { SepBtn.Visibility = Visibility.Collapsed; }
-    }
-
-    void Sep_Click(object sender, RoutedEventArgs e)
-    {
-        main.SetSeparated(game, !main.SeparatedFromRom(game));
-        main.OpenDetail(game, navList);
-    }
 
     void EditMeta_Click(object sender, RoutedEventArgs e)
     {

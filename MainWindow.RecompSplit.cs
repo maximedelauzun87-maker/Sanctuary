@@ -77,7 +77,9 @@ public partial class MainWindow
     {
         bool romOwns = false;
         try { romOwns = g != null && emuCache.Entries.Any(e => e.Game != null && e.Game.Id == g.Id); } catch { }
-        return (IsRecompGame(g) && !romOwns) || IsStoreOwned(g);
+        bool hasOwnRecomp = false;          // la recompilation a déjà sa propre fiche à part : celle-ci est donc la fiche de la ROM
+        try { if (g != null && IsRecompGame(g)) { int rid = LocalId(g.Name + "|recomp"); hasOwnRecomp = rid != g.Id && RecompIds().Contains(rid); } } catch { }
+        return (IsRecompGame(g) && !romOwns && !hasOwnRecomp) || IsStoreOwned(g);
     }
 
     /// <summary>Le jeu a-t-il un homonyme (ROM d'émulateur, recompilation, autre fiche) avec lequel la fiche peut être séparée ou reliée ?</summary>
